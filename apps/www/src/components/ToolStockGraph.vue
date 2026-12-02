@@ -1,6 +1,14 @@
 <template>
   <v-divider />
   <v-row class="mt-2 d-flex align-center" no-gutters>
+    <div
+      v-if="costRange"
+      class="cost-range text-medium-emphasis"
+      title="Lowest and highest cost recorded for this tool"
+    >
+      <span>Low: <strong>{{ USDollar.format(costRange.low) }}</strong></span>
+      <span class="ml-4">High: <strong>{{ USDollar.format(costRange.high) }}</strong></span>
+    </div>
     <v-spacer />
     <v-col cols="3">
       <v-select
@@ -48,6 +56,29 @@ const from = ref<DateTime>(to.value.minus({ months: months.value }));
 
 onMounted(() => {
   setTimeout(getData, 100);
+  getCostRange();
+});
+
+const USDollar = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+// All-time cost range from the audits; zero/null costs are ignored server side
+const auditCostRange = ref<{ low: number | null; high: number | null }>({ low: null, high: null });
+
+function getCostRange() {
+  axios
+    .post('/audits/tools/cost-range', { id: props.id })
+    .then(({ data }: { data: { low: number | null; high: number | null } }) => {
+      auditCostRange.value = data;
+    });
+}
+
+// Folds in the current cost so tools whose cost predates auditing still show a range
+const costRange = computed<{ low: number; high: number } | null>(() => {
+  const costs = [auditCostRange.value.low, auditCostRange.value.high, props.currentCost].filter(
+    (c): c is number => typeof c === 'number' && c > 0,
+  );
+  if (!costs.length) return null;
+  return { low: Math.min(...costs), high: Math.max(...costs) };
 });
 
 const chartTheme = useChartTheme();
@@ -187,6 +218,9 @@ const options = computed<ChartOptions<'line'>>(() => {
 </script>
 
 <style scoped>
+.cost-range {
+  font-size: 0.95rem;
+}
 .container {
   height: 200px;
   width: 100%;

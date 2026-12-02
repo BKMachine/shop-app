@@ -247,6 +247,20 @@ async function getToolAudits(id: string, from: string, to: string): Promise<Audi
   return previousDoc ? [previousDoc, ...docsInRange] : docsInRange;
 }
 
+// Lowest and highest non-zero cost ever recorded for a tool, across all of its audits.
+async function getToolCostRange(id: string): Promise<{ low: number | null; high: number | null }> {
+  const toolId = new Types.ObjectId(id);
+  const [range] = await Audit.aggregate<{ low: number; high: number }>([
+    { $match: { type: 'tool', $or: [{ 'old._id': toolId }, { 'new._id': toolId }] } },
+    { $project: { cost: ['$old.cost', '$new.cost'] } },
+    { $unwind: '$cost' },
+    // $gt: 0 only matches numbers, so null/missing costs drop out too
+    { $match: { cost: { $gt: 0 } } },
+    { $group: { _id: null, low: { $min: '$cost' }, high: { $max: '$cost' } } },
+  ]);
+  return { low: range?.low ?? null, high: range?.high ?? null };
+}
+
 async function getAllToolAudits(from: string, to: string): Promise<ActivityAudit[]> {
   const projection = 'timestamp device new old.stock';
 
@@ -530,6 +544,7 @@ const AuditService = {
   getAllAudits,
   addToolAudit,
   getToolAudits,
+  getToolCostRange,
   getAllToolAudits,
   getLatestToolStockChangeTimestamps,
   addPartAudit,

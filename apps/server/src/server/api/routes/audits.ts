@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { Types } from 'mongoose';
 import Audit from '../../../database/lib/audit/audit_service.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
 import HttpError from '../../middleware/httpError.js';
@@ -28,6 +29,19 @@ router.post('/audits/tools/stock', async (req, res, next) => {
   try {
     const audits = await Audit.getToolAudits(id, from, to);
     res.status(200).json(audits);
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.post('/audits/tools/cost-range', async (req, res, next) => {
+  const { id }: { id?: string } = req.body;
+  if (!id || !Types.ObjectId.isValid(id))
+    return next(new HttpError(400, 'A valid id is required.'));
+
+  try {
+    const range = await Audit.getToolCostRange(id);
+    res.status(200).json(range);
   } catch (e) {
     next(e);
   }
