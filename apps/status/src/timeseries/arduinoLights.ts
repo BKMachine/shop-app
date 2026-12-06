@@ -40,6 +40,26 @@ export function arduinoLightsPoint(
   return point;
 }
 
+/** Records a part worked out from an Arduino machine's runs, production or setup. */
+export function storeArduinoPart(machine: { id: string; name: string }, part: DerivedCycle): void {
+  writePoints([arduinoPartPoint(machine, part)]);
+}
+
+export function arduinoPartPoint(machine: { id: string; name: string }, part: DerivedCycle): Point {
+  const point = Point.measurement('arduino_parts')
+    .setTag('dev', process.env.NODE_ENV !== 'production' ? 'dev' : 'prod')
+    .setTag('name', machine.name)
+    .setTag('id', machine.id)
+    .setTag('confidence', part.confidence)
+    .setTimestamp(new Date(part.endedAt))
+    .setIntegerField('ms', Math.round(part.ms))
+    .setIntegerField('runCount', part.runs.length)
+    .setStringField('runs', part.runs.map((ms) => Math.round(ms)).join(','))
+    .setBooleanField('production', part.production);
+  if (part.reason) point.setStringField('reason', part.reason);
+  return point;
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }

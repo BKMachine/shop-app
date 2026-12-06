@@ -129,6 +129,7 @@
             </v-tooltip>
             <div v-else class="d-flex justify-space-between align-center">
               <MachineLastCycle
+                :derived-cycle="derivedCycle"
                 :last-cycle="data.state.lastCycle"
                 :macro-timer="hasMacroTimer ? macroTimer : undefined"
               />
@@ -144,6 +145,7 @@
     </div>
     <div v-else-if="showOfflineCycleTimes" class="details offline-cycle">
       <MachineLastCycle
+        :derived-cycle="derivedCycle"
         :last-cycle="data.state.lastCycle"
         :macro-timer="hasMacroTimer ? macroTimer : undefined"
       />
@@ -242,6 +244,11 @@ const anyJobHasIncompleteData = computed(() => {
 const hasIncompletePartData = computed(() => {
   return Boolean(props.data.partHasIncompleteData);
 });
+
+/** The latest part worked out from an Arduino machine's runs; other sources have none. */
+const derivedCycle = computed(() =>
+  props.data.source === 'arduino' ? props.data.state.derivedCycle : undefined,
+);
 
 const hasMacroTimer = computed(() => {
   const macroTimerMachines = ['rd1', 'rd2', 'rd3', 'rd4'];

@@ -9,7 +9,10 @@ jest.mock('../../logger.js', () => ({
   default: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 jest.mock('../index.js', () => ({ arduinoMachines: new Map() }));
-jest.mock('../../timeseries/arduinoLights.js', () => ({ storeArduinoLights: jest.fn() }));
+jest.mock('../../timeseries/arduinoLights.js', () => ({
+  storeArduinoLights: jest.fn(),
+  storeArduinoPart: jest.fn(),
+}));
 
 const POLL = 5000;
 const MINUTE = 60000;
@@ -21,6 +24,7 @@ interface Lights {
   red?: boolean;
   greenStarts?: number;
   greenMs?: number;
+  uptimeMs?: number;
 }
 
 async function setup() {
@@ -31,9 +35,9 @@ async function setup() {
   const { default: logger } = await import('../../logger.js');
   const { arduinoMachines } = await import('../index.js');
   const { default: ArduinoMachine } = await import('./ArduinoMachine.js');
-  const { storeArduinoLights } = (await import('../../timeseries/arduinoLights.js')) as unknown as {
-    storeArduinoLights: jest.Mock;
-  };
+  const { storeArduinoLights, storeArduinoPart } = (await import(
+    '../../timeseries/arduinoLights.js'
+  )) as unknown as { storeArduinoLights: jest.Mock; storeArduinoPart: jest.Mock };
   const polling = await import('./arduino_polling.js');
 
   const doc = { _id: 'id-1', location: 'http://me1', brand: 'x' } as unknown as MachineDoc;
@@ -57,7 +61,17 @@ async function setup() {
   }
 
   polling.start();
-  return { get, hold, logger, machine, noResponse, polling, state, storeArduinoLights };
+  return {
+    get,
+    hold,
+    logger,
+    machine,
+    noResponse,
+    polling,
+    state,
+    storeArduinoLights,
+    storeArduinoPart,
+  };
 }
 
 describe('Arduino polling', () => {
@@ -181,6 +195,38 @@ describe('Arduino polling', () => {
       await hold({ green: true }, MINUTE);
       await hold({});
       expect(state().lastCycle).toEqual([2 * MINUTE + POLL]);
+    });
+
+    it("times a cycle from the board's own counter, not the polls", async () => {
+      const { hold, state } = await start();
+      await hold({ greenStarts: 4, greenMs: 100000, uptimeMs: 500000 });
+      await hold({ green: true, greenStarts: 5, greenMs: 100000, uptimeMs: 505000 }, MINUTE);
+      await hold({ greenStarts: 5, greenMs: 158321, uptimeMs: 570000 });
+      expect(state().lastCycle).toEqual([58321]);
+    });
+
+    it('falls back to the polls when the board restarted during the cycle', async () => {
+      const { hold, state } = await start();
+      await hold({ greenStarts: 4, greenMs: 100000, uptimeMs: 500000 });
+      await hold({ green: true, greenStarts: 4, greenMs: 100000, uptimeMs: 505000 }, MINUTE);
+      await hold({ greenStarts: 1, greenMs: 20000, uptimeMs: 30000 });
+      expect(state().lastCycle).toEqual([MINUTE]);
+    });
+
+    it('works out parts from the cycles and keeps what it learned in the state', async () => {
+      const { hold, state, storeArduinoPart } = await start();
+      // 5 runs to learn the machine, then 3 main runs and 3 part times to compare with.
+      for (let i = 0; i < 12; i++) {
+        await hold({ green: true }, 30000);
+        await hold({}, POLL);
+      }
+      expect(state().derivedCycle).toMatchObject({
+        ms: 30000,
+        production: true,
+        confidence: 'high',
+      });
+      expect(state().partHistory?.runs.length).toBe(12);
+      expect(storeArduinoPart).toHaveBeenCalledTimes(12);
     });
 
     it('discards a cycle that continued through an outage', async () => {

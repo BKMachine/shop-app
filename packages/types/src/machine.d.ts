@@ -64,9 +64,49 @@ declare global {
     yellow: boolean;
     red: boolean;
     cycle: number;
+    /** Every run (green period), newest first. */
     lastCycle: MachineLastCycle;
     lastOperatorTime: number;
     lastStateTs: string;
+    /** The latest part, worked out from the runs. */
+    derivedCycle?: DerivedCycle;
+    /** What the part grouping has learned, saved so a restart doesn't start it over. */
+    partHistory?: PartHistory;
+  }
+
+  /**
+   * High: a production part whose main run and total both match the machine's recent parts within
+   * 2%. Medium: within 10%. Low: setup, such as a prove-out, or too little history to tell.
+   */
+  type PartConfidence = 'high' | 'medium' | 'low';
+
+  /** Why a part counts as setup. */
+  type PartSetupReason = 'learning' | 'no-repeat' | 'no-main';
+
+  /** A part worked out from a machine's runs, for machines that report no part count. */
+  interface DerivedCycle {
+    /** Run time of the whole part: the sum of its runs. */
+    ms: number;
+    /** Its runs in order; the last is the main run that ended the part. */
+    runs: number[];
+    production: boolean;
+    confidence: PartConfidence;
+    reason?: PartSetupReason;
+    /** When the part ended. */
+    endedAt: string;
+  }
+
+  interface PartHistory {
+    /** Recent run times, newest last. */
+    runs: number[];
+    /** Recent main run times, newest last. */
+    mains: number[];
+    /** Recent part times whose main run repeated, newest last. */
+    parts: number[];
+    /** Runs of the part in progress. */
+    partRuns: number[];
+    /** When the last run ended, in epoch milliseconds. */
+    lastRunEnd: number | null;
   }
 
   interface ArduinoResponse {
