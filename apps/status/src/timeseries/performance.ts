@@ -1,4 +1,5 @@
-import { queryRows } from './influx.js';
+import { flux, type ParameterizedQuery } from '@influxdata/influxdb-client';
+import { bucket, queryRows } from './influx.js';
 
 const MINUTE_MS = 1000 * 60;
 const DEFAULT_RANGE_MS = MINUTE_MS * 60;
@@ -21,14 +22,6 @@ export interface DepartmentPerformanceRow {
 export interface DepartmentPerformanceRange {
   from?: Date;
   to?: Date;
-}
-
-function escapeSqlString(value: string): string {
-  return value.replaceAll("'", "''");
-}
-
-function toTimestampLiteral(value: Date): string {
-  return `TIMESTAMP '${escapeSqlString(value.toISOString())}'`;
 }
 
 function toPercent(value: unknown): number {
@@ -73,131 +66,60 @@ function getInfluxReadTag(): string {
   return process.env.INFLUX_READ_TAG || 'prod';
 }
 
-function buildDepartmentPerformanceQuery(range: Required<DepartmentPerformanceRange>): string {
+/**
+ * The share of each department's online time its machines ran green, as a Flux query. Each machine
+ * is followed by its id, so renaming it keeps its history together. A state lasts until the
+ * machine's next point, and the last one before the range is carried in from its start.
+ */
+function buildDepartmentPerformanceQuery(
+  range: Required<DepartmentPerformanceRange>,
+): ParameterizedQuery {
   const dev = getInfluxReadTag();
-  const seedWindowStart = new Date(range.from.getTime() - getSeedLookbackMs());
+  const seedStart = new Date(range.from.getTime() - getSeedLookbackMs());
+  // Points are written to the millisecond, so this takes in a point at exactly "to".
+  const stop = new Date(range.to.getTime() + 1);
 
-  return `
-WITH prior_states AS (
-  SELECT
-    id,
-    department,
-    time,
-    state
-  FROM (
-    SELECT
-      id,
-      department,
-      time,
-      state,
-      ROW_NUMBER() OVER (
-        PARTITION BY id
-        ORDER BY time DESC
-      ) AS row_num
-    FROM status
-    WHERE dev = '${escapeSqlString(dev)}'
-      AND department IS NOT NULL
-      AND department != ''
-      AND time >= ${toTimestampLiteral(seedWindowStart)}
-      AND time < ${toTimestampLiteral(range.from)}
-  ) seeded_states
-  WHERE row_num = 1
-),
-window_states AS (
-  SELECT
-    id,
-    department,
-    time,
-    state
-  FROM status
-  WHERE dev = '${escapeSqlString(dev)}'
-    AND department IS NOT NULL
-    AND department != ''
-    AND time >= ${toTimestampLiteral(range.from)}
-    AND time <= ${toTimestampLiteral(range.to)}
-),
-states AS (
-    SELECT
-    id,
-        department,
-        time,
-        state,
-        LEAD(time) OVER (
-      PARTITION BY id
-            ORDER BY time
-        ) AS next_time
-  FROM (
-    SELECT id, department, time, state FROM prior_states
-    UNION ALL
-    SELECT id, department, time, state FROM window_states
-  ) candidate_states
-),
-durations AS (
-    SELECT
-    id,
-        department,
-        state,
-        EXTRACT(
-            EPOCH FROM (
-        (
-          CASE
-            WHEN next_time IS NULL OR next_time > ${toTimestampLiteral(range.to)}
-            THEN ${toTimestampLiteral(range.to)}
-            ELSE next_time
-          END
-        ) - (
-          CASE
-            WHEN time < ${toTimestampLiteral(range.from)}
-            THEN ${toTimestampLiteral(range.from)}
-            ELSE time
-          END
-        )
-            )
-        ) AS duration_seconds
-    FROM states
-  WHERE (
-    CASE
-      WHEN next_time IS NULL OR next_time > ${toTimestampLiteral(range.to)}
-      THEN ${toTimestampLiteral(range.to)}
-      ELSE next_time
-    END
-  ) > (
-    CASE
-      WHEN time < ${toTimestampLiteral(range.from)}
-      THEN ${toTimestampLiteral(range.from)}
-      ELSE time
-    END
-  )
-),
-device_rates AS (
-    SELECT
-    id,
-        department,
-        SUM(
-            CASE
-                WHEN state = 'green'
-                THEN duration_seconds
-                ELSE 0
-            END
-    ) AS green_seconds,
-    SUM(
-      CASE
-        WHEN state != 'offline'
-        THEN duration_seconds
-        ELSE 0
-      END
-    ) AS online_seconds
-    FROM durations
-  GROUP BY department, id
-)
-SELECT
-    department,
-  COALESCE(AVG(100.0 * green_seconds / online_seconds), 0) AS green_percent
-FROM device_rates
-WHERE online_seconds > 0
-GROUP BY department
-ORDER BY department;
-`.trim();
+  return flux`import "contrib/tomhollingworth/events"
+
+from_ = ${range.from}
+to_ = ${range.to}
+
+states = from(bucket: ${bucket})
+  |> range(start: ${seedStart}, stop: ${stop})
+  |> filter(fn: (r) => r._measurement == "status" and r._field == "state" and r.dev == ${dev})
+  |> filter(fn: (r) => exists r.department and r.department != "")
+  |> keep(columns: ["_time", "_value", "id", "department"])
+  |> group(columns: ["id"])
+
+prior = states
+  |> filter(fn: (r) => r._time < from_)
+  |> sort(columns: ["_time"])
+  |> last()
+  |> map(fn: (r) => ({r with _time: from_}))
+
+inRange = states |> filter(fn: (r) => r._time >= from_)
+
+union(tables: [prior, inRange])
+  |> group(columns: ["id"])
+  |> sort(columns: ["_time"])
+  |> events.duration(unit: 1ms, columnName: "ms", stop: to_)
+  |> map(fn: (r) => ({
+      id: r.id,
+      department: r.department,
+      green: if r._value == "green" then float(v: r.ms) else 0.0,
+      online: if r._value != "offline" then float(v: r.ms) else 0.0,
+    }))
+  |> group(columns: ["department", "id"])
+  |> reduce(
+      identity: {green: 0.0, online: 0.0},
+      fn: (r, accumulator) => ({green: accumulator.green + r.green, online: accumulator.online + r.online}),
+    )
+  |> filter(fn: (r) => r.online > 0.0)
+  |> map(fn: (r) => ({department: r.department, id: r.id, green_percent: 100.0 * r.green / r.online}))
+  |> group(columns: ["department"])
+  |> mean(column: "green_percent")
+  |> group()
+  |> sort(columns: ["department"])`;
 }
 
 export function getDepartmentPerformance(

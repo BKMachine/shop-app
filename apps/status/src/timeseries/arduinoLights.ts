@@ -1,4 +1,4 @@
-import { Point } from '@influxdata/influxdb3-client';
+import { Point } from '@influxdata/influxdb-client';
 import { writePoints } from './influx.js';
 
 const MEASUREMENT = 'arduino_lights';
@@ -21,22 +21,22 @@ export function arduinoLightsPoint(
   reading: ArduinoResponse | null,
   timestamp: Date,
 ): Point {
-  const point = Point.measurement(MEASUREMENT)
-    .setTag('dev', process.env.NODE_ENV !== 'production' ? 'dev' : 'prod')
-    .setTag('name', machine.name)
-    .setTag('id', machine.id)
-    .setTimestamp(timestamp)
-    .setBooleanField('reachable', reading !== null);
+  const point = new Point(MEASUREMENT)
+    .tag('dev', process.env.NODE_ENV !== 'production' ? 'dev' : 'prod')
+    .tag('name', machine.name)
+    .tag('id', machine.id)
+    .timestamp(timestamp)
+    .booleanField('reachable', reading !== null);
   if (!reading) return point;
 
   point
-    .setBooleanField('green', reading.green)
-    .setBooleanField('yellow', reading.yellow)
-    .setBooleanField('red', reading.red);
+    .booleanField('green', reading.green)
+    .booleanField('yellow', reading.yellow)
+    .booleanField('red', reading.red);
   // Older firmware sends only the lights.
-  if (isCount(reading.greenStarts)) point.setIntegerField('greenStarts', reading.greenStarts);
-  if (isCount(reading.greenMs)) point.setIntegerField('greenMs', reading.greenMs);
-  if (isCount(reading.uptimeMs)) point.setIntegerField('uptimeMs', reading.uptimeMs);
+  if (isCount(reading.greenStarts)) point.intField('greenStarts', reading.greenStarts);
+  if (isCount(reading.greenMs)) point.intField('greenMs', reading.greenMs);
+  if (isCount(reading.uptimeMs)) point.intField('uptimeMs', reading.uptimeMs);
   return point;
 }
 
@@ -46,17 +46,17 @@ export function storeArduinoPart(machine: { id: string; name: string }, part: De
 }
 
 export function arduinoPartPoint(machine: { id: string; name: string }, part: DerivedCycle): Point {
-  const point = Point.measurement('arduino_parts')
-    .setTag('dev', process.env.NODE_ENV !== 'production' ? 'dev' : 'prod')
-    .setTag('name', machine.name)
-    .setTag('id', machine.id)
-    .setTag('confidence', part.confidence)
-    .setTimestamp(new Date(part.endedAt))
-    .setIntegerField('ms', Math.round(part.ms))
-    .setIntegerField('runCount', part.runs.length)
-    .setStringField('runs', part.runs.map((ms) => Math.round(ms)).join(','))
-    .setBooleanField('production', part.production);
-  if (part.reason) point.setStringField('reason', part.reason);
+  const point = new Point('arduino_parts')
+    .tag('dev', process.env.NODE_ENV !== 'production' ? 'dev' : 'prod')
+    .tag('name', machine.name)
+    .tag('id', machine.id)
+    .tag('confidence', part.confidence)
+    .timestamp(new Date(part.endedAt))
+    .intField('ms', Math.round(part.ms))
+    .intField('runCount', part.runs.length)
+    .stringField('runs', part.runs.map((ms) => Math.round(ms)).join(','))
+    .booleanField('production', part.production);
+  if (part.reason) point.stringField('reason', part.reason);
   return point;
 }
 

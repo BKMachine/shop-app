@@ -27,7 +27,7 @@ services:
       start_period: 10s
 
   fanuc-driver:
-    image: ladder99/fanuc-driver:linux64-2d3738b
+    image: bkmachine/fanuc-driver:linux64-2d3738b-alarmfix
     depends_on:
       mqtt:
         condition: service_healthy
@@ -70,36 +70,31 @@ services:
       start_period: 15s
 
   influx:
-    image: influxdb:3-core
+    image: influxdb:2.10.1
     restart: unless-stopped
     logging: *logging
     container_name: cnc-status-db
     user: root
     ports:
-      - 8181:8181
+      - 8087:8086
     environment:
-      - INFLUX_TOKEN=${INFLUX_TOKEN}
-    command:
-      - influxdb3
-      - serve
-      - --node-id=node0
-      - --object-store=file
-      - --data-dir=/var/lib/influxdb3/data
-      - --plugin-dir=/var/lib/influxdb3/plugins
+      # Setup runs only on the first start, when the data folder is empty.
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=${INFLUX_ADMIN_PASSWORD}
+      - DOCKER_INFLUXDB_INIT_ORG=bkmachine
+      - DOCKER_INFLUXDB_INIT_BUCKET=cncstatus
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUX_TOKEN}
     volumes:
-      - /mnt/nvme10/apps/cnc-status/influxdb/data:/var/lib/influxdb3/data
-      - /mnt/nvme10/apps/cnc-status/influxdb/plugins:/var/lib/influxdb3/plugins
+      - /mnt/nvme10/apps/cnc-status/influxdb2/data:/var/lib/influxdb2
+      - /mnt/nvme10/apps/cnc-status/influxdb2/config:/etc/influxdb2
     networks:
       default:
       monitoring:
         aliases:
           - cnc-status-influx
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "curl -fsS -H \"Authorization: Bearer $$INFLUX_TOKEN\" http://localhost:8181/health >/dev/null || exit 1"
-        ]
+      test: ["CMD-SHELL", "influx ping >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -135,9 +130,10 @@ services:
       - MONGO_URL=${MONGO_URL}
       - MQTT_URL=mqtt://mqtt:1883
       - MTCONNECT_URL=http://mtconnect:5000
-      - INFLUX_HOST=http://influx:8181
+      - INFLUX_HOST=http://influx:8086
       - INFLUX_TOKEN=${INFLUX_TOKEN}
-      - INFLUX_DATABASE=cncstatus
+      - INFLUX_ORG=bkmachine
+      - INFLUX_BUCKET=cncstatus
       - HAAS_SERIAL_ENABLED=true
       - HAAS_SERIAL_URL=http://haas-serial:3000/api/serial/status
       - HAAS_SERIAL_API_KEY=${HAAS_SERIAL_API_KEY}

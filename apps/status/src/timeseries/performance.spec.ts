@@ -1,4 +1,4 @@
-jest.mock('./influx.js', () => ({ queryRows: jest.fn() }));
+jest.mock('./influx.js', () => ({ bucket: 'cncstatus', queryRows: jest.fn() }));
 
 const MINUTE = 60000;
 const DAY = 24 * 60 * MINUTE;
@@ -27,9 +27,9 @@ describe('department performance', () => {
     const { getDepartmentPerformance, queryRows } = await setup();
     await getDepartmentPerformance();
 
-    const sql = queryRows.mock.calls[0][0] as string;
-    expect(sql).toContain('PARTITION BY id');
-    expect(sql).not.toMatch(/\bname\b/);
+    const query = String(queryRows.mock.calls[0][0]);
+    expect(query).toContain('group(columns: ["id"])');
+    expect(query).not.toMatch(/\bname\b/);
   });
 
   describe('range', () => {

@@ -1,25 +1,51 @@
-import { InfluxDBClient, type Point } from '@influxdata/influxdb3-client';
+import {
+  flux,
+  InfluxDB,
+  type ParameterizedQuery,
+  type Point,
+  setLogger,
+} from '@influxdata/influxdb-client';
 import logger from '../logger.js';
 import { storeMachineStatus } from './machineStatus.js';
 
-const url = process.env.INFLUX_HOST || 'http://localhost:8181';
+const url = process.env.INFLUX_HOST || 'http://localhost:8086';
 const token = process.env.INFLUX_TOKEN || '';
-const database = process.env.INFLUX_DATABASE || 'my-database';
+const org = process.env.INFLUX_ORG || 'bkmachine';
+export const bucket = process.env.INFLUX_BUCKET || 'cncstatus';
 const isWriteEnabled = process.env.NODE_ENV === 'production';
 
-let influx: InfluxDBClient;
+// The client logs its own failures to the console; this module logs them once, so keep its copies quiet.
+setLogger({
+  error: (message, error) => logger.debug(`InfluxDB client: ${message} ${error ?? ''}`.trim()),
+  warn: (message, error) => logger.debug(`InfluxDB client: ${message} ${error ?? ''}`.trim()),
+});
+
+let influx: InfluxDB | undefined;
 let statusTimer: NodeJS.Timeout;
 let lastWriteFailure: string | null = null;
 let lastPointsFailure: string | null = null;
 
 /**
- * Writes points as events happen, in production only. A failed write is logged, not retried: the
- * points are a record to look back on, and nothing waits for them.
+ * Writes points now and resolves once InfluxDB has them. Nothing is retried or buffered: the points
+ * are a record to look back on, and nothing waits for them.
  */
+export async function writeNow(points: Point[]): Promise<void> {
+  if (!influx) throw new Error('InfluxDB is not connected');
+  if (!points.length) return;
+  const writeApi = influx.getWriteApi(org, bucket, 'ms', {
+    batchSize: points.length + 1,
+    flushInterval: 0,
+    maxRetries: 0,
+    maxBufferLines: points.length + 1,
+  });
+  writeApi.writePoints(points);
+  await writeApi.close();
+}
+
+/** Writes points as events happen, in production only. A failed write is logged, not retried. */
 export function writePoints(points: Point[]): void {
   if (!isWriteEnabled || !influx || !points.length) return;
-  influx
-    .write(points, database)
+  writeNow(points)
     .then(() => {
       if (lastPointsFailure) logger.info('Writing events to InfluxDB recovered');
       lastPointsFailure = null;
@@ -33,20 +59,20 @@ export function writePoints(points: Point[]): void {
 }
 
 export async function connect(): Promise<void> {
-  influx = new InfluxDBClient({ host: url, token, database });
+  influx = new InfluxDB({ url, token });
 
   // Started before checking the connection, so writing begins by itself once InfluxDB is back.
   if (isWriteEnabled) statusTimer = setInterval(writeMachineStatus, 1000 * 15);
 
-  await preflightInflux({ influx });
+  await preflightInflux();
 
   logger.info(
-    `Connected to InfluxDB v3 at ${url} with database "${database}" (${isWriteEnabled ? 'read/write' : 'read-only'})`,
+    `Connected to InfluxDB v2 at ${url}, org "${org}", bucket "${bucket}" (${isWriteEnabled ? 'read/write' : 'read-only'})`,
   );
 }
 
 function writeMachineStatus(): void {
-  storeMachineStatus(influx, database)
+  storeMachineStatus(writeNow)
     .then(() => {
       if (lastWriteFailure) logger.info('Writing machine status to InfluxDB recovered');
       lastWriteFailure = null;
@@ -62,30 +88,24 @@ function writeMachineStatus(): void {
 
 export async function disconnect(): Promise<void> {
   if (statusTimer) clearInterval(statusTimer);
-  if (influx) influx.close();
+  influx = undefined;
 }
 
-export async function queryRows(sql: string): Promise<Record<string, unknown>[]> {
+/** Runs a Flux query. Build it with the client's `flux` template so values are escaped. */
+export async function queryRows(
+  query: string | ParameterizedQuery,
+): Promise<Record<string, unknown>[]> {
   if (!influx) {
     throw new Error('InfluxDB is not connected');
   }
-
-  const rows: Record<string, unknown>[] = [];
-  const queryResult = influx.query(sql, database);
-  for await (const row of queryResult) {
-    rows.push(row);
-  }
-
-  return rows;
+  return influx.getQueryApi(org).collectRows<Record<string, unknown>>(query);
 }
 
-export async function preflightInflux({ influx }: { influx: InfluxDBClient }) {
+/** Reads from the bucket, which fails if InfluxDB is down, the token is wrong or the bucket is missing. */
+async function preflightInflux(): Promise<void> {
   try {
-    const queryResult = influx.query('SELECT 1');
-    for await (const _ of queryResult) {
-      // just drain the iterator
-    }
+    await queryRows(flux`from(bucket: ${bucket}) |> range(start: -1m) |> limit(n: 1)`);
   } catch (err) {
-    throw new Error(`InfluxDB v3 not reachable or unauthorized: ${(err as Error).message}`);
+    throw new Error(`InfluxDB v2 not reachable or unauthorized: ${(err as Error).message}`);
   }
 }

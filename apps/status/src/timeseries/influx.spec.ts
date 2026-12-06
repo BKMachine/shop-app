@@ -3,11 +3,13 @@ jest.mock('../logger.js', () => ({
   default: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 jest.mock('./machineStatus.js', () => ({ storeMachineStatus: jest.fn() }));
-jest.mock('@influxdata/influxdb3-client', () => {
-  const query = jest.fn();
+jest.mock('@influxdata/influxdb-client', () => {
+  const collectRows = jest.fn();
   return {
-    InfluxDBClient: jest.fn(() => ({ query, close: jest.fn() })),
-    __query: query,
+    ...jest.requireActual('@influxdata/influxdb-client'),
+    InfluxDB: jest.fn(() => ({ getQueryApi: () => ({ collectRows }) })),
+    setLogger: jest.fn(),
+    __collectRows: collectRows,
   };
 });
 
@@ -20,18 +22,13 @@ async function setup({ reachable = true } = {}) {
   const { storeMachineStatus } = (await import('./machineStatus.js')) as unknown as {
     storeMachineStatus: jest.Mock;
   };
-  const { __query } = (await import('@influxdata/influxdb3-client')) as unknown as {
-    __query: jest.Mock;
+  const { __collectRows } = (await import('@influxdata/influxdb-client')) as unknown as {
+    __collectRows: jest.Mock;
   };
-  // A query's rows are read as they arrive, and an unreachable server fails on the first read.
-  __query.mockImplementation(() => ({
-    [Symbol.asyncIterator]: () => ({
-      next: async () => {
-        if (!reachable) throw new Error('connect ECONNREFUSED');
-        return { done: true, value: undefined };
-      },
-    }),
-  }));
+  __collectRows.mockImplementation(async () => {
+    if (!reachable) throw new Error('connect ECONNREFUSED');
+    return [];
+  });
   storeMachineStatus.mockResolvedValue(undefined);
 
   const influx = await import('./influx.js');
