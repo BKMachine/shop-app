@@ -65,6 +65,8 @@ services:
       - SMTP_USER=noreply@bkmachine.net
       - SMTP_PASS=${SMTP_PASS}
       - IMAGE_PROCESSOR_URL=http://image_processor:3000
+      # How the image processor reaches this app; containers can't connect to BASE_URL.
+      - INTERNAL_URL=http://app:3000
       - CUPS_PRINT_ENABLED=true
       - CUPS_SERVER=printserver:631
       - CUPS_ADDRESS_QUEUE=DYMO_Address

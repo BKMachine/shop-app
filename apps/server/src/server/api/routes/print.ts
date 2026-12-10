@@ -4,7 +4,7 @@ import {
   formatRoutingOp,
   routingDepartmentLabel,
 } from '@repo/utilities/parts';
-import { Router } from 'express';
+import { type Request, Router } from 'express';
 import { isValidId } from '../../../database/index.js';
 import Departments from '../../../database/lib/department/department_service.js';
 import Jobs from '../../../database/lib/job/job_service.js';
@@ -19,10 +19,15 @@ import {
   buildLocationLabel,
 } from '../../../services/image_processor_client.js';
 import { getEntityId } from '../../../utilities/entities.js';
+import { toImageProcessorUrl } from '../../../utilities/imageProcessorUrl.js';
 import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();
+
+function getRequestOrigin(req: Request) {
+  return `${req.protocol}://${req.get('host')}`;
+}
 
 function formatTravelerDate(value: string | Date | null | undefined) {
   if (!value) return '';
@@ -248,7 +253,7 @@ router.post('/print/item', requireKnownDevice, async (req, res, next) => {
       loc,
       pos,
       qrText,
-      imageUrl,
+      imageUrl: imageUrl ? toImageProcessorUrl(imageUrl, getRequestOrigin(req)) : undefined,
       labelOffsetX: miscSettings.itemLabelOffset.x,
       labelOffsetY: miscSettings.itemLabelOffset.y,
     };
@@ -289,9 +294,7 @@ router.get('/print/jobs/:id/traveler', requireKnownDevice, async (req, res, next
     }
 
     if (body.partImageUrl) {
-      // Use the browser-facing origin: in dev, part images are only served through the Vite proxy.
-      const baseUrl = process.env.BASE_URL?.trim() || `${req.protocol}://${req.get('host')}`;
-      body.partImageUrl = new URL(body.partImageUrl, baseUrl).toString();
+      body.partImageUrl = toImageProcessorUrl(body.partImageUrl, getRequestOrigin(req));
     }
 
     const pdf = await buildJobTravelerPdf(body);
