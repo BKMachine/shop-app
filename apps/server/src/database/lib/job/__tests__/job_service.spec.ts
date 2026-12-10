@@ -541,6 +541,87 @@ test('create rejects a part that belongs to a different customer', async () => {
   ).rejects.toBeInstanceOf(module.JobValidationError);
 });
 
+const SUB_COMPONENTS = [{ partId: PART_ID_2, qty: 1 }];
+
+function buildDerived(directSubComponentCount: number, directParentCount: number) {
+  return {
+    shopRate: 0,
+    directSubComponentCount,
+    directParentCount,
+    hasIncompleteSubComponentCosts: false,
+  };
+}
+
+test.each([
+  ['a top-level assembly', 0],
+  ['a sub-assembly', 1],
+])('create rejects %s', async (_name, directParentCount) => {
+  customerStore.set(CUSTOMER_ID_1, buildCustomer());
+  partStore.set(
+    PART_ID_1,
+    buildPart({ subComponentIds: SUB_COMPONENTS, derived: buildDerived(1, directParentCount) }),
+  );
+
+  const module = await loadJobService();
+
+  await expect(
+    module.default.create(
+      { customer: CUSTOMER_ID_1, part: PART_ID_1, qty: 2, status: 'open' },
+      'device-1',
+    ),
+  ).rejects.toThrow(module.JobValidationError);
+  expect(jobStore.size).toBe(0);
+});
+
+test('create allows a sub-component with no sub-components of its own', async () => {
+  customerStore.set(CUSTOMER_ID_1, buildCustomer());
+  partStore.set(PART_ID_1, buildPart({ derived: buildDerived(0, 1) }));
+
+  const { default: JobService } = await loadJobService();
+  await JobService.create(
+    { customer: CUSTOMER_ID_1, part: PART_ID_1, qty: 2, status: 'open' },
+    'device-1',
+  );
+  expect(jobStore.size).toBe(1);
+});
+
+test('update keeps existing assembly jobs editable but rejects switching to an assembly', async () => {
+  customerStore.set(CUSTOMER_ID_1, buildCustomer());
+  partStore.set(PART_ID_1, buildPart());
+  partStore.set(PART_ID_2, buildPart({ _id: PART_ID_2 }));
+
+  const module = await loadJobService();
+  const JobService = module.default;
+  const fields = { customer: CUSTOMER_ID_1, qty: 2, status: 'open' as const };
+  const existing = await JobService.create({ ...fields, part: PART_ID_1 }, 'device-1');
+  const other = await JobService.create({ ...fields, part: PART_ID_2 }, 'device-1');
+
+  // PART_ID_1 becomes an assembly after its job was made.
+  partStore.set(
+    PART_ID_1,
+    buildPart({ subComponentIds: SUB_COMPONENTS, derived: buildDerived(1, 0) }),
+  );
+
+  const closed = await JobService.update(
+    {
+      ...fields,
+      _id: String(existing._id),
+      jobNumber: existing.jobNumber,
+      part: PART_ID_1,
+      status: 'closed',
+    },
+    'device-1',
+  );
+  expect(closed.status).toBe('closed');
+
+  await expect(
+    JobService.update(
+      { ...fields, _id: String(other._id), jobNumber: other.jobNumber, part: PART_ID_1 },
+      'device-1',
+    ),
+  ).rejects.toThrow(module.JobValidationError);
+});
+
 test('update closes a job and auto-fills completedOn when missing', async () => {
   customerStore.set(CUSTOMER_ID_1, buildCustomer());
   partStore.set(PART_ID_1, buildPart());

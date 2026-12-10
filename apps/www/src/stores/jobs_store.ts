@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { getErrorMessage } from '@/lib/errors';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
@@ -177,7 +178,7 @@ export const useJobsStore = defineStore('jobs', () => {
       toastSuccess('Job created');
       return data;
     } catch (error) {
-      toastError('Failed to create job');
+      toastError(getErrorMessage(error, 'Failed to create job'));
       throw error;
     }
   }
@@ -189,7 +190,7 @@ export const useJobsStore = defineStore('jobs', () => {
       toastSuccess('Job updated');
       return data;
     } catch (error) {
-      toastError('Failed to update job');
+      toastError(getErrorMessage(error, 'Failed to update job'));
       throw error;
     }
   }

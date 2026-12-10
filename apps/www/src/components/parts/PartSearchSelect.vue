@@ -4,6 +4,7 @@
     v-model="selectedPartId"
     v-model:search="searchTerm"
     clearable
+    :item-props="optionItemProps"
     item-title="label"
     item-value="value"
     :items="options"
@@ -16,7 +17,7 @@
     <template #item="{ props, item }">
       <v-list-item
         v-bind="props"
-        :subtitle="optionFromSlot(item).description"
+        :subtitle="optionSubtitle(optionFromSlot(item))"
         :title="optionFromSlot(item).part"
       >
         <template #append>
@@ -77,18 +78,27 @@ type PartOption = {
   stock: number;
   location: string;
   position: string;
+  isAssembly: boolean;
 };
+
+type PartOptionSource = Pick<
+  Part,
+  '_id' | 'part' | 'description' | 'stock' | 'location' | 'position' | 'derived'
+>;
 
 const props = withDefaults(
   defineProps<{
     modelValue?: string | Part | null;
     customerId?: string | Customer | null;
     label?: string;
+    /** Show assemblies (parts with sub-components) but don't let them be picked. */
+    disableAssemblies?: boolean;
   }>(),
   {
     modelValue: null,
     customerId: null,
     label: 'Part',
+    disableAssemblies: false,
   },
 );
 
@@ -120,9 +130,7 @@ const selectedPartOption = computed(() => {
   return options.value.find((option) => option.value === selectedPartId.value) || null;
 });
 
-function createOption(
-  part: Pick<Part, '_id' | 'part' | 'description' | 'stock' | 'location' | 'position'>,
-): PartOption {
+function createOption(part: PartOptionSource): PartOption {
   return {
     value: part._id,
     part: part.part?.trim() || '',
@@ -131,6 +139,7 @@ function createOption(
     stock: Math.max(0, Number(part.stock) || 0),
     location: part.location?.trim() || '',
     position: part.position?.trim() || '',
+    isAssembly: (part.derived?.directSubComponentCount || 0) > 0,
   };
 }
 
@@ -148,7 +157,21 @@ function optionFromSlot(item: unknown): PartOption {
     stock: Math.max(0, Number(candidate?.stock) || 0),
     location: candidate?.location || '',
     position: candidate?.position || '',
+    isAssembly: Boolean(candidate?.isAssembly),
   };
+}
+
+function isOptionDisabled(option: PartOption) {
+  return props.disableAssemblies && option.isAssembly;
+}
+
+function optionItemProps(option: PartOption) {
+  return { disabled: isOptionDisabled(option) };
+}
+
+function optionSubtitle(option: PartOption) {
+  if (!isOptionDisabled(option)) return option.description;
+  return ['Assembly, pick a sub-component', option.description].filter(Boolean).join(' - ');
 }
 
 function upsertOption(nextOption: PartOption) {
@@ -205,7 +228,8 @@ async function loadSearchResults(search: string) {
         stock: item.stock,
         location: item.location,
         position: item.position,
-      } as Pick<Part, '_id' | 'part' | 'description' | 'stock' | 'location' | 'position'>),
+        derived: item.derived,
+      }),
     );
 
     if (selectedPartId.value) {

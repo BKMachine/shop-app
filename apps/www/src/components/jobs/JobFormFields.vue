@@ -8,6 +8,7 @@
         v-model="draft.part"
         clearable
         :customer-id="draft.customer"
+        disable-assemblies
         label="Part"
         :rules="[requiredRule]"
       />

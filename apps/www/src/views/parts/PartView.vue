@@ -502,6 +502,9 @@
               </div>
             </v-card-title>
             <v-card-text>
+              <div v-if="isAssembly" class="text-body-2 text-medium-emphasis mb-3">
+                Jobs can't be made for an assembly. Make jobs for its sub-components instead.
+              </div>
               <div v-if="!part._id" class="text-body-2 text-medium-emphasis">
                 Save this part first to view related jobs.
               </div>
@@ -883,8 +886,9 @@ const canSaveAndPrint = computed(() => {
     Boolean(part.value.position)
   );
 });
+const isAssembly = computed(() => subComponentEntries.value.length > 0);
 const canCreateJobFromPart = computed(() => {
-  return Boolean(part.value._id && getCustomerId(part.value.customer));
+  return Boolean(part.value._id && getCustomerId(part.value.customer) && !isAssembly.value);
 });
 
 function setTabFromQuery() {

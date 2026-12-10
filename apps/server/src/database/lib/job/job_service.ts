@@ -237,6 +237,7 @@ async function buildPayload(
   fallbackShipmentRecords: JobShipmentRecord[] = [],
   previousStatus?: JobStatus,
   fallbackActualProductionQty?: number | null,
+  previousPartId?: string | null,
 ): Promise<Omit<Job, '_id' | 'createdAt' | 'updatedAt'>> {
   const customerId = getEntityIdOrNull(data.customer);
   const partId = getEntityIdOrNull(data.part);
@@ -250,7 +251,13 @@ async function buildPayload(
 
   const [customer, part] = await Promise.all([
     Customer.findById(customerId),
-    Part.findById(partId, { customer: 1, part: 1, description: 1, revision: 1 }),
+    Part.findById(partId, {
+      customer: 1,
+      part: 1,
+      description: 1,
+      revision: 1,
+      subComponentIds: 1,
+    }),
   ]);
 
   if (!customer) throw new JobValidationError(`Missing customer document id: ${customerId}`);
@@ -259,6 +266,14 @@ async function buildPayload(
   const partCustomerId = getEntityIdOrNull(part.customer);
   if (!partCustomerId || partCustomerId !== customerId) {
     throw new JobValidationError('Selected part does not belong to the selected customer.');
+  }
+
+  // Jobs are made for the parts that go into an assembly, not the assembly. Jobs already made for
+  // one stay editable so they can be shipped and closed.
+  if (partId !== previousPartId && part.subComponentIds?.length) {
+    throw new JobValidationError(
+      'Jobs cannot be made for an assembly. Make jobs for its sub-components instead.',
+    );
   }
 
   const qty = normalizeQty(data.qty);
@@ -708,6 +723,7 @@ async function update(data: JobUpdate, deviceId: string): Promise<JobDoc> {
     oldJob.shipmentRecords ?? [],
     oldJob.status,
     oldJob.actualProductionQty,
+    getEntityIdOrNull(oldJob.part),
   );
   const updatedJob = await Job.findByIdAndUpdate(data._id, payload, {
     returnDocument: 'after',
