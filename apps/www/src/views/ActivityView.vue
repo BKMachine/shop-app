@@ -93,7 +93,11 @@
               <v-row class="align-center" no-gutters>
                 <v-col class="image-col" cols="3">
                   <div class="activity-image-frame">
-                    <img alt="Part" class="activity-image" :src="activity.new.img" />
+                    <img
+                      alt="Part"
+                      class="activity-image"
+                      :src="partImages.resolve(activity.new._id, activity.new.img)"
+                    />
                   </div>
                 </v-col>
 
@@ -229,6 +233,9 @@ import { getDeviceIcon, getDeviceName } from '@/lib/device';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import router from '@/router';
+import { usePartImagesStore } from '@/stores/part_images_store';
+
+const partImages = usePartImagesStore();
 
 type InventoryActivity = Audit & {
   changeType: 'increase' | 'decrease' | 'no_change';
@@ -383,16 +390,7 @@ function getJobPartImage(job: Partial<Job>) {
     return job.partImage.trim();
   }
 
-  if (
-    job.part &&
-    typeof job.part !== 'string' &&
-    typeof job.part.img === 'string' &&
-    job.part.img
-  ) {
-    return job.part.img;
-  }
-
-  return null;
+  return partImages.resolvePart(job.part) || null;
 }
 
 function toEventTimestamp(value: string | Date | null | undefined, fallback: string) {

@@ -165,6 +165,7 @@ import { useDocumentScrollLock } from '@/lib/useDocumentScrollLock';
 import api from '@/plugins/axios';
 import { normalizeQueryValue } from '@/plugins/utils';
 import router from '@/router';
+import { usePartImagesStore } from '@/stores/part_images_store';
 import { usePartStore } from '@/stores/parts_store';
 import { useToolStore } from '@/stores/tool_store';
 
@@ -203,6 +204,7 @@ const itemsPerPage = ref(getStoredItemsPerPage());
 const toolLocations = ref<string[]>([]);
 const partLocations = ref<string[]>([]);
 const rawPositionOptions = ref<PositionOption[]>([]);
+const partImages = usePartImagesStore();
 const tableRef = ref<InstanceType<typeof InfiniteScrollDataTable> | null>(null);
 const QUERY_KEYS = ['loc', 'pos', 'source', 'sort', 'order'] as const;
 
@@ -229,7 +231,7 @@ const inventoryRows = computed<InventoryRow[]>(() => {
       : partStore.listParts.map((part) => ({
           _id: part._id,
           entityType: 'part' as const,
-          img: part.img,
+          img: partImages.resolvePart(part),
           reference: part.part,
           description: part.description,
           location: part.location,

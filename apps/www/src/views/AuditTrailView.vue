@@ -215,6 +215,9 @@ import { uiIcons } from '@/lib/uiIcons';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import useNowStore from '@/stores/now';
+import { usePartImagesStore } from '@/stores/part_images_store';
+
+const partImages = usePartImagesStore();
 
 type AuditChange = {
   key: string;
@@ -460,6 +463,9 @@ function getAuditImageUrl(audit: Audit) {
     getStringField(oldValue, 'image'),
     getStringField(newValue, 'photo'),
     getStringField(oldValue, 'photo'),
+    audit.type === 'part'
+      ? partImages.resolve(getStringField(newValue, '_id') || getStringField(oldValue, '_id'), '')
+      : '',
   ];
 
   return candidates.find((value) => value.length > 0) ?? '';

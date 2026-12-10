@@ -498,6 +498,51 @@ async function listParentAssemblies(id: string): Promise<PartRelationItem[]> {
     .sort((left, right) => left.part.part.localeCompare(right.part.part));
 }
 
+/**
+ * Stand-in images for sub-components without one of their own, by part id. Each comes from the
+ * first assembly with an image going up the tree; ties within a level go to the first part number.
+ */
+async function listAssemblyImages(): Promise<PartAssemblyImages> {
+  const assemblies = await Part.find(
+    { 'subComponentIds.0': { $exists: true } },
+    { part: 1, img: 1, subComponentIds: 1 },
+  ).lean();
+  assemblies.sort((left, right) => left.part.localeCompare(right.part));
+
+  const parentsByPartId = new Map<string, typeof assemblies>();
+  for (const assembly of assemblies) {
+    for (const { partId } of normalizeSubComponentIds(assembly.subComponentIds)) {
+      const parents = parentsByPartId.get(partId);
+      if (parents) parents.push(assembly);
+      else parentsByPartId.set(partId, [assembly]);
+    }
+  }
+
+  const subComponents = await Part.find(
+    { _id: { $in: [...parentsByPartId.keys()] } },
+    { img: 1 },
+  ).lean();
+
+  const images: PartAssemblyImages = {};
+  for (const subComponent of subComponents) {
+    if (subComponent.img?.trim()) continue;
+
+    // Parents are appended level by level, so the first image found is the nearest one.
+    const queue = new Set([String(subComponent._id)]);
+    for (const partId of queue) {
+      const parents = parentsByPartId.get(partId) ?? [];
+      const image = parents.find((parent) => parent.img?.trim())?.img?.trim();
+      if (image) {
+        images[String(subComponent._id)] = image;
+        break;
+      }
+      for (const parent of parents) queue.add(String(parent._id));
+    }
+  }
+
+  return images;
+}
+
 async function listRelations(id: string): Promise<PartRelationsResponse> {
   const [subComponents, parents] = await Promise.all([
     listSubComponents(id),
@@ -871,6 +916,7 @@ export default {
   getCostSummary,
   listSubComponents,
   listParentAssemblies,
+  listAssemblyImages,
   listRelations,
   create,
   update,

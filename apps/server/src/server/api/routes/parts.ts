@@ -117,6 +117,16 @@ router.get('/parts/search', async (req, res, next) => {
   }
 });
 
+// Assembly images that stand in for sub-components without their own, by part id
+router.get('/parts/assembly-images', async (_req, res, next) => {
+  try {
+    const images = await Parts.listAssemblyImages();
+    res.status(200).json(images);
+  } catch (e) {
+    next(e);
+  }
+});
+
 // Get distinct part locations for dropdowns and autocomplete
 router.get('/parts/locations', async (_req, res, next) => {
   try {

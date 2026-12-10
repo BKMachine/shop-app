@@ -27,10 +27,10 @@
     >
       <div class="schedule-tile__details-card">
         <v-img
-          v-if="entry.job.partImg && !imageFailed"
+          v-if="partImage && !imageFailed"
           class="schedule-tile__details-img"
           contain
-          :src="entry.job.partImg"
+          :src="partImage"
           @error="imageFailed = true"
         />
         <div class="schedule-tile__details-title">
@@ -80,6 +80,7 @@ import { diffDays, scheduleDueTone, scheduleEnd } from '@repo/utilities/schedule
 import { computed, ref, watch } from 'vue';
 import { customerColor, formatDay } from '@/lib/schedule';
 import { useCustomerStore } from '@/stores/customer_store';
+import { usePartImagesStore } from '@/stores/part_images_store';
 
 /** Width from which a tile shows the part number and a separate days column. */
 const WIDE_TILE_PX = 110;
@@ -103,13 +104,14 @@ const props = defineProps<{
   details?: boolean;
 }>();
 
-const imageFailed = ref(false);
-watch(
-  () => props.entry.job.partImg,
-  () => {
-    imageFailed.value = false;
-  },
+const partImages = usePartImagesStore();
+const partImage = computed(() =>
+  partImages.resolve(props.entry.job.partId, props.entry.job.partImg),
 );
+const imageFailed = ref(false);
+watch(partImage, () => {
+  imageFailed.value = false;
+});
 
 const customerStore = useCustomerStore();
 

@@ -161,8 +161,15 @@
                   </div>
 
                   <div class="machine-card__body">
-                    <div v-if="item.machine.partImage" class="machine-card__image-wrap">
-                      <v-img class="machine-card__image" contain :src="item.machine.partImage" />
+                    <div
+                      v-if="partImages.resolve(item.machine.partId, item.machine.partImage)"
+                      class="machine-card__image-wrap"
+                    >
+                      <v-img
+                        class="machine-card__image"
+                        contain
+                        :src="partImages.resolve(item.machine.partId, item.machine.partImage)"
+                      />
                     </div>
 
                     <div class="machine-card__body-main">
@@ -294,6 +301,9 @@ import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
 import { isAppScanReady, useIdleHomeRedirectEnabled } from '@/state/app_focus';
+import { usePartImagesStore } from '@/stores/part_images_store';
+
+const partImages = usePartImagesStore();
 
 const MACHINE_SORT_STORAGE_KEY = 'home-machine-sort-mode';
 const IDLE_PANEL_OPEN_STORAGE_KEY = 'home-idle-panel-open';

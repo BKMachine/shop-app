@@ -122,6 +122,9 @@ declare global {
     parents: PartRelationItem[];
   }
 
+  /** Image URL of the nearest pictured assembly, by the id of a sub-component without an image. */
+  type PartAssemblyImages = Record<string, string>;
+
   interface UpdatePartOptions {
     preserveManagedMediaFields?: boolean;
   }

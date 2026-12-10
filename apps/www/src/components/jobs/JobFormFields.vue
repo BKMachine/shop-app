@@ -128,10 +128,10 @@
         <div class="part-preview__frame">
           <v-progress-circular v-if="loadingPart" color="primary" indeterminate size="32" />
           <img
-            v-else-if="selectedPart?.img"
+            v-else-if="selectedPartImage"
             alt=""
             class="part-preview__image"
-            :src="selectedPart.img"
+            :src="selectedPartImage"
           />
           <MissingImage v-else class="part-preview__image part-preview__fallback" />
         </div>
@@ -150,6 +150,7 @@ import MissingImage from '@/components/MissingImage.vue';
 import PartSearchSelect from '@/components/parts/PartSearchSelect.vue';
 import { formatRelativeDate } from '@/lib/job_dates';
 import api from '@/plugins/axios';
+import { usePartImagesStore } from '@/stores/part_images_store';
 
 export type JobShipmentScheduleDraftEntry = {
   shipDate: string;
@@ -199,6 +200,8 @@ const resolvedDueDateHint = computed(
   () => props.dueDateHint || formatRelativeDateHint(draft.value.dueDate),
 );
 const selectedPart = ref<Part | null>(null);
+const partImages = usePartImagesStore();
+const selectedPartImage = computed(() => partImages.resolvePart(selectedPart.value));
 const loadingPart = ref(false);
 let partRequestId = 0;
 

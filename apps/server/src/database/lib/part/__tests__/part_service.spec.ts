@@ -468,3 +468,33 @@ test('list sorts parts by price ascending and descending', async () => {
   ]);
   expect(descending.totalValue).toBe(100);
 });
+
+test('listAssemblyImages works up the assembly tree until an image is found', async () => {
+  const addPart = (id: string, childIds: string[] = [], img?: string) =>
+    partStore.set(
+      id,
+      buildPart({
+        _id: id,
+        part: id,
+        img,
+        subComponentIds: childIds.map((partId) => ({ partId, qty: 1 })),
+      }),
+    );
+  addPart('child');
+  addPart('pictured-child', [], '/images/child.png');
+  addPart('middle', ['child', 'pictured-child'], '/images/middle.png');
+  addPart('top', ['middle'], '/images/top.png');
+
+  const PartService = await loadPartService();
+
+  expect(await PartService.listAssemblyImages()).toEqual({ child: '/images/middle.png' });
+
+  addPart('middle', ['child', 'pictured-child']);
+  expect(await PartService.listAssemblyImages()).toEqual({
+    child: '/images/top.png',
+    middle: '/images/top.png',
+  });
+
+  addPart('top', ['middle']);
+  expect(await PartService.listAssemblyImages()).toEqual({});
+});

@@ -10,6 +10,7 @@ import Departments from '../../../database/lib/department/department_service.js'
 import Jobs from '../../../database/lib/job/job_service.js';
 import MiscSettings from '../../../database/lib/misc_settings/misc_settings_service.js';
 import Part from '../../../database/lib/part/part_model.js';
+import Parts from '../../../database/lib/part/part_service.js';
 import logger from '../../../logger.js';
 import CupsService from '../../../services/cups_service.js';
 import {
@@ -283,11 +284,14 @@ router.get('/print/jobs/:id/traveler', requireKnownDevice, async (req, res, next
     const departmentNameById = await Departments.getNameById();
     const body = buildTravelerRows(job as unknown as Job, part, departmentNameById);
 
+    if (!body.partImageUrl && part) {
+      body.partImageUrl = (await Parts.listAssemblyImages())[String(part._id)];
+    }
+
     if (body.partImageUrl) {
-      body.partImageUrl = new URL(
-        body.partImageUrl,
-        `${req.protocol}://${req.get('host')}`,
-      ).toString();
+      // Use the browser-facing origin: in dev, part images are only served through the Vite proxy.
+      const baseUrl = process.env.BASE_URL?.trim() || `${req.protocol}://${req.get('host')}`;
+      body.partImageUrl = new URL(body.partImageUrl, baseUrl).toString();
     }
 
     const pdf = await buildJobTravelerPdf(body);

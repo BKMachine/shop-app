@@ -172,6 +172,9 @@ import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
 import router from '@/router';
 import { isAdmin } from '@/state/device';
 import { useJobsStore } from '@/stores/jobs_store';
+import { usePartImagesStore } from '@/stores/part_images_store';
+
+const partImages = usePartImagesStore();
 
 type FilterStatus = 'all' | 'closed' | 'in_process' | 'machining_complete' | 'not_closed';
 
@@ -474,7 +477,7 @@ function displayPartDescription(job: Job) {
 }
 
 function displayPartImageSrc(job: Job) {
-  return typeof job.part === 'string' ? '' : job.part?.img?.trim() || '';
+  return partImages.resolvePart(job.part);
 }
 
 function hasPartImage(job: Job) {

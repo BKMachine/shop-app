@@ -31,10 +31,10 @@
       </v-card-title>
       <div class="schedule-dialog__header">
         <v-img
-          v-if="job.partImg && !imageFailed"
+          v-if="partImage && !imageFailed"
           class="schedule-dialog__img"
           contain
-          :src="job.partImg"
+          :src="partImage"
           @error="imageFailed = true"
         />
         <div class="schedule-dialog__subtitle">
@@ -209,6 +209,7 @@ import { computed, ref, watch } from 'vue';
 import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
 import { formatDay } from '@/lib/schedule';
 import { uiIcons } from '@/lib/uiIcons';
+import { usePartImagesStore } from '@/stores/part_images_store';
 
 const open = defineModel<boolean>({ required: true });
 
@@ -269,6 +270,9 @@ function tidyDays() {
   const value = Number(String(daysInput.value).trim());
   if (String(daysInput.value).trim() !== '' && Number.isFinite(value)) setDays(value);
 }
+
+const partImages = usePartImagesStore();
+const partImage = computed(() => partImages.resolve(props.job?.partId, props.job?.partImg));
 
 function selectAll(event: FocusEvent) {
   (event.target as HTMLInputElement | null)?.select();
