@@ -147,13 +147,19 @@
         </div>
       </div>
     </div>
-    <div v-else-if="showOfflineCycleTimes" class="details offline-cycle">
-      <MachineLastCycle
-        :derived-cycle="derivedCycle"
-        :last-cycle="data.state.lastCycle"
-        :macro-timer="hasMacroTimer ? macroTimer : undefined"
-      />
-    </div>
+    <template v-else>
+      <!-- Where it is on an online tile, so it stays put when the machine goes off. -->
+      <div v-if="data.state.partsToday" class="job-line">
+        <MachinePartsToday :parts="data.state.partsToday" />
+      </div>
+      <div v-if="showOfflineCycleTimes" class="details offline-cycle">
+        <MachineLastCycle
+          :derived-cycle="derivedCycle"
+          :last-cycle="data.state.lastCycle"
+          :macro-timer="hasMacroTimer ? macroTimer : undefined"
+        />
+      </div>
+    </template>
   </div>
   <!-- <div class="machine">
     

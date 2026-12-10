@@ -28,6 +28,7 @@ defineProps<{
 /* Always room for 4 digits, so the job beside it doesn't move as the count grows. */
 .parts-today {
   flex-shrink: 0;
+  margin-left: auto;
   min-width: 4ch;
   cursor: help;
   font-size: 14px;
