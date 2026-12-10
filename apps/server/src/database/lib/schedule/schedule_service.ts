@@ -105,6 +105,24 @@ async function list(range: { from: string; to?: string }): Promise<ScheduleEntry
   return docs.map(toEntry).filter((entry): entry is ScheduleEntry => entry !== null);
 }
 
+/**
+ * What unfinished jobs had booked that ended by `before`: the bookings `list` leaves out when
+ * given the same day, so the app can tell an op booked in the past from one never booked.
+ */
+async function listEnded(before: string): Promise<ScheduleBookedOp[]> {
+  const jobs = await Job.find({ status: { $in: ['open', 'in_process'] } }, { _id: 1 }).lean();
+  const docs = await ScheduleEntryModel.find(
+    { job: { $in: jobs.map((job) => job._id) }, end: { $lte: before } },
+    { job: 1, routingId: 1, op: 1 },
+  ).lean();
+
+  return docs.map((doc) => ({
+    job: doc.job.toString(),
+    routingId: doc.routingId ?? null,
+    op: doc.op ?? null,
+  }));
+}
+
 async function findMany(ids: string[]): Promise<LeanEntry[]> {
   if (!ids.length) return [];
   return ScheduleEntryModel.find({ _id: { $in: ids } })
@@ -412,6 +430,7 @@ export default {
   backfillRoutingIds,
   flushAudits,
   list,
+  listEnded,
   create,
   place,
   remove,

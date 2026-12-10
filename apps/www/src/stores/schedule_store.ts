@@ -18,6 +18,8 @@ function toPlacement(entry: SchedulePlacement): ScheduleEntryPlacement {
 
 export const useScheduleStore = defineStore('schedule', () => {
   const entries = ref<ScheduleEntry[]>([]);
+  /** Ops of unfinished jobs whose bookings ended before the days loaded, one per booking. */
+  const endedOps = ref<ScheduleBookedOp[]>([]);
   const loading = ref(false);
   /** Earliest day loaded; everything that runs on or after it is kept. */
   const from = ref<string | null>(null);
@@ -59,9 +61,15 @@ export const useScheduleStore = defineStore('schedule', () => {
     from.value = nextFrom;
     loading.value = true;
     try {
-      const { data } = await api.get<ScheduleEntry[]>('/schedule', { params: { from: nextFrom } });
+      const [loaded, ended] = await Promise.all([
+        api.get<ScheduleEntry[]>('/schedule', { params: { from: nextFrom } }),
+        api.get<ScheduleBookedOp[]>('/schedule/ended', { params: { before: nextFrom } }),
+      ]);
       // A later fetch for a different range may have started while this one was in flight.
-      if (from.value === nextFrom) entries.value = data;
+      if (from.value === nextFrom) {
+        entries.value = loaded.data;
+        endedOps.value = ended.data;
+      }
     } catch (error) {
       toastError('Failed to load the schedule');
       throw error;
@@ -157,6 +165,7 @@ export const useScheduleStore = defineStore('schedule', () => {
 
   return {
     entries,
+    endedOps,
     loading,
     from,
     settings,

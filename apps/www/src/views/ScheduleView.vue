@@ -930,7 +930,7 @@ async function fetchMachines() {
 
 /* ---------- Schedule entries ---------- */
 
-/** Load from today even when looking ahead, so the job list knows what is already booked. */
+/** Load from today even when looking ahead, so new bookings land after what is already booked. */
 const fetchFrom = computed(() =>
   diffDays(rangeStart.value, today.value) < 0 ? today.value : rangeStart.value,
 );
@@ -1076,12 +1076,18 @@ function bookableKey(
   return op != null ? `${jobId}:op${op}` : `${jobId}:job`;
 }
 
-/** How many times each op (or whole job) is booked, by bookable key. */
+/**
+ * How many times each op (or whole job) is booked, by bookable key. Bookings that ended before the
+ * days loaded count too, so the job list is the same whichever days are shown.
+ */
 const scheduledCounts = computed(() => {
   const counts = new Map<string, number>();
+  const count = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
   for (const entry of scheduleStore.entries) {
-    const key = bookableKey(entry.job._id, entry.routingId, entry.op);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    count(bookableKey(entry.job._id, entry.routingId, entry.op));
+  }
+  for (const ended of scheduleStore.endedOps) {
+    count(bookableKey(ended.job, ended.routingId, ended.op));
   }
   return counts;
 });

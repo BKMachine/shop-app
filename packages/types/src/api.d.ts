@@ -382,6 +382,13 @@ declare global {
     days: number;
   }
 
+  /** The op (or whole job) a booking is for, without where or when it runs. */
+  interface ScheduleBookedOp {
+    job: string;
+    routingId: string | null;
+    op: number | null;
+  }
+
   interface ScheduleEntryCreate {
     job: string;
     routingId?: string | null;

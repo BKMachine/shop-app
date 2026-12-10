@@ -68,6 +68,8 @@ const ListScheduleQuery = z.strictObject({
   to: dayKey.optional(),
 });
 
+const ListEndedScheduleQuery = z.strictObject({ before: dayKey });
+
 router.get('/schedule', async (req, res, next) => {
   const { success, data } = ListScheduleQuery.safeParse(req.query);
   if (!success) return next(new HttpError(400, 'Invalid schedule range.'));
@@ -75,6 +77,18 @@ router.get('/schedule', async (req, res, next) => {
   try {
     const entries = await ScheduleService.list(data);
     res.status(200).json(entries);
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/schedule/ended', async (req, res, next) => {
+  const { success, data } = ListEndedScheduleQuery.safeParse(req.query);
+  if (!success) return next(new HttpError(400, 'Invalid schedule range.'));
+
+  try {
+    const ended = await ScheduleService.listEnded(data.before);
+    res.status(200).json(ended);
   } catch (e) {
     next(e);
   }
