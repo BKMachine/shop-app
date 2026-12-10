@@ -51,7 +51,9 @@ async function setup(seedState?: Partial<FocasState>) {
   }
 
   const connected = focas.connect() as unknown;
-  return { client, connected, focas, logger, machine, runFor, state, sweep, execution };
+  const produced = (count: number, path = 1) =>
+    send(`production/${path}`, { state: { data: { pieces: { produced: count } } } });
+  return { client, connected, focas, logger, machine, produced, runFor, state, sweep, execution };
 }
 
 describe('Focas MQTT', () => {
@@ -332,6 +334,45 @@ describe('Focas MQTT', () => {
       execution('AUTOMATIC', 'READY');
 
       expect(state().lastCycle).toEqual([30 * SECOND]);
+    });
+  });
+
+  describe('parts made today', () => {
+    it("counts from the machine's part counter", async () => {
+      const { produced, state, sweep } = await start();
+      sweep(true);
+      produced(1256);
+      produced(1257);
+      produced(1258);
+      expect(state().partsToday?.count).toBe(2);
+    });
+
+    it('leaves out path 2, which counts the same parts again', async () => {
+      const { produced, state, sweep } = await start();
+      sweep(true);
+      produced(10);
+      produced(500, 2);
+      produced(11);
+      produced(501, 2);
+      expect(state().partsToday?.count).toBe(1);
+    });
+
+    it('shows no count for a machine whose counter has never counted', async () => {
+      const { produced, state, sweep } = await start();
+      sweep(true);
+      produced(0);
+      produced(0);
+      expect(state().partsToday).toBeUndefined();
+    });
+
+    it('carries on after the counter is reset', async () => {
+      const { produced, state, sweep } = await start();
+      sweep(true);
+      produced(10);
+      produced(12);
+      produced(0);
+      produced(1);
+      expect(state().partsToday?.count).toBe(3);
     });
   });
 });

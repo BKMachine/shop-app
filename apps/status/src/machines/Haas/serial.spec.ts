@@ -395,4 +395,15 @@ describe('Haas polling', () => {
       expect(state().lastOperatorTime).toBe(30000);
     });
   });
+
+  it("counts the day's parts from PARTS", async () => {
+    const { hold, polling, state } = await setup();
+    stop = polling.stop;
+    polling.start();
+    await hold(idle(CYCLE, '5'));
+    await hold(idle(CYCLE, '6'));
+    await hold(busy());
+    await hold(idle(CYCLE, '7'));
+    expect(state().partsToday?.count).toBe(2);
+  });
 });

@@ -172,6 +172,15 @@ export function processMessage(topic: string, message: Buffer) {
   // Update the machine if there are any changes
   if (Object.keys(changes).length) machine.update(changes as StateChanges<FocasState>);
 
+  if (subtopic === 'production/1') {
+    // Path 2 of a two-path lathe counts the same parts again. A count of 0 says nothing on a
+    // machine that isn't set up to count, so it only starts once there is one.
+    const produced: unknown = get(data, 'state.data.pieces.produced');
+    if (typeof produced === 'number' && (produced > 0 || machine.getState().partsToday)) {
+      machine.readPartCounter(produced);
+    }
+  }
+
   const currentStatus = machine.getStatus();
 
   if (previousStatus === 'green' && currentStatus === 'offline') {

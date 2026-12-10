@@ -2,6 +2,21 @@ declare global {
   type MachineCycleHistory = number[];
   type MachineLastCycle = number | MachineCycleHistory;
 
+  /** The parts a machine has made since midnight, local time. */
+  interface PartsToday {
+    /** The local date being counted, as YYYY-MM-DD. */
+    day: string;
+    count: number;
+    /** Worked out from the machine's runs, as it has no part counter. */
+    derived?: boolean;
+    /** Worked out parts that may be setup, which aren't in the count. */
+    unconfirmed?: number;
+    /** The machine's own counter when last read. It runs on from day to day. */
+    counter?: number;
+    /** The local date the counter went out of reach, until it is read again. */
+    unreadSince?: string;
+  }
+
   interface FocasState {
     online: boolean;
     /** Shown offline because it has sat idle for 4 hours, although the source can reach it. */
@@ -23,6 +38,7 @@ declare global {
     lastCycle: MachineLastCycle;
     lastOperatorTime: number;
     lastStateTs: string;
+    partsToday?: PartsToday;
   }
 
   type Mode = 'AUTOMATIC' | 'EDIT' | 'MANUAL' | 'MANUAL_DATA_INPUT' | 'UNAVAILABLE';
@@ -68,6 +84,7 @@ declare global {
     lastCycle: MachineLastCycle;
     lastOperatorTime: number;
     lastStateTs: string;
+    partsToday?: PartsToday;
     /** The latest part, worked out from the runs. */
     derivedCycle?: DerivedCycle;
     /** What the part grouping has learned, saved so a restart doesn't start it over. */
@@ -135,6 +152,7 @@ declare global {
     lastCycle: MachineLastCycle;
     lastOperatorTime: number;
     lastStateTs: string;
+    partsToday?: PartsToday;
   }
 
   interface MTConnectAlarm {
@@ -160,6 +178,7 @@ declare global {
     lastCycle: MachineLastCycle;
     lastOperatorTime: number;
     lastStateTs: string;
+    partsToday?: PartsToday;
   }
 
   type HaasCommand = 'MODE' | 'PROGRAM' | 'PREVCYCLE' | 'STATUS' | 'LASTCYCLE';

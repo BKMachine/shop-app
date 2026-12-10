@@ -227,6 +227,8 @@ describe('Arduino polling', () => {
       });
       expect(state().partHistory?.runs.length).toBe(12);
       expect(storeArduinoPart).toHaveBeenCalledTimes(12);
+      // The first 8 were still being learned, so they aren't in the day's count.
+      expect(state().partsToday).toMatchObject({ count: 4, unconfirmed: 8, derived: true });
     });
 
     it('discards a cycle that continued through an outage', async () => {

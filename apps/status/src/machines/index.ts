@@ -2,6 +2,7 @@ import MachineService from '../database/lib/machine/index.js';
 import type { MachineDoc } from '../database/lib/machine/machine_model.js';
 import logger from '../logger.js';
 import ArduinoMachine from './Arduino/ArduinoMachine.js';
+import { msUntilMidnight } from './daily_parts.js';
 import { machineEvents } from './events.js';
 import FocasMachine from './Focas/FocasMachine.js';
 import HaasMachine from './Haas/HaasMachine.js';
@@ -38,6 +39,7 @@ const sources: Record<
 const unknownSources = new Set<string>();
 let syncTimer: NodeJS.Timeout | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
+let midnightTimer: NodeJS.Timeout | undefined;
 let syncInFlight = false;
 let lastSyncFailure: string | null = null;
 
@@ -94,11 +96,20 @@ export function startSync(): void {
   stopSync();
   syncTimer = setInterval(sync, SYNC_INTERVAL_MS);
   idleTimer = setInterval(checkIdle, IDLE_CHECK_INTERVAL_MS);
+  startNewDay();
 }
 
 export function stopSync(): void {
   clearInterval(syncTimer);
   clearInterval(idleTimer);
+  clearTimeout(midnightTimer);
+}
+
+/** Starts the part counts over if the day has changed, and waits for the next midnight. */
+function startNewDay(): void {
+  for (const machine of machines.values()) machine.startNewDay();
+  // A timer can fire a moment early, in which case this waits out the rest of the day.
+  midnightTimer = setTimeout(startNewDay, Math.max(msUntilMidnight(Date.now()), 1));
 }
 
 function checkIdle(): void {

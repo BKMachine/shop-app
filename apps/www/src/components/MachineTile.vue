@@ -34,77 +34,81 @@
       <div class="details">
         <div v-if="isOnline" class="timer">
           <div>
-            <!-- Multiple jobs: only show the chip, since the cycle time can't be tied to one job. -->
-            <div v-if="hasMultipleJobs" class="job-row">
-              <v-menu close-delay="200" location="bottom start" open-delay="100" open-on-hover>
-                <template #activator="{ props: menuProps }">
-                  <span
-                    v-bind="menuProps"
-                    :class="[
-                      'extra-jobs-chip',
-                      { 'extra-jobs-chip--incomplete': anyJobHasIncompleteData },
-                    ]"
-                  >
-                    +{{ jobs.length }}
-                  </span>
-                </template>
-                <div class="other-jobs-menu">
-                  <div class="other-jobs-menu__title">Jobs on this machine</div>
-                  <div
-                    v-for="(job, index) in jobs"
-                    :key="job.jobId ?? `${props.data.id}-job-${index}`"
-                    :class="['job-row', { 'job-row--incomplete': job.partHasIncompleteData }]"
-                    :title="job.partHasIncompleteData ? 'Part needs more cost data' : undefined"
-                  >
-                    <span class="job-row__label">Job:</span>
-                    <span class="other-jobs-menu__job-number">
-                      <RouterLink
-                        v-if="job.jobId"
-                        class="job-row__link"
-                        :to="{ name: 'viewJob', params: { id: job.jobId } }"
-                      >
-                        #{{ job.jobNumber ?? '—' }}
-                      </RouterLink>
-                      <span v-else class="job-row__value">---</span>
-                    </span>
-                    <span class="job-row__separator">|</span>
-                    <span class="job-row__label">Part:</span>
-                    <RouterLink
-                      v-if="job.partId && partText(job)"
-                      class="job-row__link"
-                      :to="{ name: 'viewPart', params: { id: job.partId }, query: { tab: 'cost' } }"
+            <div class="job-line">
+              <!-- Multiple jobs: only show the chip, since the cycle time can't be tied to one job. -->
+              <div v-if="hasMultipleJobs" class="job-row">
+                <v-menu close-delay="200" location="bottom start" open-delay="100" open-on-hover>
+                  <template #activator="{ props: menuProps }">
+                    <span
+                      v-bind="menuProps"
+                      :class="[
+                        'extra-jobs-chip',
+                        { 'extra-jobs-chip--incomplete': anyJobHasIncompleteData },
+                      ]"
                     >
-                      {{ partText(job) }}
-                    </RouterLink>
-                    <span v-else class="job-row__value">{{ partText(job) || '---' }}</span>
+                      +{{ jobs.length }}
+                    </span>
+                  </template>
+                  <div class="other-jobs-menu">
+                    <div class="other-jobs-menu__title">Jobs on this machine</div>
+                    <div
+                      v-for="(job, index) in jobs"
+                      :key="job.jobId ?? `${props.data.id}-job-${index}`"
+                      :class="['job-row', { 'job-row--incomplete': job.partHasIncompleteData }]"
+                      :title="job.partHasIncompleteData ? 'Part needs more cost data' : undefined"
+                    >
+                      <span class="job-row__label">Job:</span>
+                      <span class="other-jobs-menu__job-number">
+                        <RouterLink
+                          v-if="job.jobId"
+                          class="job-row__link"
+                          :to="{ name: 'viewJob', params: { id: job.jobId } }"
+                        >
+                          #{{ job.jobNumber ?? '—' }}
+                        </RouterLink>
+                        <span v-else class="job-row__value">---</span>
+                      </span>
+                      <span class="job-row__separator">|</span>
+                      <span class="job-row__label">Part:</span>
+                      <RouterLink
+                        v-if="job.partId && partText(job)"
+                        class="job-row__link"
+                        :to="{ name: 'viewPart', params: { id: job.partId }, query: { tab: 'cost' } }"
+                      >
+                        {{ partText(job) }}
+                      </RouterLink>
+                      <span v-else class="job-row__value">{{ partText(job) || '---' }}</span>
+                    </div>
                   </div>
-                </div>
-              </v-menu>
-            </div>
-            <div
-              v-else
-              :class="['job-row', { 'job-row--incomplete': hasIncompletePartData }]"
-              :title="hasIncompletePartData ? 'Part needs more cost data' : undefined"
-            >
-              <span class="job-row__label">Job:</span>
-              <RouterLink
-                v-if="data.jobId"
-                class="job-row__link"
-                :to="{ name: 'viewJob', params: { id: data.jobId } }"
+                </v-menu>
+              </div>
+              <div
+                v-else
+                :class="['job-row', { 'job-row--incomplete': hasIncompletePartData }]"
+                :title="hasIncompletePartData ? 'Part needs more cost data' : undefined"
               >
-                #{{ data.jobNumber ?? '—' }}
-              </RouterLink>
-              <span v-else class="job-row__value">---</span>
-              <span class="job-row__separator">|</span>
-              <span class="job-row__label">Part:</span>
-              <RouterLink
-                v-if="data.partId && currentPartText"
-                class="job-row__link"
-                :to="{ name: 'viewPart', params: { id: data.partId }, query: { tab: 'cost' } }"
-              >
-                {{ currentPartText }}
-              </RouterLink>
-              <span v-else class="job-row__value">{{ currentPartText || '---' }}</span>
+                <span class="job-row__label">Job:</span>
+                <RouterLink
+                  v-if="data.jobId"
+                  class="job-row__link"
+                  :to="{ name: 'viewJob', params: { id: data.jobId } }"
+                >
+                  #{{ data.jobNumber ?? '—' }}
+                </RouterLink>
+                <span v-else class="job-row__value">---</span>
+                <span class="job-row__separator">|</span>
+                <span class="job-row__label">Part:</span>
+                <RouterLink
+                  v-if="data.partId && currentPartText"
+                  class="job-row__link"
+                  :title="currentPartText"
+                  :to="{ name: 'viewPart', params: { id: data.partId }, query: { tab: 'cost' } }"
+                >
+                  {{ currentPartText }}
+                </RouterLink>
+                <span v-else class="job-row__value">{{ currentPartText || '---' }}</span>
+              </div>
+              <MachinePartsToday v-if="data.state.partsToday" :parts="data.state.partsToday" />
             </div>
             <!-- One line for the first alarm; the rest are counted and listed on hover. -->
             <v-tooltip
@@ -179,6 +183,7 @@
 import { Duration } from 'luxon';
 import { computed } from 'vue';
 import MachineLastCycle from '@/components/MachineLastCycle.vue';
+import MachinePartsToday from '@/components/MachinePartsToday.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
 import logos from '@/plugins/dynamic_logos.js';
 import { alarms as alarmMutations } from '@/plugins/mutations.js';
@@ -382,14 +387,6 @@ const rapid = computed(() => {
   background: #282828;
 }
 
-.job-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  line-height: 1.1;
-}
-
 .job-row__link,
 .job-row__value,
 .job-row__label,
@@ -505,6 +502,17 @@ const rapid = computed(() => {
   white-space: nowrap;
 }
 
+/* The job, cut short where needed, then the day's part count at the end. */
+.job-line {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  /* Fill the tile without widening it: tiles size to their content, and a long part would. */
+  min-width: 100%;
+  width: 0;
+}
+
 .job-row--incomplete {
   padding: 2px 6px;
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -525,6 +533,15 @@ const rapid = computed(() => {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Only the part is cut short, never the job number. */
+.job-row__link:not(:last-child) {
+  flex-shrink: 0;
+}
+
+.job-row__value:last-child {
+  flex-shrink: 1;
 }
 
 .job-row__link {

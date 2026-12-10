@@ -5,18 +5,19 @@ import * as mqtt from './machines/Focas/mqtt.js';
 import * as serial from './machines/Haas/serial.js';
 import * as machines from './machines/index.js';
 import * as mtconnect from './machines/MTConnect/mtconnect_polling.js';
-import {
-  loadRecentMachineStateSnapshot,
-  saveMachineStateSnapshot,
-} from './machines/state_cache.js';
+import { loadMachineStateSnapshot, saveMachineStateSnapshot } from './machines/state_cache.js';
 import * as server from './server/index.js';
 import * as influx from './timeseries/influx.js';
 
 const HAAS_SERIAL_ENABLED = process.env.HAAS_SERIAL_ENABLED === 'true';
+// Saved as it runs too, so a crash doesn't lose the day's part counts.
+const SAVE_INTERVAL_MS = 60000;
+
+let saveTimer: NodeJS.Timeout | undefined;
 
 export async function start(): Promise<void> {
   await database.connect();
-  const seedStates = await loadRecentMachineStateSnapshot();
+  const seedStates = await loadMachineStateSnapshot();
   await machines.loadMachines(seedStates);
   machines.startSync();
   await influx.connect().catch((err) => {
@@ -26,6 +27,10 @@ export async function start(): Promise<void> {
   arduino.start();
   mtconnect.start();
   if (HAAS_SERIAL_ENABLED) serial.start();
+  saveTimer = setInterval(
+    () => saveMachineStateSnapshot(machines.listMachineStateEntries()),
+    SAVE_INTERVAL_MS,
+  );
   server.start();
 }
 
@@ -36,6 +41,7 @@ export async function stop(): Promise<void> {
   mtconnect.stop();
   arduino.stop();
   mqtt.disconnect();
+  clearInterval(saveTimer);
   await saveMachineStateSnapshot(machines.listMachineStateEntries());
   await influx.disconnect();
   await database.disconnect();

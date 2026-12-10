@@ -140,6 +140,10 @@ function processJSON(data: MTConnectResponse) {
     });
 
     if (Object.keys(changes).length) machine.update(changes as StateChanges<MTConnectState>);
+
+    // UNAVAILABLE while the machine is off.
+    const partCount = Number.parseInt(deviceEvents.PartCount?.[0]?.value ?? '', 10);
+    if (!Number.isNaN(partCount)) machine.readPartCounter(partCount);
   });
 }
 

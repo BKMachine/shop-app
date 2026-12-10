@@ -130,6 +130,7 @@ function recordReading(machine: HaasMachine, location: string, tracker: Tracker,
   if (cycle !== null) changes.lastCycle = cycle;
 
   if (Object.keys(changes).length) machine.update(changes);
+  if (reading.parts !== undefined) machine.readPartCounter(reading.parts);
 }
 
 /**

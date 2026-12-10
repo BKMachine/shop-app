@@ -39,6 +39,7 @@ declare global {
       Execution: [Event];
       Mode: [Event];
       Motion: [Event];
+      PartCount?: [Event];
       Program: [Event];
     };
     /** Alarm conditions, grouped by level. Each item reports the level it is at now. */

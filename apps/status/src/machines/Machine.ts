@@ -1,6 +1,7 @@
 import type { MachineDoc } from '../database/lib/machine/machine_model.js';
 import logger from '../logger.js';
 import { appendCycleHistory } from './cycle_history.js';
+import { countDerived, countReading, markUnread, rollDay } from './daily_parts.js';
 import { machineEvents } from './events.js';
 
 // Operators often leave a machine switched on but unused, and its source keeps reporting it.
@@ -84,6 +85,11 @@ abstract class Machine<S extends MachineState> {
     const wasIdleOffline = this.idleOffline;
     const wasIdle = previousStatus === 'idle' || this.idleOffline;
 
+    const { partsToday } = this.state;
+    if (changes.online === false && partsToday) {
+      this.setPartsToday(markUnread(partsToday, Date.now()));
+    }
+
     const sent = this.apply(changes);
     // Going idle is a change of state, even when what caused it, such as an alarm clearing or a
     // mode change, isn't one the source times from.
@@ -107,6 +113,28 @@ abstract class Machine<S extends MachineState> {
       const waited = Date.now() - new Date(previousStateTs).valueOf();
       this.emitChanges(this.apply({ lastOperatorTime: waited } as StateChanges<S>));
     }
+  }
+
+  /** Takes a reading of the machine's own part counter. */
+  readPartCounter(counter: number): void {
+    if (!Number.isInteger(counter) || counter < 0) return;
+    this.setPartsToday(countReading(this.state.partsToday, counter, Date.now()));
+  }
+
+  /** Counts a part worked out from the machine's runs, which may be setup. */
+  addDerivedPart(production: boolean): void {
+    this.setPartsToday(countDerived(this.state.partsToday, production, Date.now()));
+  }
+
+  /** Starts the part count over once the day has changed. */
+  startNewDay(): void {
+    const { partsToday } = this.state;
+    if (partsToday) this.setPartsToday(rollDay(partsToday, Date.now()));
+  }
+
+  private setPartsToday(partsToday: PartsToday): void {
+    if (partsToday === this.state.partsToday) return;
+    this.emitChanges(this.apply({ partsToday } as StateChanges<S>));
   }
 
   /** Brings the status up to date with the time, as a machine can sit idle without any changes. */

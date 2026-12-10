@@ -157,6 +157,26 @@ describe('machine registry', () => {
       expect(logger.error).toHaveBeenCalledTimes(1);
     });
 
+    it("starts the day's part counts over at midnight and tells clients", async () => {
+      jest.setSystemTime(new Date(2026, 11, 10, 23, 59, 30));
+      const { machine, registry } = await setup();
+      const { machineEvents } = await import('./events.js');
+      const changed = jest.fn();
+      registry.startSync();
+      machine()?.addDerivedPart(true);
+      expect(machine()?.getState().partsToday).toMatchObject({ day: '2026-12-10', count: 1 });
+
+      machineEvents.on('change', changed);
+      await jest.advanceTimersByTimeAsync(30000);
+      expect(machine()?.getState().partsToday).toMatchObject({ day: '2026-12-11', count: 0 });
+      expect(changed).toHaveBeenCalledTimes(1);
+
+      machine()?.addDerivedPart(true);
+      await jest.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+      registry.stopSync();
+      expect(machine()?.getState().partsToday).toMatchObject({ day: '2026-12-12', count: 0 });
+    });
+
     it('shows a machine offline once it has been idle for 4 hours', async () => {
       const { list, machine, registry } = await setup([]);
       list.mockResolvedValue([doc()]);

@@ -15,6 +15,7 @@ interface Events {
   estop?: string;
   mode?: string;
   execution?: string;
+  partCount?: string;
   condition?: Partial<Record<ConditionLevel, Partial<ConditionEntry>[]>>;
 }
 
@@ -31,6 +32,7 @@ function response({
   estop = 'ARMED',
   mode = 'AUTOMATIC',
   execution = 'READY',
+  partCount,
   condition,
 }: Events = {}) {
   const event = (value: string) => [{ value }];
@@ -50,6 +52,7 @@ function response({
                     EmergencyStop: event(estop),
                     Mode: event(mode),
                     Execution: event(execution),
+                    ...(partCount ? { PartCount: event(partCount) } : {}),
                   },
                   ...(condition ? { Condition: condition } : {}),
                 },
@@ -409,5 +412,14 @@ describe('MTConnect polling', () => {
       expect(machine.getStatus()).toBe('offline');
       expect(state().lastOperatorTime).toBe(0);
     });
+  });
+
+  it("counts the day's parts from the machine's part count", async () => {
+    const { poll, state } = await start();
+    await poll({ partCount: '29576' });
+    await poll({ partCount: '29577' });
+    await poll({ availability: 'UNAVAILABLE', partCount: 'UNAVAILABLE' });
+    await poll({ partCount: '29578' });
+    expect(state().partsToday?.count).toBe(2);
   });
 });
