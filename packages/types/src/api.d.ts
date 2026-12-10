@@ -346,6 +346,8 @@ declare global {
     jobNumber: number;
     customerId: string;
     customerName: string;
+    /** Null when the job's part no longer exists. */
+    partId: string | null;
     partNumber: string;
     partDescription: string;
     /** The part's image URL, or empty without one. */

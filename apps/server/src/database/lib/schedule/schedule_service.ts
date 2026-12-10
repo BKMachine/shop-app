@@ -20,7 +20,7 @@ type PopulatedJob = {
   customerName?: string;
   partNumber?: string;
   partDescription?: string;
-  part?: { img?: string } | null;
+  part?: { _id: Types.ObjectId; img?: string } | null;
   qty: number;
   dueDate?: Date | null;
   status: JobStatus;
@@ -79,6 +79,7 @@ function toEntry(doc: LeanEntry): ScheduleEntry | null {
       jobNumber: job.jobNumber,
       customerId: job.customer.toString(),
       customerName: job.customerName ?? '',
+      partId: job.part?._id.toString() ?? null,
       partNumber: job.partNumber ?? '',
       partDescription: job.partDescription ?? '',
       partImg: job.part?.img?.trim() ?? '',

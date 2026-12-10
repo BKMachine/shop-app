@@ -9,15 +9,25 @@
         <v-chip v-if="job.priority === 'rush'" color="error" prepend-icon="mdi-fire" size="small">
           Rush
         </v-chip>
-        <v-btn
-          class="ms-auto"
-          :prepend-icon="uiIcons.job"
-          size="small"
-          :to="{ name: 'viewJob', params: { id: job._id } }"
-          variant="text"
-        >
-          Open Job
-        </v-btn>
+        <div class="schedule-dialog__links">
+          <v-btn
+            :prepend-icon="uiIcons.job"
+            size="small"
+            :to="{ name: 'viewJob', params: { id: job._id } }"
+            variant="text"
+          >
+            Open Job
+          </v-btn>
+          <v-btn
+            v-if="job.partId"
+            :prepend-icon="uiIcons.part"
+            size="small"
+            :to="{ name: 'viewPart', params: { id: job.partId } }"
+            variant="text"
+          >
+            Open Part
+          </v-btn>
+        </div>
       </v-card-title>
       <div class="schedule-dialog__header">
         <v-img
@@ -346,7 +356,7 @@ function save() {
   opacity: 0.8;
 }
 
-/* Long op names wrap rather than pushing the Open Job button out of the card. */
+/* Long op names wrap rather than pushing the Open buttons out of the card. */
 .schedule-dialog__title {
   display: flex;
   flex-wrap: wrap;
@@ -355,6 +365,11 @@ function save() {
   padding-top: 16px;
   white-space: normal;
   line-height: 1.3;
+}
+
+.schedule-dialog__links {
+  display: flex;
+  margin-inline-start: auto;
 }
 
 .schedule-dialog__header {

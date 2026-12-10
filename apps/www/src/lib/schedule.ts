@@ -100,6 +100,7 @@ export function toScheduleEntryJob(job: Job): ScheduleEntryJob {
     customerId,
     customerName:
       job.customerName || (typeof job.customer === 'string' ? '' : job.customer.name) || '',
+    partId: (typeof job.part === 'string' ? job.part : job.part?._id) || null,
     partNumber: job.partNumber ?? '',
     partDescription: job.partDescription ?? '',
     partImg: typeof job.part === 'string' ? '' : job.part?.img?.trim() || '',
