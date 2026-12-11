@@ -55,6 +55,9 @@
           Shipments
         </v-list-item>
         <v-list-item link prepend-icon="mdi-pulse" :to="{ name: 'status' }"> Status </v-list-item>
+        <v-list-item v-if="isAdmin" link prepend-icon="mdi-floor-plan" :to="{ name: 'shopMap' }">
+          Shop Map
+        </v-list-item>
       </v-list>
       <template #append>
         <template v-if="showDev">

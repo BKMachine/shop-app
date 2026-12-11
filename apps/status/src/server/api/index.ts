@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import machines, { listMachineData } from '../../machines/index.js';
 import { emit } from '../socket.io.js';
+import presence from './presence.js';
 import stats from './stats.js';
 
 const api = new Hono();
@@ -20,6 +21,7 @@ api.get('/machine/:id', (c) => {
 });
 
 api.route('/stats', stats);
+api.route('/presence', presence);
 
 /** Tells every open status board to reload itself. */
 api.post('/refresh', bodyLimit({ maxSize: 1024 }), async (c) => {
