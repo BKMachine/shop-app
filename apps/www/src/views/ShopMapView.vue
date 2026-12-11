@@ -93,16 +93,6 @@
             :y="wall[1]"
           />
 
-          <text
-            v-for="room in SHOP_ROOMS"
-            :key="`${room.name}-${room.x}`"
-            class="room-label"
-            :x="room.x"
-            :y="room.y"
-          >
-            {{ room.name }}
-          </text>
-
           <!-- Where devices probably are. -->
           <g
             v-for="dot in deviceDots"
@@ -323,7 +313,7 @@
 import { computed, ref, watch } from 'vue';
 import PersonDialog from '@/components/shop_map/PersonDialog.vue';
 import SensorItem from '@/components/shop_map/SensorItem.vue';
-import { SHOP_DEPTH_FT, SHOP_ROOMS, SHOP_WALLS, SHOP_WIDTH_FT } from '@/lib/shopFloorplan';
+import { SHOP_DEPTH_FT, SHOP_WALLS, SHOP_WIDTH_FT } from '@/lib/shopFloorplan';
 import {
   estimatePosition,
   FT_PER_M,
@@ -773,14 +763,6 @@ async function removePlacement(key: string) {
 
 .wall {
   fill: rgba(var(--v-theme-on-surface), 0.75);
-}
-
-.room-label {
-  fill: rgba(var(--v-theme-on-surface), 0.55);
-  font-size: 1.7px;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  pointer-events: none;
 }
 
 .radar-zone {
