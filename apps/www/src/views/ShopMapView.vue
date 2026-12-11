@@ -544,11 +544,17 @@ const whereRows = computed<WhereRow[]>(() => {
   return rows;
 });
 
+/** A desk is somewhere you're "at"; anything else is a room you're "in". */
+function isDesk(room: string) {
+  return /desk/i.test(room);
+}
+
 function whereLine(row: WhereRow) {
   const place = row.place;
   if (!place?.node) return 'Not heard yet';
   const room = nodeName(place.node);
-  const where = row.inOffice ? 'in their office' : `in ${room}`;
+  let where = isDesk(room) ? `at ${room}` : `in ${room}`;
+  if (row.inOffice) where = isDesk(room) ? 'at their desk' : 'in their office';
   if (!place.here) return `Last seen ${where}${place.at ? `, ${since(place.at)}` : ''}`;
   const parts = [where.charAt(0).toUpperCase() + where.slice(1)];
   if (place.distance !== undefined) parts.push(`${feet(place.distance)} from the node`);

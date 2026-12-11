@@ -31,11 +31,11 @@
         <v-select
           v-model="office"
           clearable
-          hint='Shown as "in their office" when they&apos;re there'
+          hint='Shown as "in their office", or "at their desk" for a desk, when they&apos;re there'
           item-title="name"
           item-value="id"
           :items="nodes"
-          label="Their office"
+          label="Their office or desk"
           persistent-hint
           variant="outlined"
         />
