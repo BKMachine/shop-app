@@ -118,7 +118,10 @@
     <div class="schedule-main">
       <div ref="boardEl" class="schedule-board" @wheel="onBoardWheel">
         <div ref="headerEl" class="schedule-board__header">
-          <div class="schedule-board__corner">Machine</div>
+          <div class="schedule-board__corner">
+            <span>Machine</span>
+            <span v-if="display">Parts today</span>
+          </div>
           <div class="schedule-board__scale" :style="{ width: `${timelineWidth}px` }">
             <div class="schedule-board__months">
               <div
@@ -189,6 +192,15 @@
               />
               <div class="schedule-board__machine">{{ machine.displayName }}</div>
               <div class="schedule-board__department">{{ machine.department }}</div>
+              <div
+                v-if="partsToday.has(machine.id)"
+                :class="[
+                  'schedule-board__parts',
+                  { 'schedule-board__parts--derived': partsToday.get(machine.id)?.derived },
+                ]"
+              >
+                {{ partsToday.get(machine.id)?.count }}
+              </div>
             </div>
           </div>
 
@@ -795,6 +807,16 @@ const statusTones = computed(() => {
     tones.set(id, machineStatusTone(machine, nowStore.now));
   }
   return tones;
+});
+
+/** The parts each machine has made since midnight, for those that can be counted. */
+const partsToday = computed(() => {
+  const counts = new Map<string, PartsToday>();
+  if (!props.display) return counts;
+  for (const [id, { state }] of liveMachines.value) {
+    if (state.partsToday) counts.set(id, state.partsToday);
+  }
+  return counts;
 });
 
 /** Odd seconds dim a flashing status, in step with the status tiles. */
@@ -1783,8 +1805,8 @@ onBeforeUnmount(() => {
 }
 
 .schedule-view--display {
-  /* Wider names column to make room for the status strip. */
-  --schedule-label-width: 180px;
+  /* Wider names column to make room for the status strip and the part count. */
+  --schedule-label-width: 236px;
   height: 100dvh;
 }
 
@@ -1888,6 +1910,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   display: flex;
   align-items: flex-end;
+  justify-content: space-between;
   flex: none;
   width: var(--schedule-label-width);
   padding: 0 12px 6px;
@@ -2000,7 +2023,32 @@ onBeforeUnmount(() => {
 /* Wall display: machine status as a wide strip down the left edge, in the status tiles' colours. */
 .schedule-view--display .schedule-board__label {
   position: relative;
+  /* The name over its department, then the mismatch icon, then the part count. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 6px;
+  padding-right: 12px;
   padding-left: 28px;
+}
+
+/* Sized to be read from across the shop, with room for 4 digits. */
+.schedule-board__parts {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  min-width: 4ch;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+}
+
+/* Worked out from the machine's runs, marked as on the status tiles. */
+.schedule-board__parts--derived {
+  text-decoration: underline dashed #7fd1ff 2px;
+  text-underline-offset: 3px;
 }
 
 .schedule-view--display .schedule-board__label::before {
@@ -2089,6 +2137,18 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.6;
+}
+
+/* Wall display: places in the label grid. */
+.schedule-view--display .schedule-board__machine,
+.schedule-view--display .schedule-board__department {
+  grid-column: 1;
+}
+
+.schedule-view--display .schedule-board__mismatch {
+  position: static;
+  grid-row: 1 / span 2;
+  grid-column: 2;
 }
 
 .schedule-board__timeline {
