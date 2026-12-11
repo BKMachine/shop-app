@@ -6,6 +6,7 @@ import * as serial from './machines/Haas/serial.js';
 import * as machines from './machines/index.js';
 import * as mtconnect from './machines/MTConnect/mtconnect_polling.js';
 import { loadMachineStateSnapshot, saveMachineStateSnapshot } from './machines/state_cache.js';
+import * as presence from './presence/index.js';
 import * as server from './server/index.js';
 import * as influx from './timeseries/influx.js';
 
@@ -24,6 +25,7 @@ export async function start(): Promise<void> {
     logger.error('Failed to connect to InfluxDB:', err);
   });
   mqtt.connect();
+  presence.start();
   arduino.start();
   mtconnect.start();
   if (HAAS_SERIAL_ENABLED) serial.start();
@@ -41,6 +43,7 @@ export async function stop(): Promise<void> {
   mtconnect.stop();
   arduino.stop();
   mqtt.disconnect();
+  presence.stop();
   clearInterval(saveTimer);
   await saveMachineStateSnapshot(machines.listMachineStateEntries());
   await influx.disconnect();

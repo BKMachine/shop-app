@@ -14,6 +14,8 @@ import MaterialRoutes from './routes/materials.js';
 import MiscSettingsRoutes from './routes/misc_settings.js';
 import PartNoteRoutes from './routes/part_notes.js';
 import PartRoutes from './routes/parts.js';
+import PresencePeopleRoutes from './routes/presence_people.js';
+import PresencePlacementRoutes from './routes/presence_placements.js';
 import PrintRoutes from './routes/print.js';
 import PrinterRoutes from './routes/printers.js';
 import ReportRoutes from './routes/reports.js';
@@ -61,6 +63,8 @@ router.use(DeviceRoutes);
 router.use(DownloadRoutes);
 router.use(ReportRoutes);
 router.use(ScheduleRoutes);
+router.use(PresencePlacementRoutes);
+router.use(PresencePeopleRoutes);
 
 router.use('/documents', DocumentRoutes);
 router.use('/images', ImageRoutes);

@@ -3,6 +3,7 @@ import { type DefaultEventsMap, Server } from 'socket.io';
 import { corsOrigin } from '../config.js';
 import logger from '../logger.js';
 import { machineEvents } from '../machines/events.js';
+import { presenceEvents } from '../presence/index.js';
 
 let io: Server<DefaultEventsMap, ServerToClientEvents> | undefined;
 
@@ -23,6 +24,7 @@ export default function (server: http.Server) {
   machineEvents.on('change', (data) => emit('change', data));
   machineEvents.on('status', (data) => emit('status', data));
   machineEvents.on('refresh-data', () => emit('refresh-data'));
+  presenceEvents.on('snapshot', (snapshot) => emit('presence', snapshot));
 }
 
 export function emit<Event extends EmitterEventNames>(

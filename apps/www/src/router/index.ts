@@ -14,6 +14,7 @@ import PartView from '@/views/parts/PartView.vue';
 import ScheduleView from '@/views/ScheduleView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 import ShipmentArchiveView from '@/views/ShipmentArchiveView.vue';
+import ShopMapView from '@/views/ShopMapView.vue';
 import StatusView from '@/views/StatusView.vue';
 import StatusSettingsView from '@/views/status/StatusSettingsView.vue';
 import TestView from '@/views/TestView.vue';
@@ -27,6 +28,8 @@ declare module 'vue-router' {
     bare?: boolean;
     /** Only for devices flagged as on the shop LAN; others are sent home. */
     lanOnly?: boolean;
+    /** Only for admin devices; others are sent home. */
+    adminOnly?: boolean;
   }
 }
 
@@ -141,6 +144,13 @@ const router = createRouter({
       component: StatusSettingsView,
     },
     {
+      // Floor plan with the presence sensors and where people are, so admins only.
+      path: '/shop-map',
+      name: 'shopMap',
+      component: ShopMapView,
+      meta: { adminOnly: true },
+    },
+    {
       path: '/activity',
       name: 'activity',
       component: ActivityView,
@@ -164,9 +174,12 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (!to.meta.lanOnly) return true;
+  if (!to.meta.lanOnly && !to.meta.adminOnly) return true;
   await currentDeviceReady();
-  return deviceState.current?.isLan ? true : { name: 'home' };
+  const device = deviceState.current;
+  if (to.meta.lanOnly && !device?.isLan) return { name: 'home' };
+  if (to.meta.adminOnly && !device?.isAdmin) return { name: 'home' };
+  return true;
 });
 
 export default router;
