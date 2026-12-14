@@ -75,7 +75,6 @@ const router = createRouter({
       path: '/schedule',
       name: 'schedule',
       component: ScheduleView,
-      meta: { lanOnly: true },
     },
     {
       // Read-only wall display for the shop TVs: /view/schedule?departments=Mills,Lathes&days=14
