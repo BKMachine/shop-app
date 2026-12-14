@@ -123,6 +123,58 @@ async function listEnded(before: string): Promise<ScheduleBookedOp[]> {
   }));
 }
 
+/** A booking with its job, and the job's part routing so the op's current number and name show. */
+export type ScheduleBookingDetail = Omit<LeanEntry, 'job'> & {
+  job:
+    | (Omit<PopulatedJob, 'part'> & {
+        part?: { _id: Types.ObjectId; routing?: RoutingOperation[] } | null;
+      })
+    | null;
+};
+
+export interface ScheduleBookingFilter {
+  /** Bookings that run on or after this day. */
+  from?: string;
+  /** Bookings that start before this day. */
+  to?: string;
+  machineIds?: string[];
+  jobId?: string;
+}
+
+/** Bookings matching `filter`, by machine then start; those whose job is gone are left out. */
+async function findBookings(filter: ScheduleBookingFilter): Promise<ScheduleBookingDetail[]> {
+  const query: Record<string, unknown> = {};
+  if (filter.from) query.end = { $gt: filter.from };
+  if (filter.to) query.start = { $lt: filter.to };
+  if (filter.machineIds) query.machineId = { $in: filter.machineIds };
+  if (filter.jobId) query.job = filter.jobId;
+
+  const docs = await ScheduleEntryModel.find(query)
+    .sort({ machineId: 1, start: 1 })
+    .populate({ path: 'job', select: JOB_FIELDS, populate: { path: 'part', select: 'routing' } })
+    .lean<ScheduleBookingDetail[]>();
+  return docs.filter((doc) => doc.job);
+}
+
+/** Job numbers running on each machine now (a production task with no end), by machine id. */
+async function runningJobNumbers(): Promise<Map<string, number[]>> {
+  const jobs = await Job.find(
+    { status: 'in_process' },
+    { jobNumber: 1, productionTasks: 1 },
+  ).lean();
+
+  const running = new Map<string, number[]>();
+  for (const job of jobs) {
+    for (const task of job.productionTasks ?? []) {
+      if (task.endedAt) continue;
+      const numbers = running.get(task.machineId) ?? [];
+      if (!numbers.includes(job.jobNumber)) numbers.push(job.jobNumber);
+      running.set(task.machineId, numbers);
+    }
+  }
+  return running;
+}
+
 async function findMany(ids: string[]): Promise<LeanEntry[]> {
   if (!ids.length) return [];
   return ScheduleEntryModel.find({ _id: { $in: ids } })
@@ -431,6 +483,9 @@ export default {
   flushAudits,
   list,
   listEnded,
+  findBookings,
+  runningJobNumbers,
+  shopToday,
   create,
   place,
   remove,

@@ -3,6 +3,7 @@ import * as z from 'zod';
 import Jobs from '../../database/lib/job/job_service.js';
 import { getEntityIdOrNull } from '../../utilities/entities.js';
 import mongoObjectId from '../../utilities/mongoObjectId.js';
+import { listJobBookings } from './schedule.js';
 import { findCustomerId, jsonResult, PageInput, pageResult, parseRange } from './utils.js';
 
 const statusDescription =
@@ -117,7 +118,7 @@ export default function registerJobTools(server: McpServer): void {
     {
       title: 'Get job',
       description:
-        "A job's full details: the summary fields plus notes, material ordered and on-hand dates, the shipment schedule, shipments made, and the machines it ran on with each run's start and end time. A task or run with no end is still running. Job dates are calendar dates (YYYY-MM-DD); machine run times are timestamps.",
+        "A job's full details: the summary fields plus notes, material ordered and on-hand dates, the shipment schedule, shipments made, the machines it ran on with each run's start and end time, and its bookings on the machine schedule (as find_bookings gives them). A task or run with no end is still running. Job dates are calendar dates (YYYY-MM-DD); machine run times are timestamps.",
       inputSchema: GetJobInput,
       annotations: { readOnlyHint: true },
     },
@@ -126,6 +127,7 @@ export default function registerJobTools(server: McpServer): void {
         ? ((await Jobs.findById(jobId))?.toObject() as Job | undefined)
         : (await Jobs.list({ jobNumber, limit: 1 })).items[0];
       if (!job) throw new Error(`No job ${jobNumber ?? jobId}.`);
+      const bookings = await listJobBookings(job._id.toString());
 
       return jsonResult({
         ...toJobSummary(job),
@@ -152,6 +154,7 @@ export default function registerJobTools(server: McpServer): void {
             endedAt: endedAt ?? null,
           })),
         })),
+        bookings,
         createdAt: job.createdAt,
       });
     },

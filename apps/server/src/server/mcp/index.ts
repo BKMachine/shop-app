@@ -5,12 +5,13 @@ import { narrowKnownDevice, requireKnownDevice } from '../middleware/knownDevice
 import registerJobTools from './jobs.js';
 import registerMaterialTools from './materials.js';
 import registerPartTools from './parts.js';
+import registerScheduleTools from './schedule.js';
 import registerToolingTools from './tooling.js';
 
 const router: Router = Router();
 
 // Sent to the client when it connects, as guidance for the model using the tools.
-const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool and job tools are read-only.
+const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool, job and schedule tools are read-only.
 
 Materials
 - "stock" is bar or tube priced per foot (costPerFoot); a "piece" is a pre-formed blank such as a molding or casting, priced per piece (costPerPiece). Use the cost field that matches the material's kind.
@@ -43,6 +44,15 @@ Parts, cutting tools and jobs (read-only)
 - find_parts searches the parts made for customers; get_part has cycle times, material, costs and assembly structure. A part's material links to the material tools.
 - find_cutting_tools searches the tool crib: specs, stock, reorder settings and storage location. lowStock finds tools at or below their reorder threshold.
 - find_jobs searches production jobs by status, customer, part or due date; get_job has shipments and machine time. A job's partId works with get_part.
+
+Machine schedule (read-only)
+- A booking puts one routing op of a job (or a whole job, when its routing has no machine ops) on a machine for a run of days. Bookings on a machine never overlap. start and lastDay are both booked days; days counts calendar days, weekends and other days off included, and workingDays only the working days.
+- find_bookings shows what is booked: on a machine, department or machine type, for a job, over a date range. get_job lists a job's bookings too.
+- find_schedule_openings answers when a machine, a department or the shop is next free. The first machine in its result has the soonest opening. An opening is a gap between bookings or the open-ended time after the last one; a short gap can come before a longer one, so use minWorkingDays (or jobNumber and op, which work out how long the op runs) when the work needs several days.
+- The milling side is machineType mill: the DTs, 3 Axis and Robodrill departments, which share work. Asked about "milling", "the mills" or the milling department, use machineType mill and report each machine with its department. A named department (Robodrill) means only that department.
+- The schedule only knows what was booked. A machine with no bookings shows free today; runningWithoutBooking lists jobs running on a machine that aren't booked on it, so its opening may not be real. Mention them.
+
+Paging
 - Lists are paged: when nextOffset isn't null, pass it as offset to get the rest.`;
 
 function createServer(deviceId: string): McpServer {
@@ -51,6 +61,7 @@ function createServer(deviceId: string): McpServer {
   registerPartTools(server);
   registerToolingTools(server);
   registerJobTools(server);
+  registerScheduleTools(server);
   return server;
 }
 
