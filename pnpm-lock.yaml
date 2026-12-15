@@ -363,6 +363,9 @@ importers:
       morgan:
         specifier: ^1.12.1
         version: 1.12.1(supports-color@8.1.1)
+      mqtt:
+        specifier: ^5.16.1
+        version: 5.16.1(supports-color@8.1.1)
       multer:
         specifier: ^2.4.0
         version: 2.4.0
@@ -6504,7 +6507,7 @@ snapshots:
 
   '@types/readable-stream@4.0.25':
     dependencies:
-      '@types/node': 25.9.9
+      '@types/node': 24.19.2
 
   '@types/send@1.2.1':
     dependencies:
@@ -6527,7 +6530,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 25.9.9
+      '@types/node': 24.19.2
 
   '@types/yargs-parser@21.0.3': {}
 

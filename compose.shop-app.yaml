@@ -69,6 +69,8 @@ services:
       - IMAGE_PROCESSOR_URL=http://image_processor:3000
       # How the image processor reaches this app; containers can't connect to BASE_URL.
       - INTERNAL_URL=http://app:3000
+      # The cnc-status broker, for saving ESPresense device calibrations from the shop map.
+      - MQTT_URL=mqtt://10.1.1.3:1883
       - CUPS_PRINT_ENABLED=true
       - CUPS_SERVER=printserver:631
       - CUPS_ADDRESS_QUEUE=DYMO_Address

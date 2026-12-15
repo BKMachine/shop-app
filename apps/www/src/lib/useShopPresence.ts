@@ -9,6 +9,22 @@ export const FT_PER_M = 3.28084;
 export const nodeKey = (id: string) => `node:${id}`;
 export const radarKey = (id: string) => `radar:${id}`;
 
+/** ESPresense's path-loss default, used when a node hasn't published its own. */
+export const DEFAULT_ABSORPTION = 2.7;
+
+/**
+ * The rssi@1m that makes a node read `distanceM` for a device it hears at `rssi`. ESPresense works
+ * out distance = 10 ^ ((rssi@1m - rssi) / (10 * absorption)), so this solves that for rssi@1m.
+ */
+export function calibrationFor(rssi: number, distanceM: number, absorption = DEFAULT_ABSORPTION) {
+  return Math.round(rssi + 10 * absorption * Math.log10(distanceM));
+}
+
+/** How far a node will say a device is, metres, once its rssi@1m is `rssiAt1m`. */
+export function distanceFor(rssiAt1m: number, rssi: number, absorption = DEFAULT_ABSORPTION) {
+  return 10 ** ((rssiAt1m - rssi) / (10 * absorption));
+}
+
 const EMPTY: PresenceSnapshot = { nodes: [], radars: [], devices: [], whereabouts: [] };
 
 /**
@@ -97,6 +113,11 @@ export function useShopPresence() {
     }
   }
 
+  /** Sets a named device's rssi@1m for every node, or with null puts it back to the default. */
+  async function calibrate(deviceId: string, rssiAt1m: number | null) {
+    await api.put(`/presence/devices/${encodeURIComponent(deviceId)}/calibration`, { rssiAt1m });
+  }
+
   socket.on('connect', () => {
     connected.value = true;
   });
@@ -129,6 +150,7 @@ export function useShopPresence() {
     unplace,
     savePerson,
     removePerson,
+    calibrate,
   };
 }
 

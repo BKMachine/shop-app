@@ -30,6 +30,7 @@ interface NodeEntry {
   wifiRssi?: number;
   version?: string;
   uptimeS?: number;
+  absorption?: number;
   lastHeard: number;
   /** Online as last sent out, to notice when silence turns it offline. */
   shownOnline?: boolean;
@@ -56,6 +57,7 @@ const radarOnline = (radar: RadarEntry, now: number) =>
 interface Reading {
   distance: number;
   rssi: number;
+  rssiAt1m?: number;
   at: number;
 }
 
@@ -136,6 +138,7 @@ export class PresenceState {
       version: node.version,
       uptimeS: node.uptimeS,
       lastSeen: node.lastHeard ? new Date(node.lastHeard).toISOString() : null,
+      absorption: node.absorption,
     }));
 
     const radars: PresenceRadar[] = [...this.radars].map(([id, radar]) => ({
@@ -160,6 +163,7 @@ export class PresenceState {
           node,
           distance: reading.distance,
           rssi: reading.rssi,
+          rssiAt1m: reading.rssiAt1m,
           at: new Date(reading.at).toISOString(),
         }))
         .sort((a, b) => a.distance - b.distance);
@@ -239,6 +243,15 @@ export class PresenceState {
       node.uptimeS = num(data.uptime) ?? node.uptimeS;
       return true;
     }
+    if (key === 'absorption') {
+      // Needed to calibrate devices against this node.
+      const value = Number.parseFloat(payload);
+      const absorption = Number.isFinite(value) && value > 0 ? value : undefined;
+      const node = this.node(room);
+      if (node.absorption === absorption) return false;
+      node.absorption = absorption;
+      return true;
+    }
     // The rest are the node's settings, which the map doesn't use.
     return false;
   }
@@ -255,7 +268,7 @@ export class PresenceState {
       byNode = new Map();
       this.readings.set(device, byNode);
     }
-    byNode.set(room, { distance, rssi, at: now });
+    byNode.set(room, { distance, rssi, rssiAt1m: num(data['rssi@1m']), at: now });
     const name = str(data.name);
     if (name) this.deviceNames.set(device, name);
     if (this.known.has(device)) this.updatePlace(device, byNode, now);

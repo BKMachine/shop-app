@@ -37,6 +37,25 @@ describe('presence state', () => {
     ]);
   });
 
+  it('keeps what calibrating a device needs: node absorption and the rssi@1m of each reading', () => {
+    const state = new PresenceState();
+    expect(state.handle('espresense/rooms/dave_s_office/absorption', '2.70', T0)).toBe(true);
+    expect(state.handle('espresense/rooms/dave_s_office/absorption', '2.70', T0)).toBe(false);
+    state.handle(
+      'espresense/devices/phone:dave/dave_s_office',
+      reading(0.62, -53.4, { 'rssi@1m': -59 }),
+      T0,
+    );
+
+    const snap = state.snapshot(T0);
+    expect(snap.nodes[0]?.absorption).toBe(2.7);
+    expect(snap.devices[0]?.readings[0]?.rssiAt1m).toBe(-59);
+
+    // Garbage clears it rather than keeping a wrong number.
+    expect(state.handle('espresense/rooms/dave_s_office/absorption', 'x', T0)).toBe(true);
+    expect(state.snapshot(T0).nodes[0]?.absorption).toBeUndefined();
+  });
+
   it('lists devices nearest first, with each node that hears them', () => {
     const state = new PresenceState();
     state.handle('espresense/devices/iBeacon:abc-1-2/office', reading(4.5, -80), T0);

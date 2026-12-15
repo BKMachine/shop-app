@@ -216,6 +216,16 @@
         :whereabouts="snapshot.whereabouts"
       />
 
+      <CalibrateDialog
+        v-model="calibrateDialog"
+        :default-node="calibrating?.node ?? null"
+        :device-id="calibrating?.id ?? null"
+        :device-name="calibrating?.name ?? ''"
+        :devices="snapshot.devices"
+        :nodes="snapshot.nodes"
+        :save-action="storeCalibration"
+      />
+
       <v-card rounded="lg">
         <v-tabs v-model="tab" density="compact" grow>
           <v-tab value="devices">Devices ({{ visibleDevices.length }})</v-tab>
@@ -243,6 +253,15 @@
                 <v-list-item-title class="device-title">{{
                   deviceLabel(device)
                 }}</v-list-item-title>
+                <template v-if="isAdmin && device.known" #append>
+                  <v-btn
+                    icon="mdi-tune-variant"
+                    size="small"
+                    title="Calibrate distance"
+                    variant="text"
+                    @click.stop="openCalibrate(device)"
+                  />
+                </template>
                 <v-list-item-subtitle>
                   <span v-for="reading in device.readings" :key="reading.node" class="reading">
                     <span :class="`dot dot--${rssiTone(reading.rssi)}`" />
@@ -311,8 +330,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import CalibrateDialog from '@/components/shop_map/CalibrateDialog.vue';
 import PersonDialog from '@/components/shop_map/PersonDialog.vue';
 import SensorItem from '@/components/shop_map/SensorItem.vue';
+import { getErrorMessage } from '@/lib/errors';
 import { SHOP_DEPTH_FT, SHOP_WALLS, SHOP_WIDTH_FT } from '@/lib/shopFloorplan';
 import {
   estimatePosition,
@@ -341,6 +362,7 @@ const {
   unplace,
   savePerson,
   removePerson,
+  calibrate,
 } = useShopPresence();
 
 const tab = ref<'devices' | 'sensors'>('devices');
@@ -621,6 +643,30 @@ async function deletePerson(id: string) {
   } catch (error) {
     console.error('Error removing person:', error);
     toastError('Could not remove them.');
+    throw error;
+  }
+}
+
+const calibrateDialog = ref(false);
+const calibrating = ref<{ id: string; name: string; node: string | null } | null>(null);
+
+/** Opens the calibration for a device, starting at its owner's office node or the nearest one. */
+function openCalibrate(device: PresenceDevice) {
+  const owner = people.value.find((person) => person.devices.includes(device.id));
+  calibrating.value = {
+    id: device.id,
+    name: deviceLabel(device),
+    node: owner?.office ?? device.readings[0]?.node ?? null,
+  };
+  calibrateDialog.value = true;
+}
+
+async function storeCalibration(deviceId: string, rssiAt1m: number | null) {
+  try {
+    await calibrate(deviceId, rssiAt1m);
+  } catch (error) {
+    console.error('Error saving calibration:', error);
+    toastError(`Could not save the calibration: ${getErrorMessage(error, 'unknown error')}`);
     throw error;
   }
 }

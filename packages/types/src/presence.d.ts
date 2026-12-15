@@ -13,6 +13,11 @@ declare global {
     uptimeS?: number;
     /** When anything was last heard from it, ISO time. */
     lastSeen: string | null;
+    /**
+     * Its path-loss setting: distance = 10 ^ ((rssi@1m - rssi) / (10 * absorption)). ESPresense
+     * defaults to 2.7. Unknown until the node publishes its settings.
+     */
+    absorption?: number;
   }
 
   /** One node's latest estimate of how far a device is. */
@@ -21,8 +26,10 @@ declare global {
     node: string;
     /** Metres, worked out by the node from signal strength. */
     distance: number;
-    /** Received signal, dBm. */
+    /** Received signal, dBm, with the node's rx_offset_rssi applied. */
     rssi: number;
+    /** The signal the node expects from this device at 1 m, dBm: its calibration. */
+    rssiAt1m?: number;
     /** When the node reported it, ISO time. */
     at: string;
   }
