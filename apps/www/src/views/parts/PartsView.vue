@@ -203,7 +203,6 @@ const tableRef = ref<InstanceType<typeof InfiniteScrollDataTable> | null>(null);
 const FILTER_QUERY_KEYS = ['search', 'customer', 'subcomponents', 'sort', 'order'] as const;
 const isFilterQueryKey = (key: string): key is (typeof FILTER_QUERY_KEYS)[number] =>
   FILTER_QUERY_KEYS.includes(key as (typeof FILTER_QUERY_KEYS)[number]);
-const showNeedsReviewColumn = computed(() => isAdmin.value);
 
 const headers = [
   {
@@ -236,10 +235,6 @@ const headers = [
     format: (value: unknown) => (typeof value === 'number' ? `$${value.toFixed(2)}` : ''),
   },
   {
-    title: 'Needs Review',
-    key: 'needsReview',
-  },
-  {
     title: 'Location',
     key: 'location',
   },
@@ -252,7 +247,6 @@ const headers = [
 const toggleableHeaders = computed(() => {
   return headers.filter((header) => {
     if (!header.title || header.key === 'img') return false;
-    if (header.key === 'needsReview' && !showNeedsReviewColumn.value) return false;
     return true;
   });
 });
@@ -260,7 +254,6 @@ const toggleableHeaders = computed(() => {
 const visibleHeaders = computed(() => {
   return headers.filter((header) => {
     if (header.key === 'img') return true;
-    if (header.key === 'needsReview' && !showNeedsReviewColumn.value) return false;
     return visibleHeaderKeys.value.includes(header.key);
   });
 });
@@ -281,7 +274,6 @@ const revealedTotalValue = computed(() => {
 function syncVisibleHeaders() {
   const availableHeaders = headers.filter((header) => {
     if (header.key === 'img') return false;
-    if (header.key === 'needsReview' && !showNeedsReviewColumn.value) return false;
     return true;
   });
   const candidateKeys = visibleHeaderKeys.value.length
@@ -368,14 +360,6 @@ watch(visibleHeaders, async () => {
 
 watch(visibleHeaderKeys, () => {
   persistVisibleHeaderKeys();
-});
-
-watch(showNeedsReviewColumn, (isAdmin) => {
-  syncVisibleHeaders();
-  if (!isAdmin && sortBy.value[0]?.key === 'needsReview') {
-    sortBy.value = [{ key: 'part', order: 'asc' }];
-    syncFiltersToQuery();
-  }
 });
 
 visibleHeaderKeys.value = getStoredVisibleHeaderKeys();
@@ -497,9 +481,7 @@ function applyRouteFilters() {
   search.value = firstQueryValue(route.query.search) ?? '';
   selectedCustomerId.value = firstQueryValue(route.query.customer) ?? null;
   showSubComponents.value = firstQueryValue(route.query.subcomponents) === 'true';
-  const requestedSortKey = firstQueryValue(route.query.sort) ?? 'part';
-  const sortKey =
-    requestedSortKey === 'needsReview' && !showNeedsReviewColumn.value ? 'part' : requestedSortKey;
+  const sortKey = firstQueryValue(route.query.sort) ?? 'part';
   const sortOrder = firstQueryValue(route.query.order) === 'desc' ? 'desc' : 'asc';
   sortBy.value = [{ key: sortKey, order: sortOrder }];
 }

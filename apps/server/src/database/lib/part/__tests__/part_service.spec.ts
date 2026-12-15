@@ -255,7 +255,6 @@ function buildPart(overrides: Partial<PartRecord>): PartRecord {
     customer: 'customer-1' as unknown as Customer,
     part: 'PART',
     description: 'Test part',
-    needsReview: false,
     stock: 0,
     materialCutType: 'blanks',
     materialLength: 0,

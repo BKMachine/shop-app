@@ -61,7 +61,6 @@ const schema = new Schema<PartDocumentFields>({
     directParentCount: { type: Number, default: 0 },
     hasIncompleteSubComponentCosts: { type: Boolean, default: false },
   },
-  needsReview: { type: Boolean, default: true },
 });
 
 schema.index({ 'subComponentIds.partId': 1 });

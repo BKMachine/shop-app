@@ -160,7 +160,6 @@ const validSortFields = new Set([
   'customer.name',
   'shopRate',
   'price',
-  'needsReview',
   'location',
   'position',
   'stock',
@@ -319,7 +318,6 @@ function hasIncompleteSubComponentCosts(part: Part, partGraph: Map<string, Part>
 function getSortValue(part: PartDoc, field: string): string | number {
   if (field === 'customer.name') return getCustomerName(toPlainEntity(part).customer);
   if (field === 'derived.shopRate') return Number(part.derived?.shopRate) || 0;
-  if (field === 'needsReview') return part.needsReview ? 1 : 0;
   const value = (part as unknown as Record<string, unknown>)[field];
   if (typeof value === 'number') return value;
   if (typeof value === 'string') return value;

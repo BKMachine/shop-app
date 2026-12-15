@@ -44,7 +44,6 @@ function toPartSummary(part: PartListItem) {
     position: part.position || null,
     price: part.price,
     shopRate: part.derived?.shopRate ?? 0,
-    needsReview: part.needsReview,
     isAssembly: part.hasSubComponents,
     isSubComponent: part.isSubComponent,
   };
@@ -100,7 +99,6 @@ export default function registerPartTools(server: McpServer): void {
         customer: part.customer
           ? { id: part.customer._id.toString(), name: part.customer.name }
           : null,
-        needsReview: part.needsReview,
         stock: part.stock,
         location: part.location || null,
         position: part.position || null,
