@@ -539,8 +539,249 @@ async function addPartNoteAudit(
   await addAudit('part_note', oldNote, newNote, deviceId);
 }
 
+export type StockItemType = 'part' | 'tool';
+export type StockRankSort =
+  | 'changes'
+  | 'unitsMoved'
+  | 'unitsOut'
+  | 'unitsIn'
+  | 'net'
+  | 'lastChangedAt';
+
+type StockChangeFilter = {
+  type: StockItemType;
+  // Changes this size or larger are taken as data-entry mistakes, such as a barcode scanned into
+  // the stock field, and kept out of the totals.
+  maxChange: number;
+  from?: Date;
+  to?: Date;
+  itemId?: string;
+  customerId?: string;
+};
+
+export type StockChangeTotals = {
+  changes: number;
+  // Changes left out as mistakes (at least maxChange units).
+  outliers: number;
+  unitsIn: number;
+  unitsOut: number;
+  unitsMoved: number;
+  net: number;
+};
+
+export type StockRankItem = StockChangeTotals & {
+  itemId: string;
+  firstChangedAt: Date;
+  lastChangedAt: Date;
+  // From the newest audit, so an item deleted since still has a name.
+  snapshot: { part?: string; description?: string; item?: string; customer?: unknown };
+};
+
+export type StockChange = {
+  timestamp: Date;
+  device: string | null;
+  from: number;
+  to: number;
+  change: number;
+  outlier: boolean;
+};
+
+// A stock change is an edit whose old and new snapshots both hold a stock number, and the numbers
+// differ. Creating an item (no old) and deleting one (no new) aren't changes.
+function stockChangeMatch({ type, from, to, itemId, customerId }: StockChangeFilter) {
+  return [
+    {
+      $match: {
+        type,
+        'old.stock': { $type: 'number' },
+        'new.stock': { $type: 'number' },
+        ...(from || to
+          ? { timestamp: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } }
+          : {}),
+        ...(itemId ? { 'new._id': new Types.ObjectId(itemId) } : {}),
+        // Stock adjustments store the customer as an id, edits from the part form store it
+        // populated.
+        ...(customerId
+          ? {
+              $or: [
+                { 'new.customer': new Types.ObjectId(customerId) },
+                { 'new.customer._id': new Types.ObjectId(customerId) },
+              ],
+            }
+          : {}),
+      },
+    },
+    { $match: { $expr: { $ne: ['$old.stock', '$new.stock'] } } },
+  ];
+}
+
+const deltaExpr = { $subtract: ['$new.stock', '$old.stock'] };
+
+function totalsGroup(maxChange: number) {
+  const outlier = { $gte: [{ $abs: deltaExpr }, maxChange] };
+  // Sums the delta (or a part of it) of changes that aren't outliers.
+  const sumKept = (expr: unknown) => ({ $sum: { $cond: [outlier, 0, expr] } });
+  return {
+    changes: sumKept(1),
+    outliers: { $sum: { $cond: [outlier, 1, 0] } },
+    unitsIn: sumKept({ $max: [deltaExpr, 0] }),
+    unitsOut: sumKept({ $max: [{ $subtract: ['$old.stock', '$new.stock'] }, 0] }),
+    net: sumKept(deltaExpr),
+  };
+}
+
+function toTotals(totals: Omit<StockChangeTotals, 'unitsMoved'> | undefined): StockChangeTotals {
+  const unitsIn = totals?.unitsIn ?? 0;
+  const unitsOut = totals?.unitsOut ?? 0;
+  return {
+    changes: totals?.changes ?? 0,
+    outliers: totals?.outliers ?? 0,
+    unitsIn,
+    unitsOut,
+    unitsMoved: unitsIn + unitsOut,
+    net: totals?.net ?? 0,
+  };
+}
+
+// Parts or tools ranked by how their stock changed over a range, with totals over every item. An
+// item whose only changes were outliers is still listed, with zero units.
+async function rankStockChanges(
+  filter: StockChangeFilter & {
+    sort: StockRankSort;
+    order: 'asc' | 'desc';
+    limit: number;
+    offset: number;
+  },
+): Promise<{ items: StockRankItem[]; total: number; totals: StockChangeTotals }> {
+  const direction = filter.order === 'asc' ? 1 : -1;
+  const [result] = await Audit.aggregate<{
+    items: (Omit<StockRankItem, 'itemId'> & { _id: Types.ObjectId })[];
+    count: { n: number }[];
+    totals: StockChangeTotals[];
+  }>([
+    ...stockChangeMatch(filter),
+    { $sort: { timestamp: 1, _id: 1 } },
+    {
+      $group: {
+        _id: '$new._id',
+        ...totalsGroup(filter.maxChange),
+        firstChangedAt: { $first: '$timestamp' },
+        lastChangedAt: { $last: '$timestamp' },
+        snapshot: {
+          $last: {
+            part: '$new.part',
+            description: '$new.description',
+            item: '$new.item',
+            customer: '$new.customer',
+          },
+        },
+      },
+    },
+    { $addFields: { unitsMoved: { $add: ['$unitsIn', '$unitsOut'] } } },
+    {
+      $facet: {
+        items: [
+          { $sort: { [filter.sort]: direction, _id: 1 } },
+          { $skip: filter.offset },
+          { $limit: filter.limit },
+        ],
+        count: [{ $count: 'n' }],
+        totals: [
+          {
+            $group: {
+              _id: null,
+              changes: { $sum: '$changes' },
+              outliers: { $sum: '$outliers' },
+              unitsIn: { $sum: '$unitsIn' },
+              unitsOut: { $sum: '$unitsOut' },
+              unitsMoved: { $sum: '$unitsMoved' },
+              net: { $sum: '$net' },
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  return {
+    items: (result?.items ?? []).map(({ _id, ...item }) => ({ itemId: String(_id), ...item })),
+    total: result?.count[0]?.n ?? 0,
+    totals: toTotals(result?.totals[0]),
+  };
+}
+
+// One item's stock changes over a range, oldest first, outliers included and flagged, with totals
+// over the whole range.
+async function getStockChanges(
+  filter: StockChangeFilter & { itemId: string; limit: number; offset: number },
+): Promise<{ items: StockChange[]; total: number; totals: StockChangeTotals }> {
+  const match = stockChangeMatch(filter);
+  const [page, [totals]] = await Promise.all([
+    Audit.aggregate<{
+      items: {
+        timestamp: Date;
+        device?: string | null;
+        from: number;
+        to: number;
+        outlier: boolean;
+      }[];
+      count: { n: number }[];
+    }>([
+      ...match,
+      {
+        $facet: {
+          items: [
+            { $sort: { timestamp: 1, _id: 1 } },
+            { $skip: filter.offset },
+            { $limit: filter.limit },
+            {
+              $lookup: {
+                from: 'devices',
+                localField: 'device',
+                foreignField: '_id',
+                as: 'device',
+                pipeline: [{ $project: { displayName: 1 } }],
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                timestamp: 1,
+                device: { $first: '$device.displayName' },
+                from: '$old.stock',
+                to: '$new.stock',
+                outlier: { $gte: [{ $abs: deltaExpr }, filter.maxChange] },
+              },
+            },
+          ],
+          count: [{ $count: 'n' }],
+        },
+      },
+    ]),
+    Audit.aggregate<Omit<StockChangeTotals, 'unitsMoved'>>([
+      ...match,
+      { $group: { _id: null, ...totalsGroup(filter.maxChange) } },
+    ]),
+  ]);
+
+  return {
+    items: (page[0]?.items ?? []).map(({ timestamp, device, from, to, outlier }) => ({
+      timestamp,
+      device: device ?? null,
+      from,
+      to,
+      change: to - from,
+      outlier,
+    })),
+    total: page[0]?.count[0]?.n ?? 0,
+    totals: toTotals(totals),
+  };
+}
+
 const AuditService = {
   addAudit,
+  rankStockChanges,
+  getStockChanges,
   getAllAudits,
   addToolAudit,
   getToolAudits,

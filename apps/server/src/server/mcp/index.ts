@@ -6,12 +6,13 @@ import registerJobTools from './jobs.js';
 import registerMaterialTools from './materials.js';
 import registerPartTools from './parts.js';
 import registerScheduleTools from './schedule.js';
+import registerStockTools from './stock.js';
 import registerToolingTools from './tooling.js';
 
 const router: Router = Router();
 
 // Sent to the client when it connects, as guidance for the model using the tools.
-const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool, job and schedule tools are read-only.
+const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool, stock history, job and schedule tools are read-only.
 
 Materials
 - "stock" is bar or tube priced per foot (costPerFoot); a "piece" is a pre-formed blank such as a molding or casting, priced per piece (costPerPiece). Use the cost field that matches the material's kind.
@@ -45,6 +46,11 @@ Parts, cutting tools and jobs (read-only)
 - find_cutting_tools searches the tool crib: specs, stock, reorder settings and storage location. lowStock finds tools at or below their reorder threshold.
 - find_jobs searches production jobs by status, customer, part or due date; get_job has shipments and machine time. A job's partId works with get_part.
 
+Stock movement (read-only)
+- Part and cutting tool stock changes are kept in the shop's edit history. rank_stock_changes ranks parts or tools by how their stock moved over a range; get_stock_history lists one item's changes.
+- "Which tools do we use the most" is tools sorted by unitsOut. For parts, unitsOut is stock pulled or shipped and unitsIn is stock added; "moves the most" is unitsMoved, "changed most often" is changes.
+- Give a range (from) for questions about recent use; without one the whole history counts. A recount that corrects stock is also a change, so a single large change may be a correction rather than use: check get_stock_history before drawing conclusions from one.
+
 Machine schedule (read-only)
 - A booking puts one routing op of a job (or a whole job, when its routing has no machine ops) on a machine for a run of days. Bookings on a machine never overlap. start and lastDay are both booked days; days counts calendar days, weekends and other days off included, and workingDays only the working days.
 - find_bookings shows what is booked: on a machine, department or machine type, for a job, over a date range. get_job lists a job's bookings too.
@@ -62,6 +68,7 @@ function createServer(deviceId: string): McpServer {
   registerToolingTools(server);
   registerJobTools(server);
   registerScheduleTools(server);
+  registerStockTools(server);
   return server;
 }
 
