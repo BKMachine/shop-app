@@ -96,7 +96,7 @@ export async function requireKnownDevice(req: Request, res: Response, next: Next
         update.lastUserAgent = userAgent;
       }
 
-      DeviceService.updateDevice(device._id.toString(), update);
+      DeviceService.updateDevice(device.deviceId, update);
     }
 
     next();
