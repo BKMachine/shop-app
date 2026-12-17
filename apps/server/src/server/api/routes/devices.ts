@@ -48,6 +48,7 @@ router.post('/devices/register', async (req, res, next) => {
       deviceType: data.deviceType,
       isAdmin: false,
       isLan: false,
+      canViewReports: false,
       approved: true,
       blocked: false,
       firstSeenAt: new Date(),

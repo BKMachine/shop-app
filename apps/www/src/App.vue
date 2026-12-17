@@ -53,9 +53,8 @@
         <v-list-item link prepend-icon="mdi-truck-check-outline" :to="{ name: 'shipments' }">
           Shipments
         </v-list-item>
-        <v-list-item link prepend-icon="mdi-pulse" :to="{ name: 'status' }"> Status </v-list-item>
-        <v-list-item v-if="isAdmin" link prepend-icon="mdi-floor-plan" :to="{ name: 'shopMap' }">
-          Shop Map
+        <v-list-item v-if="isLan" link prepend-icon="mdi-pulse" :to="{ name: 'status' }">
+          Status
         </v-list-item>
       </v-list>
       <template #append>
@@ -64,6 +63,22 @@
             <div v-show="devOpen">
               <v-list-item link prepend-icon="mdi-test-tube" :to="{ name: 'test' }">
                 WIP
+              </v-list-item>
+              <v-list-item
+                v-if="canViewReports"
+                link
+                prepend-icon="mdi-chart-box-outline"
+                :to="{ name: 'reports' }"
+              >
+                Reports
+              </v-list-item>
+              <v-list-item
+                v-if="isAdmin"
+                link
+                prepend-icon="mdi-floor-plan"
+                :to="{ name: 'shopMap' }"
+              >
+                Shop Map
               </v-list-item>
               <v-list-item prepend-icon="mdi-barcode-scan" @click="scannerStore.scan('1650509908')">
                 Test
@@ -136,7 +151,7 @@ import {
   startAppFocusTracking,
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
-import { currentDeviceReady, deviceState } from '@/state/device';
+import { canViewReports, currentDeviceReady, deviceState } from '@/state/device';
 import { useJobScanDestination } from '@/state/scannerSettings';
 import { useCustomerStore } from '@/stores/customer_store';
 import { useMaterialsStore } from '@/stores/materials_store';

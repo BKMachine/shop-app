@@ -1,10 +1,5 @@
 <template>
   <v-container class="py-6">
-    <PartsMadeGraph v-if="isAdmin" />
+    <div class="text-medium-emphasis">Nothing in progress.</div>
   </v-container>
 </template>
-
-<script setup lang="ts">
-import PartsMadeGraph from '@/components/PartsMadeGraph.vue';
-import { isAdmin } from '@/state/device';
-</script>

@@ -7,6 +7,8 @@ const deviceSchema = new Schema<DeviceFields>(
     deviceType: { type: String, enum: ['pc', 'android', 'unknown'], default: 'unknown' },
     isAdmin: { type: Boolean, default: false },
     isLan: { type: Boolean, default: false },
+    /** Can open the reports page (production value per machine); admins always can. */
+    canViewReports: { type: Boolean, default: false },
     approved: { type: Boolean, default: true },
     blocked: { type: Boolean, default: false },
 

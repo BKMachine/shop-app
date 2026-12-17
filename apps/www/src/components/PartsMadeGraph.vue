@@ -88,7 +88,8 @@
       </v-alert>
     </div>
 
-    <!-- The departments' colors, which the charts' marks follow, and a filter on them. -->
+    <!-- The departments' colors, which the charts' marks follow, and a filter on them: a click
+      shows or hides one, a double click shows only it. -->
     <div class="parts-made__legend">
       <v-chip
         v-for="department in departments"
@@ -101,6 +102,7 @@
         size="small"
         variant="outlined"
         @click="toggleDepartment(department)"
+        @dblclick="showOnly(department)"
       >
         <span class="parts-made__swatch" :style="{ background: colorOf(department) }" />
         {{ department }}
@@ -136,9 +138,20 @@
           </v-chip>
           <span v-else class="text-caption text-medium-emphasis">{{ rangeLabel }}</span>
           <v-spacer />
-          <v-btn-toggle v-model="machineView" density="compact" mandatory variant="text">
-            <v-btn aria-label="Show as a chart" icon="mdi-chart-bar" size="small" value="chart" />
-            <v-btn aria-label="Show as a table" icon="mdi-table" size="small" value="table" />
+          <v-btn-toggle
+            v-model="machineView"
+            color="primary"
+            density="compact"
+            mandatory
+            rounded="lg"
+            variant="outlined"
+          >
+            <v-btn aria-label="Show as a chart" size="small" title="Chart" value="chart">
+              <v-icon icon="mdi-chart-bar" size="18" />
+            </v-btn>
+            <v-btn aria-label="Show as a table" size="small" title="Table" value="table">
+              <v-icon icon="mdi-table" size="18" />
+            </v-btn>
           </v-btn-toggle>
         </div>
 
@@ -406,6 +419,16 @@ function toggleDepartment(department: string) {
   // The last one shown stays, or there'd be nothing to look at.
   else if (departments.value.filter(isShown).length > 1) hidden.add(department);
   hiddenDepartments.value = hidden;
+}
+
+/**
+ * Shows just the one department, or all of them again if it already is the only one. The two
+ * clicks of a double click toggle it off and back on before this runs.
+ */
+function showOnly(department: string) {
+  const others = departments.value.filter((name) => name !== department);
+  const alone = others.every((name) => !isShown(name));
+  hiddenDepartments.value = alone ? new Set() : new Set(others);
 }
 
 /** The rows for the departments shown, each under its machine's department now. */

@@ -534,6 +534,8 @@ declare global {
     deviceType: 'pc' | 'android' | 'unknown';
     isAdmin: boolean;
     isLan: boolean;
+    /** Can open the reports page (production value per machine); admins always can. */
+    canViewReports?: boolean;
     approved: boolean;
     blocked: boolean;
     firstSeenAt: Date;

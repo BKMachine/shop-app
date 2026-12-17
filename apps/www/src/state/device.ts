@@ -13,8 +13,16 @@ export const deviceState = reactive<DeviceState>({
 
 export const isAdmin = computed(() => Boolean(deviceState.current?.isAdmin));
 
-/** The device is flagged as on the shop LAN; LAN-only pages (the schedule) need it. */
+/** The device is on the shop LAN; LAN-only pages (the status page, the wall schedule) need it. */
 export const isLan = computed(() => Boolean(deviceState.current?.isLan));
+
+/**
+ * The device may open the reports, which show what each machine's production is worth: an admin,
+ * or a device flagged for them.
+ */
+export const canViewReports = computed(() =>
+  Boolean(deviceState.current?.isAdmin || deviceState.current?.canViewReports),
+);
 
 let currentDeviceRequest: Promise<void> | null = null;
 

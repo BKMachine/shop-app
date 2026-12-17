@@ -11,6 +11,7 @@ import MaterialsView from '@/views/MaterialsView.vue';
 import PhotoView from '@/views/PhotoView.vue';
 import PartsView from '@/views/parts/PartsView.vue';
 import PartView from '@/views/parts/PartView.vue';
+import ReportsView from '@/views/ReportsView.vue';
 import ScheduleView from '@/views/ScheduleView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 import ShipmentArchiveView from '@/views/ShipmentArchiveView.vue';
@@ -30,6 +31,8 @@ declare module 'vue-router' {
     lanOnly?: boolean;
     /** Only for admin devices; others are sent home. */
     adminOnly?: boolean;
+    /** Only for admin devices and those flagged to view reports; others are sent home. */
+    reportsOnly?: boolean;
   }
 }
 
@@ -133,14 +136,18 @@ const router = createRouter({
       component: ShipmentArchiveView,
     },
     {
+      // Live machine status for the shop, so only on the shop network.
       path: '/status',
       name: 'status',
       component: StatusView,
+      meta: { lanOnly: true },
     },
     {
+      // Adds and changes the machines, which the server only lets admins do.
       path: '/status/settings',
       name: 'statusSettings',
       component: StatusSettingsView,
+      meta: { adminOnly: true },
     },
     {
       // Floor plan with the presence sensors and where people are, so admins only.
@@ -150,14 +157,23 @@ const router = createRouter({
       meta: { adminOnly: true },
     },
     {
+      // What each machine made and what it was worth, so only for devices allowed reports.
+      path: '/reports',
+      name: 'reports',
+      component: ReportsView,
+      meta: { reportsOnly: true },
+    },
+    {
       path: '/activity',
       name: 'activity',
       component: ActivityView,
     },
     {
+      // Reads every change made in the app, which the server only gives admins.
       path: '/audit-trail',
       name: 'auditTrail',
       component: AuditTrailView,
+      meta: { adminOnly: true },
     },
     {
       path: '/test',
@@ -173,11 +189,12 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (!to.meta.lanOnly && !to.meta.adminOnly) return true;
+  if (!to.meta.lanOnly && !to.meta.adminOnly && !to.meta.reportsOnly) return true;
   await currentDeviceReady();
   const device = deviceState.current;
   if (to.meta.lanOnly && !device?.isLan) return { name: 'home' };
   if (to.meta.adminOnly && !device?.isAdmin) return { name: 'home' };
+  if (to.meta.reportsOnly && !device?.isAdmin && !device?.canViewReports) return { name: 'home' };
   return true;
 });
 
