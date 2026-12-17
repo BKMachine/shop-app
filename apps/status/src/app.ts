@@ -9,6 +9,7 @@ import { loadMachineStateSnapshot, saveMachineStateSnapshot } from './machines/s
 import * as presence from './presence/index.js';
 import * as server from './server/index.js';
 import * as influx from './timeseries/influx.js';
+import { startRecordingPartsMade, stopRecordingPartsMade } from './timeseries/partsMade.js';
 
 const HAAS_SERIAL_ENABLED = process.env.HAAS_SERIAL_ENABLED === 'true';
 // Saved as it runs too, so a crash doesn't lose the day's part counts.
@@ -24,6 +25,7 @@ export async function start(): Promise<void> {
   await influx.connect().catch((err) => {
     logger.error('Failed to connect to InfluxDB:', err);
   });
+  startRecordingPartsMade();
   mqtt.connect();
   presence.start();
   arduino.start();
@@ -45,6 +47,7 @@ export async function stop(): Promise<void> {
   mqtt.disconnect();
   presence.stop();
   clearInterval(saveTimer);
+  stopRecordingPartsMade();
   await saveMachineStateSnapshot(machines.listMachineStateEntries());
   await influx.disconnect();
   await database.disconnect();
