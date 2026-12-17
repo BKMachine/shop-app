@@ -27,7 +27,7 @@ services:
       start_period: 10s
 
   fanuc-driver:
-    image: bkmachine/fanuc-driver:linux64-2d3738b-alarmfix
+    image: localhost:5005/fanuc-driver:linux64-2d3738b-alarmfix
     depends_on:
       mqtt:
         condition: service_healthy
@@ -101,7 +101,7 @@ services:
       start_period: 30s
 
   haas-serial:
-    image: bkmachine/haas-serial
+    image: localhost:5005/haas-serial:latest
     restart: unless-stopped
     logging: *logging
     container_name: cnc-status-haas-serial
@@ -119,7 +119,7 @@ services:
       - 10.1.1.10
 
   app:
-    image: bkmachine/cnc-status
+    image: localhost:5005/cnc-status:latest
     restart: unless-stopped
     logging: *logging
     container_name: cnc-status

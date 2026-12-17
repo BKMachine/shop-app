@@ -32,7 +32,7 @@ services:
       start_period: 20s
 
   image_processor:
-    image: bkmachine/image-processor
+    image: localhost:5005/image-processor:latest
     restart: unless-stopped
     logging: *logging
     container_name: shop-app-image-processor
@@ -49,7 +49,7 @@ services:
       - 10.1.1.10
 
   app:
-    image: bkmachine/shop-app
+    image: localhost:5005/shop-app:latest
     depends_on:
       db:
         condition: service_healthy
