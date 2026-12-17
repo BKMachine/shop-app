@@ -394,11 +394,10 @@ async function fetchMachines() {
     fetchMachineDepartmentOptions(),
   ])
     .then(([{ data: machines }, machineDashboardMetadata, departments]) => {
-      let merged: MachineInfo[] = machines.map((machine) => ({
+      const merged: MachineInfo[] = machines.map((machine) => ({
         ...machine,
         ...machineDashboardMetadata.get(machine.id),
       }));
-      if (import.meta.env.DEV) merged = withDevExtraJobs(merged, machineDashboardMetadata);
       tiles.value = orderMachines(merged);
       departmentOptions.value = departments;
       syncIncludedDepartments();
@@ -452,43 +451,6 @@ async function fetchMachineDashboardMetadata() {
     console.warn('Unable to load machine dashboard metadata.', error);
     return cachedMachineDashboardMetadata;
   }
-}
-
-// DEV ONLY: give every third tile 2-4 jobs so the multi-job chip/menu can be styled/tested
-// alongside normal single-job tiles.
-// Borrows real job/part rows from other machines when available so the links resolve.
-// Fake tiles alternate between all-complete (blue chip) and one incomplete job (amber chip).
-function withDevExtraJobs(
-  machines: MachineInfo[],
-  metadata: Map<string, MachineDashboardMetadata>,
-): MachineInfo[] {
-  const pool = [...metadata.values()].flatMap((entry) => entry.jobs);
-
-  return machines.map((machine, machineIndex) => {
-    const jobs = [...(machine.jobs ?? [])];
-    if (jobs.length > 1 || machineIndex % 3 !== 0) return machine;
-
-    const fakeIndex = machineIndex / 3;
-    const total = (fakeIndex % 3) + 2;
-    for (let jobIndex = jobs.length; jobIndex < total; jobIndex++) {
-      const borrowed = pool.length ? pool[(machineIndex + jobIndex) % pool.length] : null;
-      jobs.push(
-        borrowed ?? {
-          jobNumber: 9000 + machineIndex * 10 + jobIndex,
-          partNumber: `DEV-${machineIndex + 1}-${jobIndex + 1}`,
-        },
-      );
-    }
-
-    const showIncomplete = fakeIndex % 2 === 0;
-    return {
-      ...machine,
-      jobs: jobs.map((job, jobIndex) => ({
-        ...job,
-        partHasIncompleteData: showIncomplete && jobIndex === jobs.length - 1,
-      })),
-    };
-  });
 }
 
 async function fetchDepartmentPerformance() {
