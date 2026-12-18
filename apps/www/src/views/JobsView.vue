@@ -115,7 +115,7 @@
         <template #['item.customerName']="{ item }"> {{ displayCustomerName(item) }} </template>
 
         <template #['item.partNumber']="{ item }">
-          <div class="part-cell">
+          <div class="part-cell" :title="displayPartDescription(item)">
             <span class="part-cell__number">{{ displayPartNumber(item) }}</span>
             <span class="part-cell__description">{{ displayPartDescription(item) }}</span>
           </div>
@@ -246,19 +246,34 @@ const filters = reactive<{
   status: 'not_closed',
 });
 
-const headers = [
-  { title: 'Job#', key: 'jobNumber', width: 110 },
+// Job# stays pinned while the table scrolls sideways on narrow screens.
+const headers = computed(() => [
+  { title: 'Job#', key: 'jobNumber', width: 90, fixed: true },
   { title: '', key: 'img', width: 124, sortable: false },
   { title: 'Part', key: 'partNumber' },
   { title: 'Customer', key: 'customerName' },
   { title: 'Qty', key: 'qty', width: 90 },
-  { title: 'Material', key: 'material', width: 110, sortable: false, align: 'center' },
-  { title: 'Status', key: 'status', width: 110, align: 'center' },
-  { title: 'Priority', key: 'priority', width: 110, align: 'center' },
-  { title: 'Due', key: 'dueDate', width: 130, format: formatRelativeDate, align: 'center' },
-  { title: 'Completed', key: 'completedOn', width: 130, format: formatRelativeDate },
+  { title: 'Material', key: 'material', width: 110, sortable: false, align: 'center' as const },
+  { title: 'Status', key: 'status', width: 110, align: 'center' as const },
+  { title: 'Priority', key: 'priority', width: 110, align: 'center' as const },
+  {
+    title: 'Due',
+    key: 'dueDate',
+    width: 130,
+    format: formatRelativeDate,
+    align: 'center' as const,
+  },
+  // Only closed jobs have a completed date, so the column is empty unless they can show.
+  ...(showsClosedJobs.value
+    ? [{ title: 'Completed', key: 'completedOn', width: 130, format: formatRelativeDate }]
+    : []),
   { title: 'PO', key: 'customerPo' },
-];
+]);
+
+const showsClosedJobs = computed(
+  () =>
+    filters.status === 'all' || filters.status === 'closed' || Boolean(filters.jobNumber.trim()),
+);
 
 const statusFilterOptions = [
   { title: 'All', value: 'all' },
@@ -610,6 +625,13 @@ function statusLabel(status: JobStatus) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 18rem;
+}
+
+/* Ten columns at 16px a side left the table wider than a laptop screen. */
+.jobs-view-card__body :deep(.v-table__wrapper > table > thead > tr > th),
+.jobs-view-card__body :deep(.v-table__wrapper > table > tbody > tr > td) {
+  padding-inline: 8px;
 }
 
 .part-cell__number {
