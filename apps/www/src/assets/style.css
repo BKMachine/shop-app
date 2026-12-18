@@ -29,6 +29,15 @@ body,
   background-color: rgba(var(--v-theme-on-surface), 0.09);
 }
 
+/* Pinned cells keep a solid background so scrolled cells don't show through; tint it too so
+   the hover reaches across the whole row. */
+.v-data-table__tr:hover > .v-data-table-column--fixed {
+  background-image: linear-gradient(
+    rgba(var(--v-theme-on-surface), 0.09),
+    rgba(var(--v-theme-on-surface), 0.09)
+  );
+}
+
 .v-card-title .v-btn {
   font-size: 0.875rem;
 }

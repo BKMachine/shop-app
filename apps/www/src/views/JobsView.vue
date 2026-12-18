@@ -248,7 +248,14 @@ const filters = reactive<{
 
 // Job# stays pinned while the table scrolls sideways on narrow screens.
 const headers = computed(() => [
-  { title: 'Job#', key: 'jobNumber', width: 90, fixed: true },
+  {
+    title: 'Job#',
+    key: 'jobNumber',
+    width: 60,
+    minWidth: 60,
+    fixed: true,
+    headerProps: { class: 'job-number-th' },
+  },
   { title: '', key: 'img', width: 124, sortable: false },
   { title: 'Part', key: 'partNumber' },
   { title: 'Customer', key: 'customerName' },
@@ -626,6 +633,13 @@ function statusLabel(status: JobStatus) {
   flex-direction: column;
   min-width: 0;
   max-width: 18rem;
+}
+
+/* Job# is sized for four digits. The sort arrow floats over the header edge instead of
+   reserving 21px of width it only uses when sorted or hovered. */
+.jobs-view-card__body :deep(.job-number-th .v-data-table-header__sort-icon) {
+  position: absolute;
+  inset-inline-end: -4px;
 }
 
 /* Ten columns at 16px a side left the table wider than a laptop screen. */
