@@ -2,14 +2,22 @@
   <div class="folder-helper-field">
     <v-text-field
       v-model="props.part.partFilesPath"
-      :color="showInstallHint ? 'error' : undefined"
       :hint="helperHint"
       label="Files Path"
+      :persistent-hint="hintIsStatus"
       placeholder="M:\Customer\Part"
     >
-      <template #append-inner>
-        <v-chip :color="helperStatusColor" size="small" variant="tonal">
-          {{ helperStatusChip }}
+      <template v-if="helperStatus === 'needs-install' && installerAvailable" #append-inner>
+        <v-chip
+          color="warning"
+          download
+          :href="installerHref"
+          prepend-icon="mdi-download"
+          size="small"
+          title="Download the Folder Helper installer for this PC"
+          variant="tonal"
+        >
+          Install Folder Helper
         </v-chip>
       </template>
     </v-text-field>
@@ -24,23 +32,27 @@ const props = defineProps<{
   part: Part;
 }>();
 
-const { helperStatus, helperStatusColor, loadFolderHelperManifest } = useFolderHelperState();
+const {
+  helperStatus,
+  installerAvailable,
+  installerHref,
+  isWindowsClient,
+  loadFolderHelperManifest,
+} = useFolderHelperState();
 
-const showInstallHint = computed(() => helperStatus.value === 'needs-install');
-const helperHint = computed(() => {
-  if (showInstallHint.value) {
-    return 'Folder Helper not detected on this PC. Install it to use the Files button.';
+// Unknown and ready say nothing: the Files button tests the helper on first use.
+const statusHint = computed(() => {
+  if (!isWindowsClient.value || helperStatus.value === 'not-windows') {
+    return 'Opening folders works on Windows PCs only.';
   }
-
-  return 'Accepts UNC paths and mapped drive paths.';
+  if (helperStatus.value === 'needs-install') {
+    return "Folder Helper isn't installed on this PC, so Files can't open the folder.";
+  }
+  return '';
 });
 
-const helperStatusChip = computed(() => {
-  if (helperStatus.value === 'likely-installed') return 'Ready';
-  if (helperStatus.value === 'needs-install') return 'Missing';
-  if (helperStatus.value === 'not-windows') return 'Windows';
-  return 'Unknown';
-});
+const hintIsStatus = computed(() => Boolean(statusHint.value));
+const helperHint = computed(() => statusHint.value || 'Accepts UNC paths and mapped drive paths.');
 
 onMounted(() => {
   void loadFolderHelperManifest();

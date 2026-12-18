@@ -13,6 +13,8 @@ const PROTOCOL_NAME = 'shop-folder';
 const STATUS_STORAGE_KEY = 'shop-folder-helper-status';
 
 const installerHref = ref('/downloads/folder_helper/folder_helper-setup.exe');
+/** Whether the server's manifest lists an installer; the default href 404s until one is staged. */
+const installerAvailable = ref(false);
 const helperVersion = ref<string | null>(null);
 const helperManifestLoaded = ref(false);
 const helperStatus = ref<FolderHelperStatus>(getInitialStatus());
@@ -56,6 +58,7 @@ export function useFolderHelperState() {
     helperStatusColor,
     helperStatusLabel,
     helperVersion,
+    installerAvailable,
     installerHref,
     isWindowsClient,
     loadFolderHelperManifest,
@@ -86,6 +89,7 @@ async function loadFolderHelperManifest() {
 
     if (manifest.files?.installer) {
       installerHref.value = manifest.files.installer;
+      installerAvailable.value = true;
     }
   } finally {
     helperManifestLoaded.value = true;

@@ -593,7 +593,7 @@ import { usePartStore } from '@/stores/parts_store';
 const customerStore = useCustomerStore();
 const materialsStore = useMaterialsStore();
 const partStore = usePartStore();
-const { helperStatus, loadFolderHelperManifest, normalizeFolderPath, openFolderWithHelper } =
+const { isWindowsClient, loadFolderHelperManifest, normalizeFolderPath, openFolderWithHelper } =
   useFolderHelperState();
 
 const showAdd = computed(() => {
@@ -864,8 +864,9 @@ const stockValueDisplay = computed(() => {
 });
 
 const normalizedPartFilesPath = computed(() => normalizeFolderPath(part.value.partFilesPath));
+// Shown before the helper is known to work: the first click tests it and records the result.
 const canOpenPartFiles = computed(() => {
-  return helperStatus.value === 'likely-installed' && Boolean(normalizedPartFilesPath.value);
+  return isWindowsClient.value && Boolean(normalizedPartFilesPath.value);
 });
 const showSaveAndPrint = computed(() => router.currentRoute.value.name === 'createPart');
 const canSaveAndPrint = computed(() => {
@@ -1316,7 +1317,9 @@ async function openPartFiles() {
 
   const didLaunch = await openFolderWithHelper(normalizedPartFilesPath.value);
   if (!didLaunch) {
-    toastError('Folder Helper was not detected. Install it on this PC first.');
+    toastError(
+      "Folder Helper isn't installed on this PC. Install it from the Files Path field on the General tab.",
+    );
   }
 }
 
