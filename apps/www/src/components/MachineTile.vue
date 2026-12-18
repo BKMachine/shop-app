@@ -6,7 +6,11 @@
     <div class="header">
       <div>
         <span class="machine-name">{{ data.name }}</span>
-        <span v-if="isOnline && data.source === 'focas' && rapid" class="rapid-chip">
+        <span
+          v-if="isOnline && data.source === 'focas' && rapid"
+          class="rapid-chip"
+          title="Rapid override"
+        >
           {{ rapid }}
         </span>
       </div>
@@ -46,7 +50,8 @@
                         { 'extra-jobs-chip--incomplete': anyJobHasIncompleteData },
                       ]"
                     >
-                      +{{ jobs.length }}
+                      {{ jobs.length }}
+                      jobs
                     </span>
                   </template>
                   <div class="other-jobs-menu">
@@ -356,8 +361,9 @@ const status = computed(() => {
 const rapid = computed(() => {
   if (props.data.source === 'focas') {
     switch (props.data.state.rapid) {
+      // Full rapid is the normal setting, so only a reduced rapid gets a chip.
       case 0:
-        return '100%';
+        return '';
       case 1:
         return '50%';
       case 2:

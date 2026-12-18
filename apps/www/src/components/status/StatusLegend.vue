@@ -16,10 +16,10 @@
       <ul class="status-legend__list">
         <li>
           <span class="status-legend__sample status-legend__sample--rapid">25%</span>
-          Rapid override (FANUC machines)
+          Rapid override, when below 100% (FANUC machines)
         </li>
         <li>
-          <span class="status-legend__sample status-legend__sample--jobs">+2</span>
+          <span class="status-legend__sample status-legend__sample--jobs">2 jobs</span>
           Jobs on the machine; hover to list them
         </li>
         <li>
