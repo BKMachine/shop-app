@@ -2,11 +2,15 @@ declare global {
   type MachineCycleHistory = number[];
   type MachineLastCycle = number | MachineCycleHistory;
 
-  /** The parts a machine has made since midnight, local time. */
+  /** The parts a machine has run since midnight, local time. */
   interface PartsToday {
     /** The local date being counted, as YYYY-MM-DD. */
     day: string;
     count: number;
+    /** Counted parts whose machine time is known, from the cycle they ran in. */
+    timed?: number;
+    /** The machine time of the `timed` parts, in milliseconds. */
+    timedMs?: number;
     /** Worked out from the machine's runs, as it has no part counter. */
     derived?: boolean;
     /** Worked out parts that may be setup, which aren't in the count. */

@@ -809,7 +809,7 @@ const statusTones = computed(() => {
   return tones;
 });
 
-/** The parts each machine has made since midnight, for those that can be counted. */
+/** The parts each machine has run since midnight, for those that can be counted. */
 const partsToday = computed(() => {
   const counts = new Map<string, PartsToday>();
   if (!props.display) return counts;

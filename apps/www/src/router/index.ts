@@ -157,7 +157,7 @@ const router = createRouter({
       meta: { adminOnly: true },
     },
     {
-      // What each machine made and what it was worth, so only for devices allowed reports.
+      // What each machine ran and what it was worth, so only for devices allowed reports.
       path: '/reports',
       name: 'reports',
       component: ReportsView,

@@ -337,7 +337,7 @@ describe('Focas MQTT', () => {
     });
   });
 
-  describe('parts made today', () => {
+  describe('parts ran today', () => {
     it("counts from the machine's part counter", async () => {
       const { produced, state, sweep } = await start();
       sweep(true);

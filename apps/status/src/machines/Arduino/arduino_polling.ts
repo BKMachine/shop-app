@@ -183,7 +183,7 @@ function finishRun(
   if (!part) return { partHistory: history };
   const derivedCycle: DerivedCycle = { ...part, endedAt: new Date(now).toISOString() };
   storeArduinoPart({ id: machine.id, name: machine.doc.name }, derivedCycle);
-  machine.addDerivedPart(part.production);
+  machine.addDerivedPart(part.production, part.ms);
   return { partHistory: history, derivedCycle };
 }
 

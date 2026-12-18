@@ -36,6 +36,19 @@ abstract class Machine<S extends MachineState> {
    * the wait itself turns this off.
    */
   protected readonly timesOperatorWait: boolean = true;
+  /** Parts the counter has gone up by since the machine last finished a cycle. */
+  private partsSinceCycle = 0;
+  /**
+   * Whether those parts can't be put with the next cycle to finish, as some were counted at once
+   * after the machine was out of reach. A restart doesn't know what came before it either.
+   */
+  private partsSinceCycleUnsure = true;
+  /**
+   * Machine time a part, from the last cycle that finished with parts counted: its time over the
+   * parts counted with it. A program can count once a cycle, or once for each part it ran from a
+   * fixture or a bar pull, which a cycle counting more than one catches.
+   */
+  private msPerPart: number | undefined;
 
   constructor(doc: MachineDoc, initialState: S, seedState?: Partial<S>) {
     this.doc = doc;
@@ -89,6 +102,8 @@ abstract class Machine<S extends MachineState> {
     if (changes.online === false && partsToday) {
       this.setPartsToday(markUnread(partsToday, Date.now()));
     }
+    if (changes.online === false) this.partsSinceCycleUnsure = true;
+    if (changes.lastCycle !== undefined) this.finishCycle(changes.lastCycle);
 
     const sent = this.apply(changes);
     // Going idle is a change of state, even when what caused it, such as an alarm clearing or a
@@ -118,12 +133,28 @@ abstract class Machine<S extends MachineState> {
   /** Takes a reading of the machine's own part counter. */
   readPartCounter(counter: number): void {
     if (!Number.isInteger(counter) || counter < 0) return;
-    this.setPartsToday(countReading(this.state.partsToday, counter, Date.now()));
+    const before = this.state.partsToday;
+    const after = countReading(before, counter, Date.now(), this.msPerPart);
+    this.partsSinceCycle += after.count - (before?.day === after.day ? before.count : 0);
+    this.setPartsToday(after);
   }
 
-  /** Counts a part worked out from the machine's runs, which may be setup. */
-  addDerivedPart(production: boolean): void {
-    this.setPartsToday(countDerived(this.state.partsToday, production, Date.now()));
+  /**
+   * Puts the parts counted since the last cycle with the one that just finished. Each gap between
+   * cycles holds one cycle's parts, whether the counter goes up before the cycle is reported or
+   * after it, so the time a part holds steady while the machine runs a job.
+   */
+  private finishCycle(ms: number): void {
+    if (ms > 0 && this.partsSinceCycle > 0 && !this.partsSinceCycleUnsure) {
+      this.msPerPart = ms / this.partsSinceCycle;
+    }
+    this.partsSinceCycle = 0;
+    this.partsSinceCycleUnsure = false;
+  }
+
+  /** Counts a part worked out from the machine's runs, which took `ms`. It may be setup. */
+  addDerivedPart(production: boolean, ms?: number): void {
+    this.setPartsToday(countDerived(this.state.partsToday, production, Date.now(), ms));
   }
 
   /** Starts the part count over once the day has changed. */

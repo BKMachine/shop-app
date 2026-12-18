@@ -13,14 +13,19 @@ import {
 
 /**
  * Keeps each machine's part count for the day in InfluxDB, so past days can be looked back on. The
- * count only goes up during a day, so a day's total is the most it reached.
+ * count only goes up during a day, so a day's total is the most it reached. The machine time of the
+ * counted parts is kept beside it the same way, so it can be told for each stretch of the day.
+ *
+ * The measurement keeps the name it was first written under, so its history stays with it.
  */
 const MEASUREMENT = 'parts_made';
+/** The fields that each go up through the day and start over at midnight. */
+const DAY_FIELDS = ['count', 'timed', 'timedMs'] as const;
 /** Written again now and then, so a failed write is made up for and a quiet day still shows. */
 const REWRITE_INTERVAL_MS = 10 * 60 * 1000;
 /** The days a request covers are read in one query, so they can't be left open-ended. */
 const MAX_DAYS = 366;
-/** Parts made are put with the task running at the time, to within this. */
+/** Parts ran are put with the task running at the time, to within this. */
 const VALUE_WINDOW_MS = 15 * 60 * 1000;
 /**
  * The count read before a range starts, so the first one in it can be told apart from the last
@@ -39,7 +44,7 @@ interface MachineInfo {
   department: string;
 }
 
-export interface PartsMadeRow {
+export interface PartsRanRow {
   /** The local date, as YYYY-MM-DD. */
   day: string;
   id: string;
@@ -47,11 +52,11 @@ export interface PartsMadeRow {
   name: string;
   department: string;
   count: number;
-  /** Dollars, from the tasks open as the parts were made. */
+  /** Dollars, from the tasks open as the parts ran. */
   value: number;
   /** Parts counted with no task open on the machine, so with no value. */
   unmatched: number;
-  /** What each op of each job made, from the tasks open as the parts were made. */
+  /** What each op of each job ran, from the tasks open as the parts ran. */
   jobs: JobParts[];
 }
 
@@ -59,7 +64,7 @@ export interface PartsMadeRow {
  * The day's count as a point, or nothing if the count is still the last day's and waiting to
  * start over: a point is filed under the day it is written on.
  */
-export function partsMadePoint(
+export function partsRanPoint(
   machine: MachineInfo,
   parts: PartsToday | undefined,
   timestamp: Date,
@@ -71,14 +76,16 @@ export function partsMadePoint(
     .tag('name', machine.name)
     .tag('department', machine.department.trim() || 'Unassigned')
     .timestamp(timestamp)
-    .intField('count', parts.count);
+    .intField('count', parts.count)
+    .intField('timed', parts.timed ?? 0)
+    .intField('timedMs', Math.round(parts.timedMs ?? 0));
 }
 
 function machinePoint(id: string, timestamp: Date): Point | undefined {
   const machine = machines.get(id);
   if (!machine) return undefined;
   const { name, department } = machine.toJSON();
-  return partsMadePoint({ id, name, department }, machine.getState().partsToday, timestamp);
+  return partsRanPoint({ id, name, department }, machine.getState().partsToday, timestamp);
 }
 
 function onChange({ id, changes }: { id: string; changes: Changes }): void {
@@ -96,13 +103,13 @@ function writeAll(): void {
 }
 
 /** Starts writing the counts as they change. Only production writes them. */
-export function startRecordingPartsMade(): void {
+export function startRecordingPartsRan(): void {
   machineEvents.on('change', onChange);
   writeAll();
   rewriteTimer = setInterval(writeAll, REWRITE_INTERVAL_MS);
 }
 
-export function stopRecordingPartsMade(): void {
+export function stopRecordingPartsRan(): void {
   machineEvents.off('change', onChange);
   clearInterval(rewriteTimer);
 }
@@ -131,7 +138,7 @@ function timeZone(): string {
  * Each machine's most counted on each local day, as a Flux query. Machines are followed by id, so
  * renaming one keeps its history together.
  */
-function buildPartsMadeQuery(start: Date, stop: Date): ParameterizedQuery {
+function buildPartsRanQuery(start: Date, stop: Date): ParameterizedQuery {
   return flux`import "timezone"
 
 from(bucket: ${bucket})
@@ -151,18 +158,18 @@ from(bucket: ${bucket})
 }
 
 /**
- * The parts each machine made in each 15 minutes, as a Flux query. The count only goes up in a day,
- * so what it went up by is what was made; a drop is the count starting over, after which all of
- * it was made.
+ * What each machine ran in each 15 minutes, as a Flux query: the parts, and the machine time of
+ * those it knows it for. Each only goes up in a day, so what it went up by is what ran; a drop is
+ * it starting over, after which all of it ran.
  */
-function buildPartsMadeChangesQuery(start: Date, stop: Date): ParameterizedQuery {
+function buildPartsRanChangesQuery(start: Date, stop: Date): ParameterizedQuery {
   const lookback = new Date(start.valueOf() - LOOKBACK_MS);
   return flux`import "timezone"
 
 from(bucket: ${bucket})
   |> range(start: ${lookback}, stop: ${stop})
-  |> filter(fn: (r) => r._measurement == ${MEASUREMENT} and r._field == "count" and r.dev == ${getInfluxReadTag()})
-  |> group(columns: ["id"])
+  |> filter(fn: (r) => r._measurement == ${MEASUREMENT} and contains(value: r._field, set: ${[...DAY_FIELDS]}) and r.dev == ${getInfluxReadTag()})
+  |> group(columns: ["id", "_field"])
   |> sort(columns: ["_time"])
   |> duplicate(column: "_value", as: "count")
   |> difference()
@@ -176,11 +183,11 @@ from(bucket: ${bucket})
       location: timezone.location(name: ${timeZone()}),
     )
   |> group()
-  |> keep(columns: ["_time", "_value", "id"])`;
+  |> keep(columns: ["_time", "_value", "id", "_field"])`;
 }
 
-/** The parts each machine made on each day from `from` to `to`, both YYYY-MM-DD and included. */
-export async function getPartsMade(from: string, to: string): Promise<PartsMadeRow[]> {
+/** The parts each machine ran on each day from `from` to `to`, both YYYY-MM-DD and included. */
+export async function getPartsRan(from: string, to: string): Promise<PartsRanRow[]> {
   if (!isDay(from) || !isDay(to)) throw new InvalidDaysError('Days are given as YYYY-MM-DD');
   if (from > to) throw new InvalidDaysError('"from" must not be after "to"');
   const start = startOfDay(from);
@@ -190,14 +197,14 @@ export async function getPartsMade(from: string, to: string): Promise<PartsMadeR
   if (days > MAX_DAYS) throw new InvalidDaysError(`The range can be ${MAX_DAYS} days at most`);
 
   const [totals, changes, spans] = await Promise.all([
-    queryRows(buildPartsMadeQuery(start, stop)),
-    queryRows(buildPartsMadeChangesQuery(start, stop)),
+    queryRows(buildPartsRanQuery(start, stop)),
+    queryRows(buildPartsRanChangesQuery(start, stop)),
     JobService.taskSpansBetween(start, stop),
   ]);
 
-  const rows = new Map<string, PartsMadeRow>();
+  const rows = new Map<string, PartsRanRow>();
   for (const row of totals) {
-    const entry: PartsMadeRow = {
+    const entry: PartsRanRow = {
       day: localDay(Date.parse(String(row._time))),
       id: String(row.id),
       name: typeof row.name === 'string' ? row.name : '',
@@ -210,11 +217,7 @@ export async function getPartsMade(from: string, to: string): Promise<PartsMadeR
     rows.set(`${entry.day} ${entry.id}`, entry);
   }
 
-  const counted: CountedParts[] = changes.map((row) => ({
-    machineId: String(row.id),
-    at: Date.parse(String(row._time)) + VALUE_WINDOW_MS / 2,
-    parts: Number(row._value) || 0,
-  }));
+  const counted = countedParts(changes);
   const tasked = new Map<string, number>();
   for (const [entry, valued] of valueCountedParts(counted, spans)) {
     const row = rows.get(`${localDay(entry.at)} ${entry.machineId}`);
@@ -229,8 +232,43 @@ export async function getPartsMade(from: string, to: string): Promise<PartsMadeR
     value: toCents(row.value),
     // The day's count is what holds, as a change missed in between still shows in it.
     unmatched: Math.max(0, row.count - (tasked.get(key) ?? 0)),
-    jobs: row.jobs.map((job) => ({ ...job, value: toCents(job.value) })),
+    jobs: row.jobs.map((job) => ({
+      ...job,
+      value: toCents(job.value),
+      mismatchedMs: Math.round(job.mismatchedMs),
+    })),
   }));
+}
+
+/** The rows of the changes query as what ran in each 15 minutes, its fields put together. */
+function countedParts(changes: Record<string, unknown>[]): CountedParts[] {
+  const byWindow = new Map<string, CountedParts>();
+  for (const row of changes) {
+    const at = Date.parse(String(row._time)) + VALUE_WINDOW_MS / 2;
+    const key = `${row.id} ${at}`;
+    let entry = byWindow.get(key);
+    if (!entry) {
+      entry = { machineId: String(row.id), at, parts: 0, timed: 0, timedMs: 0 };
+      byWindow.set(key, entry);
+    }
+    const field = row._field === undefined ? 'count' : String(row._field);
+    const value = Number(row._value) || 0;
+    if (field === 'count') entry.parts += value;
+    else if (field === 'timed') entry.timed += value;
+    else if (field === 'timedMs') entry.timedMs += value;
+  }
+  // A window can't hold more timed parts than parts, though a missed point can make it seem to.
+  return [...byWindow.values()]
+    .filter((entry) => entry.parts > 0)
+    .map((entry) =>
+      entry.timed > entry.parts
+        ? {
+            ...entry,
+            timed: entry.parts,
+            timedMs: (entry.timedMs / entry.timed) * entry.parts,
+          }
+        : entry,
+    );
 }
 
 function toCents(dollars: number): number {

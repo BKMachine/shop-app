@@ -3,6 +3,7 @@ import type { JobDoc } from '../database/lib/job/job_model.js';
 import type { PartDoc } from '../database/lib/part/part_model.js';
 import {
   type CountedParts,
+  fitCycle,
   mergeJobParts,
   shopRates,
   type TaskSpan,
@@ -37,6 +38,7 @@ function span(fields: Partial<TaskSpan>): TaskSpan {
     part: 'HUB',
     op: 10,
     operation: 'Stock Prep',
+    minutes: 3,
     unitValue: 6,
     ...fields,
   };
@@ -105,17 +107,19 @@ describe('task spans', () => {
     const spans = taskSpans([job], new Map([[hub._id.toString(), hub]]), shopRates([hub], []));
 
     expect(spans).toEqual([
-      expect.objectContaining({ from: 0, to: HOUR, job: 169, op: 20, unitValue: 84 }),
+      expect.objectContaining({ from: 0, to: HOUR, job: 169, op: 20, minutes: 42, unitValue: 84 }),
       expect.objectContaining({ from: 2 * HOUR, to: Number.POSITIVE_INFINITY }),
     ]);
   });
 });
 
 describe('valuing counted parts', () => {
-  const counted = (at: number, parts = 4, machineId = 'm1'): CountedParts => ({
+  const counted = (at: number, parts = 4, machineId = 'm1', minutesPerPart = 0): CountedParts => ({
     machineId,
     at,
     parts,
+    timed: minutesPerPart ? parts : 0,
+    timedMs: minutesPerPart * parts * 60000,
   });
 
   it('gives parts to the task open on their machine at the time', () => {
@@ -138,7 +142,7 @@ describe('valuing counted parts', () => {
     expect(valueCountedParts([before, atEnd, elsewhere], spans).size).toBe(0);
   });
 
-  it('gives each count to every task open at once, as one cycle running each op', () => {
+  it('gives each count to every task open at once when its machine time is not known', () => {
     const entry = counted(HOUR, 2);
     const spans = [span({}), span({ op: 40, operation: 'OP2', unitValue: 46 })];
 
@@ -147,6 +151,31 @@ describe('valuing counted parts', () => {
     expect(valued?.value).toBe(104);
     expect(valued?.parts).toBe(2);
     expect(valued?.jobs.every((job) => job.shared)).toBe(true);
+  });
+
+  it('gives parts to the open op their machine time fits, and only to it', () => {
+    const entry = counted(HOUR, 3, 'm1', 20);
+    const spans = [
+      span({ minutes: 5, unitValue: 10 }),
+      span({ op: 20, operation: 'OP1', minutes: 20, unitValue: 40 }),
+    ];
+
+    const valued = valueCountedParts([entry], spans).get(entry);
+
+    expect(valued?.value).toBe(120);
+    expect(valued?.jobs).toEqual([
+      expect.objectContaining({ op: 20, parts: 3, shared: false, mismatched: 0 }),
+    ]);
+  });
+
+  it('values parts whose time fits no op at the closest, marking them', () => {
+    const entry = counted(HOUR, 2, 'm1', 30);
+    const valued = valueCountedParts([entry], [span({ minutes: 5, unitValue: 10 })]).get(entry);
+
+    expect(valued?.value).toBe(20);
+    expect(valued?.jobs).toEqual([
+      expect.objectContaining({ mismatched: 2, mismatchedMs: 60 * 60000 }),
+    ]);
   });
 
   it('counts parts of a task with no value at nothing', () => {
@@ -159,18 +188,48 @@ describe('valuing counted parts', () => {
 
 describe('merging job parts', () => {
   it('adds up the same op of the same job, keeping that any was shared', () => {
-    const base = { job: 169, part: 'HUB', operation: 'OP1', unitValue: 6 };
+    const base = { job: 169, part: 'HUB', operation: 'OP1', minutes: 3, unitValue: 6 };
+    const fit = { mismatched: 0, mismatchedMs: 0 };
     const merged = mergeJobParts(
-      [{ ...base, op: 10, parts: 2, value: 12, shared: false }],
+      [{ ...base, ...fit, op: 10, parts: 2, value: 12, shared: false }],
       [
-        { ...base, op: 10, parts: 3, value: 18, shared: true },
-        { ...base, op: 20, parts: 1, value: 84, shared: false },
+        { ...base, op: 10, parts: 3, value: 18, shared: true, mismatched: 3, mismatchedMs: 900 },
+        { ...base, ...fit, op: 20, parts: 1, value: 84, shared: false },
       ],
     );
 
     expect(merged).toEqual([
-      expect.objectContaining({ op: 10, parts: 5, value: 30, shared: true }),
+      expect.objectContaining({ op: 10, parts: 5, value: 30, shared: true, mismatched: 3 }),
       expect.objectContaining({ op: 20, parts: 1, value: 84 }),
     ]);
+  });
+});
+
+describe('fitting a machine time to the open ops', () => {
+  const prep = span({ op: 10, minutes: 5 });
+  const op1 = span({ op: 20, minutes: 20 });
+
+  it('takes the op it is within 20% of', () => {
+    expect(fitCycle([prep, op1], 21)).toEqual({ spans: [op1], mismatched: false });
+    expect(fitCycle([prep, op1], 4.5)).toEqual({ spans: [prep], mismatched: false });
+  });
+
+  it('takes all of them together when one cycle runs each op', () => {
+    expect(fitCycle([prep, op1], 25)).toEqual({ spans: [prep, op1], mismatched: false });
+  });
+
+  it('takes the closest when none fits, marked', () => {
+    expect(fitCycle([prep, op1], 12)).toEqual({ spans: [op1], mismatched: true });
+    expect(fitCycle([prep], 30)).toEqual({ spans: [prep], mismatched: true });
+  });
+
+  it('gives them to all with no time to go by', () => {
+    expect(fitCycle([prep, op1], null)).toEqual({ spans: [prep, op1], mismatched: false });
+  });
+
+  it('gives them to all when none fits but an op with no minutes could be the one', () => {
+    const unknown = span({ op: 30, minutes: null });
+    expect(fitCycle([prep, unknown], 12)).toEqual({ spans: [prep, unknown], mismatched: false });
+    expect(fitCycle([prep, unknown], 5)).toEqual({ spans: [prep], mismatched: false });
   });
 });

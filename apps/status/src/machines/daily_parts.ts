@@ -1,9 +1,12 @@
 /**
- * Counts the parts each machine makes in a day, starting over at midnight local time (`TZ`).
+ * Counts the parts each machine runs in a day, starting over at midnight local time (`TZ`).
  *
  * A machine's own part counter runs on for months and can be reset or typed over at the control, so
  * only its increases are counted. Machines without a counter have their parts worked out elsewhere
  * and added one at a time.
+ *
+ * Each part counted with a known machine time adds it to `timedMs`, so the machine time a part can
+ * be told for any stretch of the day and compared with the routing.
  */
 
 /**
@@ -31,36 +34,55 @@ export function msUntilMidnight(now: number): number {
 export function rollDay(parts: PartsToday, now: number): PartsToday {
   const day = localDay(now);
   if (parts.day === day) return parts;
-  const { unconfirmed: _, ...rest } = parts;
+  const { unconfirmed: _, timed: _timed, timedMs: _timedMs, ...rest } = parts;
   return { ...rest, day, count: 0 };
 }
 
-/** Adds what the machine's own counter has gone up by since it was last read. */
+/** Adds parts to the count, with their machine time when it is known. */
+function addParts(today: PartsToday, parts: number, msPerPart: number | undefined): PartsToday {
+  const next = { ...today, count: today.count + parts };
+  if (!parts || msPerPart === undefined || !(msPerPart > 0)) return next;
+  return {
+    ...next,
+    timed: (today.timed ?? 0) + parts,
+    timedMs: Math.round((today.timedMs ?? 0) + parts * msPerPart),
+  };
+}
+
+/**
+ * Adds what the machine's own counter has gone up by since it was last read, each part taking
+ * `msPerPart` of machine time if it is known.
+ */
 export function countReading(
   parts: PartsToday | undefined,
   counter: number,
   now: number,
+  msPerPart?: number,
 ): PartsToday {
   const today = rollDay(parts ?? { day: localDay(now), count: 0 }, now);
   const { unreadSince, ...next } = today;
-  const made = today.counter === undefined ? 0 : counter - today.counter;
-  // Parts made out of reach since an earlier day may not be today's.
+  const ran = today.counter === undefined ? 0 : counter - today.counter;
+  // Parts ran out of reach since an earlier day may not be today's.
   const fromToday = unreadSince === undefined || unreadSince === today.day;
-  const counted = fromToday && made > 0 && made <= MAX_PARTS_PER_READING ? made : 0;
+  const counted = fromToday && ran > 0 && ran <= MAX_PARTS_PER_READING ? ran : 0;
 
-  if (made === 0 && unreadSince === undefined && today.counter === counter) return today;
-  return { ...next, counter, count: today.count + counted };
+  if (ran === 0 && unreadSince === undefined && today.counter === counter) return today;
+  return addParts({ ...next, counter }, counted, msPerPart);
 }
 
-/** Adds a part worked out from the machine's runs. One that may be setup is kept apart. */
+/**
+ * Adds a part worked out from the machine's runs, which took `ms` of machine time. One that may be
+ * setup is kept apart.
+ */
 export function countDerived(
   parts: PartsToday | undefined,
   production: boolean,
   now: number,
+  ms?: number,
 ): PartsToday {
   const today = rollDay(parts ?? { day: localDay(now), count: 0 }, now);
   return production
-    ? { ...today, derived: true, count: today.count + 1 }
+    ? addParts({ ...today, derived: true }, 1, ms)
     : { ...today, derived: true, unconfirmed: (today.unconfirmed ?? 0) + 1 };
 }
 

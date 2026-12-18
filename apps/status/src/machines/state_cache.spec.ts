@@ -51,7 +51,7 @@ describe('saved machine states', () => {
 
     const loaded = (await loadMachineStateSnapshot()).get('id-1') as ArduinoState;
     expect(loaded.partsToday).toMatchObject({ day: '2026-12-10', count: 12, counter: 340 });
-    // Parts made during the outage only count if it was all in one day.
+    // Parts ran during the outage only count if it was all in one day.
     expect(loaded.partsToday?.unreadSince).toBeDefined();
     expect(loaded.partHistory).toEqual(state.partHistory);
     expect(loaded).not.toHaveProperty('online');

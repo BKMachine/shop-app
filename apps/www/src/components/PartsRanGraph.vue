@@ -1,6 +1,6 @@
 <template>
-  <v-card class="parts-made" rounded="lg">
-    <div class="parts-made__toolbar">
+  <v-card class="parts-ran" rounded="lg">
+    <div class="parts-ran__toolbar">
       <div>
         <div class="text-h6">Production</div>
         <div class="text-caption text-medium-emphasis">{{ rangeLabel }}</div>
@@ -32,7 +32,7 @@
       <template v-if="preset === 'custom'">
         <v-text-field
           v-model="customFrom"
-          class="parts-made__date"
+          class="parts-ran__date"
           density="compact"
           hide-details
           label="From"
@@ -42,7 +42,7 @@
         />
         <v-text-field
           v-model="customTo"
-          class="parts-made__date"
+          class="parts-ran__date"
           density="compact"
           hide-details
           label="To"
@@ -66,15 +66,15 @@
       {{ loadError }}
     </v-alert>
 
-    <div class="parts-made__tiles">
-      <div v-for="tile in tiles" :key="tile.label" class="parts-made__tile">
-        <div class="parts-made__tile-label">{{ tile.label }}</div>
-        <div class="parts-made__tile-value">{{ tile.value }}</div>
-        <div class="parts-made__tile-note">{{ tile.note }}</div>
+    <div class="parts-ran__tiles">
+      <div v-for="tile in tiles" :key="tile.label" class="parts-ran__tile">
+        <div class="parts-ran__tile-label">{{ tile.label }}</div>
+        <div class="parts-ran__tile-value">{{ tile.value }}</div>
+        <div class="parts-ran__tile-note">{{ tile.note }}</div>
       </div>
     </div>
 
-    <div v-if="metric === 'value' && notices.length" class="parts-made__notices">
+    <div v-if="metric === 'value' && notices.length" class="parts-ran__notices">
       <v-alert
         v-for="notice in notices"
         :key="notice.key"
@@ -90,42 +90,42 @@
 
     <!-- The departments' colors, which the charts' marks follow, and a filter on them: a click
       shows or hides one, a double click shows only it. -->
-    <div class="parts-made__legend">
+    <div class="parts-ran__legend">
       <v-chip
         v-for="department in departments"
         :key="department"
         :aria-pressed="isShown(department)"
         :class="[
-          'parts-made__legend-chip',
-          { 'parts-made__legend-chip--off': !isShown(department) },
+          'parts-ran__legend-chip',
+          { 'parts-ran__legend-chip--off': !isShown(department) },
         ]"
         size="small"
         variant="outlined"
         @click="toggleDepartment(department)"
         @dblclick="showOnly(department)"
       >
-        <span class="parts-made__swatch" :style="{ background: colorOf(department) }" />
+        <span class="parts-ran__swatch" :style="{ background: colorOf(department) }" />
         {{ department }}
       </v-chip>
     </div>
 
-    <div v-if="!loading && !hasParts" class="parts-made__empty text-medium-emphasis">
+    <div v-if="!loading && !hasParts" class="parts-ran__empty text-medium-emphasis">
       No parts were recorded for these days.
     </div>
 
     <template v-else>
-      <section v-if="isRange" class="parts-made__section">
-        <div class="parts-made__section-title">
+      <section v-if="isRange" class="parts-ran__section">
+        <div class="parts-ran__section-title">
           Per day
           <span class="text-caption text-medium-emphasis">Click a day to see its machines</span>
         </div>
-        <div class="parts-made__days">
+        <div class="parts-ran__days">
           <Bar :key="`days-${chartTheme}`" :data="dayChartData" :options="dayChartOptions" />
         </div>
       </section>
 
-      <section class="parts-made__section">
-        <div class="parts-made__section-title">
+      <section class="parts-ran__section">
+        <div class="parts-ran__section-title">
           By machine
           <v-chip
             v-if="selectedDay"
@@ -157,7 +157,7 @@
 
         <div
           v-if="machineView === 'chart'"
-          class="parts-made__machines"
+          class="parts-ran__machines"
           :style="{ height: `${machineChartHeight}px` }"
         >
           <Bar
@@ -170,7 +170,7 @@
 
         <v-data-table
           v-else
-          class="parts-made__table"
+          class="parts-ran__table"
           density="compact"
           :headers="tableHeaders"
           item-value="id"
@@ -200,16 +200,16 @@
           </template>
           <template #expanded-row="{ columns, item }">
             <tr>
-              <td class="parts-made__jobs" :colspan="columns.length">
-                <div v-for="job in item.jobs" :key="`${job.job}-${job.op}`" class="parts-made__job">
+              <td class="parts-ran__jobs" :colspan="columns.length">
+                <div v-for="job in item.jobs" :key="`${job.job}-${job.op}`" class="parts-ran__job">
                   <span class="font-weight-medium">#{{ job.job }}</span>
                   <span>{{ jobLabel(job) }}</span>
                   <v-spacer />
                   <span>{{ formatNumber(job.parts) }} ×</span>
-                  <span class="parts-made__job-unit">
+                  <span class="parts-ran__job-unit">
                     {{ job.unitValue === null ? 'no price' : formatMoney(job.unitValue, 2) }}
                   </span>
-                  <span class="parts-made__job-value">{{ formatMoney(job.value) }}</span>
+                  <span class="parts-ran__job-value">{{ formatMoney(job.value) }}</span>
                   <v-icon
                     v-if="job.shared"
                     color="warning"
@@ -217,12 +217,19 @@
                     size="small"
                     title="Counted while another task was open on the machine too"
                   />
+                  <v-icon
+                    v-if="job.mismatched"
+                    color="warning"
+                    icon="mdi-timer-alert-outline"
+                    size="small"
+                    :title="`${formatNumber(job.mismatched)} parts ran at a time that doesn't fit the routing`"
+                  />
                 </div>
               </td>
             </tr>
           </template>
           <template #[`item.name`]="{ item }">
-            <span class="parts-made__swatch" :style="{ background: colorOf(item.department) }" />
+            <span class="parts-ran__swatch" :style="{ background: colorOf(item.department) }" />
             {{ item.name }}
             <span class="text-medium-emphasis">{{ item.displayName }}</span>
           </template>
@@ -273,19 +280,25 @@ interface JobParts {
   operation: string;
   parts: number;
   value: number;
+  /** The op's routing minutes a part, or null when it has none. */
+  minutes: number | null;
   /** Null when the part has no price or cycle time, or the op isn't on its routing any more. */
   unitValue: number | null;
   /** Counted while another task was open on the machine too, so each count went to both. */
   shared: boolean;
+  /** Parts whose machine time fit none of the open ops, so were valued at the closest. */
+  mismatched: number;
+  /** The machine time of the mismatched parts, in milliseconds. */
+  mismatchedMs: number;
 }
 
-interface PartsMadeRow {
+interface PartsRanRow {
   day: string;
   id: string;
   name: string;
   department: string;
   count: number;
-  /** Dollars, from the tasks open as the parts were made. */
+  /** Dollars, from the tasks open as the parts ran. */
   value: number;
   /** Parts counted with no task open, so with no value. */
   unmatched: number;
@@ -303,9 +316,9 @@ interface MachineTotal {
   /** Dollars a part, over the parts that were valued. */
   perPart: number | null;
   jobs: JobParts[];
-  /** Over the days it made parts, or null if it made none. */
+  /** Over the days it ran parts, or null if it ran none. */
   average: number | null;
-  daysMaking: number;
+  daysRunning: number;
   bestDay: string | null;
   bestAmount: number;
 }
@@ -335,7 +348,7 @@ const preset = ref<Preset>('week');
 const metric = ref<Metric>('value');
 const customFrom = ref(DateTime.now().minus({ days: 13 }).toISODate());
 const customTo = ref(today.value);
-const rows = ref<PartsMadeRow[]>([]);
+const rows = ref<PartsRanRow[]>([]);
 const machines = ref<MachineInfo[]>([]);
 const loading = ref(false);
 const loadError = ref('');
@@ -463,13 +476,15 @@ function mergeJobs(into: JobParts[], jobs: JobParts[]) {
       same.parts += job.parts;
       same.value += job.value;
       same.shared ||= job.shared;
+      same.mismatched += job.mismatched;
+      same.mismatchedMs += job.mismatchedMs;
     } else {
       into.push({ ...job });
     }
   }
 }
 
-/** Each machine's parts over the range, or on one day. Machines making none are listed too. */
+/** Each machine's parts over the range, or on one day. Machines running none are listed too. */
 function totalsFor(focus: string | null): MachineTotal[] {
   const byMachine = new Map<string, MachineTotal>();
   const entry = (id: string, name: string, department: string): MachineTotal => {
@@ -488,7 +503,7 @@ function totalsFor(focus: string | null): MachineTotal[] {
         perPart: null,
         jobs: [],
         average: null,
-        daysMaking: 0,
+        daysRunning: 0,
         bestDay: null,
         bestAmount: 0,
       };
@@ -508,14 +523,14 @@ function totalsFor(focus: string | null): MachineTotal[] {
     total.value += row.value;
     total.unmatched += row.unmatched;
     mergeJobs(total.jobs, row.jobs);
-    if (row.count > 0) total.daysMaking += 1;
+    if (row.count > 0) total.daysRunning += 1;
     if (amount(row) > total.bestAmount) {
       total.bestAmount = amount(row);
       total.bestDay = row.day;
     }
   }
   for (const total of byMachine.values()) {
-    total.average = total.daysMaking ? amount(total) / total.daysMaking : null;
+    total.average = total.daysRunning ? amount(total) / total.daysRunning : null;
     const valued = total.count - total.unmatched;
     total.perPart = valued > 0 && total.value > 0 ? total.value / valued : null;
     total.jobs.sort((a, b) => b.value - a.value || b.parts - a.parts);
@@ -535,7 +550,7 @@ const tiles = computed(() => {
   const total = sum([...dayTotals.value.values()]);
   const parts = sum(shownRows.value.map((row) => row.count));
   const value = sum(shownRows.value.map((row) => row.value));
-  const making = rangeTotals.value.filter((m) => m.count > 0);
+  const running = rangeTotals.value.filter((m) => m.count > 0);
   const top = rangeTotals.value[0];
   const topTile = {
     label: 'Top machine',
@@ -553,8 +568,8 @@ const tiles = computed(() => {
     return [
       totalTile,
       {
-        label: 'Machines making parts',
-        value: formatNumber(making.length),
+        label: 'Machines running parts',
+        value: formatNumber(running.length),
         note: `of ${formatNumber(rangeTotals.value.length)}`,
       },
       topTile,
@@ -623,6 +638,35 @@ const notices = computed(() => {
       text: `Each count was valued as all the open ops together: ${detail}${
         shared.length > 4 ? ` and ${shared.length - 4} more` : ''
       }. End a task when its op is done.`,
+    });
+  }
+
+  const mismatched = rangeTotals.value.flatMap((m) =>
+    m.jobs.filter((job) => job.mismatched > 0).map((job) => ({ machine: m, job })),
+  );
+  if (mismatched.length) {
+    const detail = mismatched
+      .sort((a, b) => b.job.mismatched - a.job.mismatched)
+      .slice(0, 4)
+      .map(({ machine, job }) => {
+        const ran = job.mismatchedMs / job.mismatched / 60000;
+        const routing = job.minutes ?? 0;
+        const times = Math.round(ran / routing);
+        // A count taking a whole number of routing cycles looks like one count a cycle.
+        const hint =
+          times >= 2 && Math.abs(ran / routing - times) <= 0.2 * times
+            ? `, about ${times} parts a count`
+            : '';
+        return `${machine.name} #${job.job}${job.op ? ` op ${job.op}` : ''} ran ${formatMinutes(ran)} a part, routing ${formatMinutes(routing)}${hint}`;
+      })
+      .join('; ');
+    list.push({
+      key: 'mismatched',
+      icon: 'mdi-timer-alert-outline',
+      title: `${formatNumber(sum(mismatched.map(({ job }) => job.mismatched)))} parts ran at a time that doesn't fit the routing`,
+      text: `Valued at the routing all the same: ${detail}${
+        mismatched.length > 4 ? ` and ${mismatched.length - 4} more` : ''
+      }. Check the op's cycle time, and that the program counts each part it runs.`,
     });
   }
 
@@ -757,13 +801,14 @@ const machineChartOptions = computed<ChartOptions<'bar'>>(() => ({
           ];
           if (!selectedDay.value && isRange.value && machine.average !== null) {
             lines.push(
-              ` ${formatMetric(machine.average, 1)} a day over ${machine.daysMaking} days`,
+              ` ${formatMetric(machine.average, 1)} a day over ${machine.daysRunning} days`,
             );
           }
           for (const job of machine.jobs.slice(0, 6)) {
             const unit = job.unitValue === null ? 'no price' : formatMoney(job.unitValue, 2);
+            const marks = `${job.shared ? ' (shared)' : ''}${job.mismatched ? " (time doesn't fit routing)" : ''}`;
             lines.push(
-              ` #${job.job} ${jobLabel(job)}: ${formatNumber(job.parts)} × ${unit}${job.shared ? ' (shared)' : ''}`,
+              ` #${job.job} ${jobLabel(job)}: ${formatNumber(job.parts)} × ${unit}${marks}`,
             );
           }
           if (machine.jobs.length > 6) lines.push(` and ${machine.jobs.length - 6} more jobs`);
@@ -826,6 +871,15 @@ function formatDay(day: string, format: string): string {
   return DateTime.fromISO(day).toFormat(format);
 }
 
+/** Minutes as m:ss, or h:mm:ss from an hour. */
+function formatMinutes(minutes: number): string {
+  const seconds = Math.round(minutes * 60);
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const ss = String(seconds % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
 function formatNumber(value: number, digits = 0): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
@@ -861,7 +915,7 @@ async function load() {
   loadError.value = '';
   try {
     const [{ data }, { data: machineList }] = await Promise.all([
-      statusApi.get<{ parts: PartsMadeRow[] }>('/stats/parts-made', { params: { from, to } }),
+      statusApi.get<{ parts: PartsRanRow[] }>('/stats/parts-ran', { params: { from, to } }),
       statusApi.get<MachineInfo[]>('/machines'),
     ]);
     // A slower answer for a range since changed is left out.
@@ -872,7 +926,7 @@ async function load() {
     loadedRange.value = { from, to };
   } catch (error) {
     if (id !== requestId) return;
-    console.warn('Unable to load parts made.', error);
+    console.warn('Unable to load the parts ran.', error);
     loadError.value = 'Could not load the part counts from the status server.';
   } finally {
     if (id === requestId) loading.value = false;
@@ -897,11 +951,11 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 </script>
 
 <style scoped>
-.parts-made {
+.parts-ran {
   padding-bottom: 16px;
 }
 
-.parts-made__toolbar {
+.parts-ran__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -909,47 +963,47 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   padding: 16px 16px 8px;
 }
 
-.parts-made__date {
+.parts-ran__date {
   max-width: 170px;
 }
 
-.parts-made__tiles {
+.parts-ran__tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
   padding: 8px 16px;
 }
 
-.parts-made__tile {
+.parts-ran__tile {
   padding: 12px 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
 }
 
-.parts-made__tile-label,
-.parts-made__tile-note {
+.parts-ran__tile-label,
+.parts-ran__tile-note {
   font-size: 0.8125rem;
   opacity: 0.7;
 }
 
-.parts-made__tile-value {
+.parts-ran__tile-value {
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.3;
 }
 
-.parts-made__notices {
+.parts-ran__notices {
   display: grid;
   gap: 8px;
   padding: 8px 16px;
 }
 
 /* Outranks Vuetify's own cell padding. */
-.parts-made__table td.parts-made__jobs {
+.parts-ran__table td.parts-ran__jobs {
   padding: 4px 16px 8px 40px;
 }
 
-.parts-made__job {
+.parts-ran__job {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -958,29 +1012,29 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   font-variant-numeric: tabular-nums;
 }
 
-.parts-made__job-unit {
+.parts-ran__job-unit {
   min-width: 72px;
   opacity: 0.7;
 }
 
-.parts-made__job-value {
+.parts-ran__job-value {
   min-width: 80px;
   font-weight: 600;
   text-align: right;
 }
 
-.parts-made__legend {
+.parts-ran__legend {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 16px;
 }
 
-.parts-made__legend-chip--off {
+.parts-ran__legend-chip--off {
   opacity: 0.45;
 }
 
-.parts-made__swatch {
+.parts-ran__swatch {
   display: inline-block;
   width: 10px;
   height: 10px;
@@ -989,11 +1043,11 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   flex-shrink: 0;
 }
 
-.parts-made__section {
+.parts-ran__section {
   padding: 8px 16px 0;
 }
 
-.parts-made__section-title {
+.parts-ran__section-title {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1001,22 +1055,22 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   font-weight: 500;
 }
 
-.parts-made__days {
+.parts-ran__days {
   position: relative;
   height: 280px;
 }
 
-.parts-made__machines {
+.parts-ran__machines {
   position: relative;
 }
 
-.parts-made__table :deep(td),
-.parts-made__table :deep(th) {
+.parts-ran__table :deep(td),
+.parts-ran__table :deep(th) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.parts-made__empty {
+.parts-ran__empty {
   padding: 48px 16px;
   text-align: center;
 }

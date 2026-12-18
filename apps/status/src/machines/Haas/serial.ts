@@ -95,7 +95,7 @@ function recordFailure(machine: HaasMachine, location: string, tracker: Tracker,
     tracker.lastFailure = message;
   }
 
-  // Parts made while unreachable weren't seen, so they can't be matched to cycle times.
+  // Parts ran while unreachable weren't seen, so they can't be matched to cycle times.
   tracker.parts = null;
   tracker.cyclesSinceParts = 0;
   tracker.repeatPending = false;
@@ -162,8 +162,8 @@ function finishedCycle(tracker: Tracker, reading: Reading): number | null {
   if (parts !== undefined && parts !== tracker.parts) {
     // The count can change between reading the cycle time and reading the parts, so wait a poll
     // to see whether a new time follows before treating this as a repeat.
-    const made = tracker.parts === null ? 0 : parts - tracker.parts;
-    if (made > tracker.cyclesSinceParts) tracker.repeatPending = true;
+    const ran = tracker.parts === null ? 0 : parts - tracker.parts;
+    if (ran > tracker.cyclesSinceParts) tracker.repeatPending = true;
     tracker.parts = parts;
     tracker.cyclesSinceParts = 0;
   }

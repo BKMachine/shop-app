@@ -5,14 +5,27 @@ import type { PartDoc } from '../database/lib/part/part_model.js';
  * Puts a dollar value on the parts a machine counts, from the production task it was running when
  * it counted them. A part is worth the part's shop rate (dollars an hour after material) for the
  * minutes of the op the task is for, so a part's ops add up to its price less material.
+ *
+ * A routing op's minutes are its cycle time, which is what the machine reports for a part. So when
+ * more than one task is open, the machine time a part tells which op ran: the one it is within
+ * `CYCLE_TOLERANCE` of, or all of them together when one cycle runs each op. Parts whose time
+ * fits none are still valued, at the op closest to it, but marked so the routing or the counter can
+ * be checked.
  */
+
+/** A part's machine time fits an op within this share of the op's routing minutes. */
+export const CYCLE_TOLERANCE = 0.2;
 
 /** Parts a machine counted in a stretch of time. */
 export interface CountedParts {
   machineId: string;
-  /** The middle of the stretch, which is when they are taken to have been made. */
+  /** The middle of the stretch, which is when they are taken to have run. */
   at: number;
   parts: number;
+  /** Of the parts, those whose machine time is known. */
+  timed: number;
+  /** The machine time of the `timed` parts, in milliseconds. */
+  timedMs: number;
 }
 
 /** When a task had a machine running an op of a job, with what one part of it is worth. */
@@ -25,6 +38,8 @@ export interface TaskSpan {
   part: string;
   op: number | null;
   operation: string;
+  /** The op's routing minutes a part, or null when it has none or isn't on the routing any more. */
+  minutes: number | null;
   /** Null when the part has no price or cycle time, or the op isn't on its routing any more. */
   unitValue: number | null;
 }
@@ -36,9 +51,15 @@ export interface JobParts {
   operation: string;
   parts: number;
   value: number;
+  /** The op's routing minutes a part, or null when it has none. */
+  minutes: number | null;
   unitValue: number | null;
   /** Counted while another task was open on the machine too, so each count went to both. */
   shared: boolean;
+  /** Parts whose machine time fit no open op, or all of them together, within the tolerance. */
+  mismatched: number;
+  /** The machine time of the mismatched parts, in milliseconds. */
+  mismatchedMs: number;
 }
 
 export interface CountedValue {
@@ -82,6 +103,38 @@ export function taskUnitValue(
   return minutes === null ? null : (rate * minutes) / 60;
 }
 
+/** The open tasks a stretch's parts are given to, and whether their machine time fit them. */
+export interface CycleFit {
+  spans: TaskSpan[];
+  mismatched: boolean;
+}
+
+/**
+ * Which of the tasks open on a machine ran its parts, from their machine time a part. Each op alone
+ * is weighed, and all of them together as one cycle running each op once; the closest within the
+ * tolerance is taken. With no time to go by, or an open op with no minutes that could be the one,
+ * the parts go to all of them as before.
+ */
+export function fitCycle(open: TaskSpan[], minutesPerPart: number | null): CycleFit {
+  const all = { spans: open, mismatched: false };
+  if (minutesPerPart === null || !(minutesPerPart > 0)) return all;
+
+  const choices = open.length > 1 ? [...open.map((span) => [span]), open] : [open];
+  let best: { spans: TaskSpan[]; off: number } | null = null;
+  for (const spans of choices) {
+    if (spans.some((span) => span.minutes === null)) continue;
+    const minutes = spans.reduce((sum, span) => sum + (span.minutes ?? 0), 0);
+    if (!(minutes > 0)) continue;
+    const off = Math.abs(minutesPerPart - minutes) / minutes;
+    if (!best || off < best.off) best = { spans, off };
+  }
+
+  if (!best) return all;
+  const mismatched = best.off > CYCLE_TOLERANCE + 1e-9;
+  if (mismatched && open.some((span) => span.minutes === null)) return all;
+  return { spans: best.spans, mismatched };
+}
+
 /**
  * The times each task had its machine running, one per run once a task has been reopened.
  */
@@ -95,6 +148,7 @@ export function taskSpans(
     const partId = job.part?.toString() ?? '';
     const part = parts.get(partId);
     for (const task of job.productionTasks ?? []) {
+      const minutes = part ? taskMinutes(task, part) : null;
       const unitValue = taskUnitValue(task, part, rates.get(partId) ?? 0);
       const runs = task.runs?.length ? task.runs : [task];
       for (const run of runs) {
@@ -106,6 +160,7 @@ export function taskSpans(
           part: part?.part ?? job.partNumber ?? '',
           op: task.op ?? null,
           operation: task.operation ?? '',
+          minutes,
           unitValue,
         });
       }
@@ -116,7 +171,7 @@ export function taskSpans(
 
 /**
  * Gives counted parts to the tasks open on their machine at the time. When more than one is open,
- * each count goes to all of them, as one cycle is taken to have run each op once.
+ * their machine time a part picks the op that ran them (see `fitCycle`).
  */
 export function valueCountedParts(
   counted: CountedParts[],
@@ -135,16 +190,21 @@ export function valueCountedParts(
       (span) => span.from <= entry.at && entry.at < span.to,
     );
     if (!open.length) continue;
-    const shared = open.length > 1;
-    const jobs = open.map((span) => ({
+    const msPerPart = entry.timed > 0 ? entry.timedMs / entry.timed : null;
+    const fit = fitCycle(open, msPerPart === null ? null : msPerPart / 60000);
+    const shared = fit.spans.length > 1;
+    const jobs = fit.spans.map((span) => ({
       job: span.job,
       part: span.part,
       op: span.op,
       operation: span.operation,
       parts: entry.parts,
       value: (span.unitValue ?? 0) * entry.parts,
+      minutes: span.minutes,
       unitValue: span.unitValue,
       shared,
+      mismatched: fit.mismatched ? entry.parts : 0,
+      mismatchedMs: fit.mismatched && msPerPart !== null ? msPerPart * entry.parts : 0,
     }));
     result.set(entry, {
       parts: entry.parts,
@@ -163,6 +223,8 @@ export function mergeJobParts(into: JobParts[], jobs: JobParts[]): JobParts[] {
       same.parts += job.parts;
       same.value += job.value;
       same.shared ||= job.shared;
+      same.mismatched += job.mismatched;
+      same.mismatchedMs += job.mismatchedMs;
     } else {
       into.push({ ...job });
     }

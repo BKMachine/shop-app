@@ -143,3 +143,55 @@ describe('a machine left idle', () => {
     expect(haas.getStatus()).toBe('offline');
   });
 });
+
+describe('the machine time of counted parts', () => {
+  afterEach(() => machineEvents.removeAllListeners());
+
+  const MIN = 60 * 1000;
+  /** A machine reached and counting, as seen after a cycle had finished. */
+  function counting() {
+    const machine = new HaasMachine(doc, { online: true, lastStateTs: new Date().toISOString() });
+    machine.readPartCounter(100);
+    machine.update({ lastCycle: 20 * MIN });
+    return machine;
+  }
+
+  it('is the cycle time over the parts counted with it, once a cycle has shown it', () => {
+    const machine = counting();
+    // A 30 minute cycle on a six part fixture counts six, a few polls apart.
+    machine.readPartCounter(103);
+    machine.readPartCounter(106);
+    machine.update({ lastCycle: 30 * MIN });
+    expect(machine.getState().partsToday).toMatchObject({ count: 6 });
+    expect(machine.getState().partsToday?.timed).toBeUndefined();
+
+    machine.readPartCounter(112);
+    expect(machine.getState().partsToday).toMatchObject({ count: 12, timed: 6, timedMs: 30 * MIN });
+  });
+
+  it('follows the cycle whether the count goes up before it is reported or after', () => {
+    const machine = counting();
+    machine.update({ lastCycle: 20 * MIN });
+    machine.readPartCounter(101);
+    machine.update({ lastCycle: 20 * MIN });
+    machine.readPartCounter(102);
+    expect(machine.getState().partsToday).toMatchObject({ timed: 1, timedMs: 20 * MIN });
+  });
+
+  it('is not judged from parts counted at once after the machine was out of reach', () => {
+    const machine = counting();
+    machine.readPartCounter(101);
+    machine.update({ lastCycle: 20 * MIN });
+    machine.update({ online: false });
+    machine.update({ online: true });
+    machine.readPartCounter(110);
+    machine.update({ lastCycle: 20 * MIN });
+    machine.readPartCounter(111);
+    // The part before the outage set 20 minutes a part, and the nine counted after it don't change it.
+    expect(machine.getState().partsToday).toMatchObject({
+      count: 11,
+      timed: 10,
+      timedMs: 200 * MIN,
+    });
+  });
+});

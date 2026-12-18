@@ -17,7 +17,7 @@ function read(readings: [number, number][], start?: PartsToday) {
   );
 }
 
-describe('parts made today', () => {
+describe('parts ran today', () => {
   it('starts from the first reading without counting what came before', () => {
     expect(read([[2321, at(10, 8)]])).toEqual({ day: '2026-12-10', count: 0, counter: 2321 });
   });
@@ -60,7 +60,7 @@ describe('parts made today', () => {
     expect(parts).toMatchObject({ day: '2026-12-11', count: 1 });
   });
 
-  it('counts parts made while the machine was out of reach earlier the same day', () => {
+  it('counts parts ran while the machine was out of reach earlier the same day', () => {
     const before = read([
       [100, at(10, 8)],
       [101, at(10, 9)],
@@ -70,7 +70,7 @@ describe('parts made today', () => {
     expect(parts?.unreadSince).toBeUndefined();
   });
 
-  it('leaves out parts made out of reach since an earlier day, as they may not be from today', () => {
+  it('leaves out parts ran out of reach since an earlier day, as they may not be from today', () => {
     const before = read([[100, at(10, 17)]]) as PartsToday;
     const parts = read(
       [
@@ -92,6 +92,24 @@ describe('parts made today', () => {
       count: 1,
       derived: true,
     });
+  });
+
+  it('adds up the machine time of the parts it is known for', () => {
+    let parts = countReading(undefined, 10, at(10, 8));
+    parts = countReading(parts, 12, at(10, 9));
+    parts = countReading(parts, 18, at(10, 10), 5 * 60000);
+    expect(parts).toMatchObject({ count: 8, timed: 6, timedMs: 30 * 60000 });
+  });
+
+  it('adds the time of a worked out production part, but not of possible setup', () => {
+    let parts = countDerived(undefined, true, at(10, 8), 60000);
+    parts = countDerived(parts, false, at(10, 9), 90000);
+    expect(parts).toMatchObject({ count: 1, timed: 1, timedMs: 60000, unconfirmed: 1 });
+  });
+
+  it('starts the machine time over at midnight', () => {
+    const parts = countReading(countReading(undefined, 1, at(10, 22)), 2, at(10, 23), 60000);
+    expect(countReading(parts, 3, at(11, 1))).toEqual({ day: '2026-12-11', count: 1, counter: 3 });
   });
 });
 

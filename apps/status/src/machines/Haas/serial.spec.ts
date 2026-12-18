@@ -338,7 +338,7 @@ describe('Haas polling', () => {
       expect(state().lastCycle).toEqual([]);
     });
 
-    it('does not record parts made while the machine was unreachable', async () => {
+    it('does not record parts ran while the machine was unreachable', async () => {
       const { fails, hold, state } = await start(idle(CYCLE, '5'));
       await fails(503, POLL * 3);
       await hold(idle(CYCLE, '9'), POLL * 3);
