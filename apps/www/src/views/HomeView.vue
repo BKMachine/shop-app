@@ -169,7 +169,7 @@
                   label="Sort by"
                   variant="outlined"
                 />
-                <v-chip color="success" size="small" variant="flat">
+                <v-chip color="green-darken-3" size="small" variant="flat">
                   {{ runningSummaryText }}
                 </v-chip>
                 <button
@@ -246,6 +246,7 @@
                         class="machine-card__image"
                         contain
                         :src="partImages.resolve(item.machine.partId, item.machine.partImage)"
+                        :transition="false"
                       />
                     </div>
 
@@ -334,7 +335,9 @@
             <div v-if="idlePanelOpen" class="idle-machine-strip__body">
               <div v-if="loading" class="idle-machine-strip__state">Loading machines...</div>
               <div v-else-if="!idleMachines.length" class="idle-machine-strip__state">
-                <v-chip color="success" size="small" variant="flat">All machines active</v-chip>
+                <v-chip color="green-darken-3" size="small" variant="flat"
+                  >All machines active</v-chip
+                >
               </div>
               <div v-else class="idle-machine-strip__chips">
                 <v-chip
@@ -1122,7 +1125,8 @@ watch(includedDepartmentKeys, (value) => {
   height: 40px;
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.72);
+  /* Part photos have white backgrounds, so a white tile makes them look whole. */
+  background: #fff;
   border: 1px solid var(--home-thumb-border);
   cursor: zoom-in;
   transition:
@@ -1137,10 +1141,15 @@ watch(includedDepartmentKeys, (value) => {
   height: 100%;
 }
 
+.v-theme--dark .machine-card__image-wrap {
+  filter: brightness(0.85);
+}
+
 .machine-card__image-wrap:hover {
   z-index: 2;
   transform: scale(4.25);
-  background: rgba(255, 255, 255, 0.98);
+  filter: none;
+  background: #fff;
   box-shadow: 0 16px 28px rgba(0, 0, 0, 0.2);
   border-color: var(--home-thumb-border-hover);
 }
@@ -1473,13 +1482,15 @@ watch(includedDepartmentKeys, (value) => {
     border-bottom-right-radius: 10px;
   }
 
+  /* minmax(0, 1fr), not 1fr: a plain 1fr column grows to its widest content (the header
+     controls), which pushed the cards off the right edge on phones. */
   .scan-stage__content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     min-height: calc(100dvh - 84px);
   }
 
   .scan-stage__content--idle-collapsed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .machine-section {
@@ -1487,7 +1498,12 @@ watch(includedDepartmentKeys, (value) => {
   }
 
   .machine-cards-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .machine-section__header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .machine-card__body {
