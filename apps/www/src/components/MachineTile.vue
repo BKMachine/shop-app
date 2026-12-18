@@ -147,7 +147,7 @@
                 :last-cycle="data.state.lastCycle"
                 :macro-timer="hasMacroTimer ? macroTimer : undefined"
               />
-              <div>{{ timerText }}</div>
+              <div title="Time since the tile last changed color">{{ timerText }}</div>
             </div>
             <!-- <div v-if="data.state.lastOperatorTime" :class="{ 'long-change': longChange }">
               Change Time: {{ lastOperatorIdle }}
