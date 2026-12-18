@@ -24,7 +24,9 @@
 
       <v-card-actions class="px-6 pb-5">
         <v-spacer />
-        <v-btn :disabled="saving" variant="text" @click="closeDisplayNameDialog">Later</v-btn>
+        <v-btn :disabled="saving" variant="text" @click="closeDisplayNameDialog(false)">
+          Later
+        </v-btn>
         <v-btn color="primary" :loading="saving" @click="onSave">Save</v-btn>
       </v-card-actions>
     </v-card>
@@ -60,7 +62,7 @@ async function onSave() {
 
     localStorage.setItem('shop-device-display-name', normalizedName);
     setCurrentDevice(response.data.device);
-    closeDisplayNameDialog();
+    closeDisplayNameDialog(true);
   } catch (error) {
     errorMessage.value = getErrorMessage(error, 'Failed to save display name. Please try again.');
   } finally {

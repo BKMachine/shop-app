@@ -1,4 +1,5 @@
-import axios from './axios';
+import { getErrorMessage } from '@/lib/errors';
+import axios, { isDeviceAccessHandled } from './axios';
 import { toastError, toastSuccess } from './vue-toast-notification';
 
 function openPdfPreview(blob: Blob) {
@@ -43,7 +44,9 @@ async function openJobTraveler(jobId: string) {
     return response;
   } catch (error) {
     console.error('Error opening job traveler:', error);
-    toastError('Failed to open traveler PDF.');
+    if (!isDeviceAccessHandled(error)) {
+      toastError(`Couldn't open the traveler: ${getErrorMessage(error, 'unknown error')}`);
+    }
     return undefined;
   }
 }
