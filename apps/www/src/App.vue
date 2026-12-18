@@ -279,11 +279,11 @@ const themeToggleLabel = computed(() => {
 });
 
 const scanReadyColor = computed(() => {
-  return isAppScanReady.value ? 'success' : 'error';
+  return isAppScanReady.value ? 'success' : 'grey';
 });
 
 const scanReadyLabel = computed(() => {
-  return isAppScanReady.value ? 'Ready to scan' : 'Not ready to scan';
+  return isAppScanReady.value ? 'Ready to scan' : 'Not ready to scan: click in the app first';
 });
 
 function toggleTheme() {

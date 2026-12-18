@@ -3,6 +3,16 @@
     <img alt="BK Machine logo" class="home-view__logo" :src="logo" />
 
     <div class="scan-stage-shell">
+      <!-- Scans only reach the app while its window has focus; clicking anywhere gives it focus back. -->
+      <button
+        v-if="!isAppScanReady"
+        class="scan-stage-shell__focus-prompt"
+        type="button"
+        @click="focusForScanning"
+      >
+        <v-icon icon="mdi-cursor-default-click-outline" size="18" />
+        Click here to scan
+      </button>
       <div
         :aria-label="isAppScanReady ? 'Ready to scan' : 'Not ready to scan'"
         class="scan-stage"
@@ -301,6 +311,11 @@ import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
 import { isAppScanReady, useIdleHomeRedirectEnabled } from '@/state/app_focus';
+
+function focusForScanning() {
+  window.focus();
+}
+
 import { usePartImagesStore } from '@/stores/part_images_store';
 
 const partImages = usePartImagesStore();
@@ -1268,10 +1283,11 @@ watch(includedDepartmentKeys, (value) => {
     inset 0 0 0 1px var(--home-stage-highlight);
 }
 
+/* Grey, not red: being out of focus isn't an alarm, and red stays free for real ones. */
 .scan-stage--not-ready {
-  color: rgb(198, 40, 40);
+  color: rgb(140, 140, 140);
   box-shadow:
-    0 0 0 6px rgba(198, 40, 40, 0.14),
+    0 0 0 6px rgba(140, 140, 140, 0.14),
     0 18px 48px var(--home-stage-shadow),
     inset 0 0 0 1px var(--home-stage-highlight);
 }
@@ -1281,7 +1297,37 @@ watch(includedDepartmentKeys, (value) => {
 }
 
 .v-theme--dark .scan-stage--not-ready {
-  color: #ef9a9a;
+  color: #9e9e9e;
+}
+
+/* Sits on the top edge of the frame, like a label on it. */
+.scan-stage-shell__focus-prompt {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.24);
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.scan-stage-shell__focus-prompt:hover {
+  border-color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.scan-stage-shell__focus-prompt:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 
 @media (max-width: 900px) {
