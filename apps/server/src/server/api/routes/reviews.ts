@@ -4,10 +4,19 @@ import { isValidId } from '../../../database/index.js';
 import ReviewService from '../../../database/lib/review/review_service.js';
 import HttpError from '../../middleware/httpError.js';
 import {
+  type KnownDeviceRequest,
   narrowKnownDevice,
   requireAdmin,
   requireKnownDevice,
 } from '../../middleware/knownDevices.js';
+
+/**
+ * Who closed a review. The id is the device's database id (req.deviceId), which part audits need,
+ * not the device's own deviceId field.
+ */
+function resolvingDevice(req: KnownDeviceRequest): { deviceId: string; displayName: string } {
+  return { deviceId: req.deviceId, displayName: req.device.displayName };
+}
 
 /** The review queue: things the app noticed, for an admin to approve or dismiss. */
 const router: Router = Router();
@@ -62,7 +71,7 @@ router.post('/reviews/:id/apply', async (req, res, next) => {
   const { success, data, error } = ApplyCycleTime.safeParse(req.body);
   if (!success) return next(new HttpError(400, error.issues[0]?.message ?? 'Invalid change.'));
   try {
-    res.status(200).json(await ReviewService.applyCycleTime(id, data, req.device));
+    res.status(200).json(await ReviewService.applyCycleTime(id, data, resolvingDevice(req)));
   } catch (err) {
     next(err);
   }
@@ -73,7 +82,7 @@ router.post('/reviews/:id/dismiss', async (req, res, next) => {
   const { id } = req.params;
   if (!isValidId(id)) return next(new HttpError(400, 'Invalid review id.'));
   try {
-    res.status(200).json(await ReviewService.dismiss(id, req.device));
+    res.status(200).json(await ReviewService.dismiss(id, resolvingDevice(req)));
   } catch (err) {
     next(err);
   }
