@@ -36,7 +36,7 @@
         </li>
       </ul>
 
-      <p class="status-legend__heading">Department boxes (bottom left): spindle time</p>
+      <p class="status-legend__heading">Department boxes (bottom right): spindle time</p>
       <p class="status-legend__note">
         Share of the last hour the department's machines spent in cycle.
       </p>
