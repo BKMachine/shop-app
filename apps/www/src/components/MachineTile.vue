@@ -57,7 +57,7 @@
                   <div class="other-jobs-menu">
                     <div class="other-jobs-menu__title">Jobs on this machine</div>
                     <div
-                      v-for="(job, index) in jobs"
+                      v-for="(job, index) in sortedJobs"
                       :key="job.jobId ?? `${props.data.id}-job-${index}`"
                       :class="['job-row', { 'job-row--incomplete': job.partHasIncompleteData }]"
                       :title="job.partHasIncompleteData ? 'Part needs more cost data' : undefined"
@@ -252,6 +252,15 @@ function partText(job: Pick<MachineJobSummary, 'partNumber' | 'partSummary'>) {
 
 const jobs = computed(() => {
   return props.data.jobs ?? [];
+});
+
+/** The jobs menu lists by job number, then op, so ops of one job sit together in order. */
+const sortedJobs = computed(() => {
+  const order = (value: number | null | undefined) => value ?? Number.MAX_SAFE_INTEGER;
+  return [...jobs.value].sort(
+    (left, right) =>
+      order(left.jobNumber) - order(right.jobNumber) || order(left.op) - order(right.op),
+  );
 });
 
 const hasMultipleJobs = computed(() => {
