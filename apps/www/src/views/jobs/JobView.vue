@@ -20,6 +20,7 @@
             <v-chip :color="statusColor(draft.status)" density="comfortable">
               {{ statusLabel(draft.status) }}
             </v-chip>
+            <JobIdleChip v-if="job" density="comfortable" :job="job" />
             <v-chip :color="priorityColor(draft.priority)" density="comfortable" variant="tonal">
               {{ priorityLabel }}
               Priority
@@ -28,14 +29,14 @@
           </div>
           <div class="job-header-grid__chip-row">
             <v-chip density="comfortable" variant="outlined"> Qty {{ normalizedQty }} </v-chip>
-            <v-chip
+            <JobDueChip
               v-if="draft.dueDate"
-              :color="dueDateColor(draft.dueDate)"
+              :closed="draft.status === 'closed'"
               density="comfortable"
-              variant="tonal"
+              :due-date="draft.dueDate"
             >
               Due {{ formatHeaderDate(draft.dueDate) }}
-            </v-chip>
+            </JobDueChip>
           </div>
         </div>
       </div>
@@ -776,13 +777,14 @@ import { formatRoutingOp } from '@repo/utilities/parts';
 import { calculateTaskBusinessDurationMs } from '@repo/utilities/time';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import JobFormFields, {
   type JobDraft,
   type JobShipmentRecordDraftEntry,
   type JobShipmentScheduleDraftEntry,
 } from '@/components/jobs/JobFormFields.vue';
+import JobIdleChip from '@/components/jobs/JobIdleChip.vue';
 import MaterialSwatch from '@/components/jobs/MaterialSwatch.vue';
-import { dueDateColor } from '@/lib/job_dates';
 import api, { statusApi } from '@/plugins/axios';
 import printer from '@/plugins/printer';
 import { toastError } from '@/plugins/vue-toast-notification';

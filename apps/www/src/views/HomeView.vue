@@ -66,6 +66,15 @@
                           Dashed border: the part is missing a price, cycle times or material
                         </li>
                         <li>
+                          <v-icon
+                            class="card-legend__icon card-legend__icon--stale"
+                            icon="mdi-calendar-clock-outline"
+                            size="18"
+                          />
+                          Stale due date: more than {{ STALE_DUE_DAYS }} days past while the job
+                          still runs, so it probably needs updating
+                        </li>
+                        <li>
                           <v-icon class="card-legend__icon" icon="mdi-calendar-alert" size="18" />
                           Running a different job than the schedule has on this machine today
                         </li>
@@ -250,14 +259,11 @@
                         </div>
                         <div class="machine-card__meta-block machine-card__meta-block--due">
                           <span class="machine-card__meta-label">Due</span>
-                          <v-chip
+                          <JobDueChip
                             v-if="item.machine.dueDate"
-                            :color="dueDateColor(item.machine.dueDate)"
+                            :due-date="item.machine.dueDate"
                             size="small"
-                            variant="tonal"
-                          >
-                            {{ formatRelativeDate(item.machine.dueDate) }}
-                          </v-chip>
+                          />
                           <span
                             v-else
                             class="machine-card__meta-value machine-card__meta-value--empty"
@@ -355,8 +361,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 import logo from '@/assets/img/bk_logo.png';
+import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
-import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
+import { dueDateColor, STALE_DUE_DAYS } from '@/lib/job_dates';
 import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
@@ -595,8 +602,11 @@ const DUE_LEGEND = [
   { className: 'machine-card--due-success', label: 'Due in more than 14 days' },
   { className: 'machine-card--due-warning', label: 'Due within 14 days' },
   { className: 'machine-card--due-error', label: 'Overdue' },
-  { className: 'machine-card--due-severe', label: 'Overdue by 14 days or more' },
-  { className: 'machine-card--due-default', label: 'No due date' },
+  { className: 'machine-card--due-severe', label: `Overdue by 14 to ${STALE_DUE_DAYS - 1} days` },
+  {
+    className: 'machine-card--due-default',
+    label: `No due date, or one more than ${STALE_DUE_DAYS} days past`,
+  },
 ];
 
 function machineCardDueDateClass(value: string | Date | null | undefined) {
@@ -1037,6 +1047,10 @@ watch(includedDepartmentKeys, (value) => {
   height: 18px;
   border: 2px solid var(--machine-card-accent, rgba(117, 117, 117, 0.85));
   border-radius: 5px;
+}
+
+.card-legend__icon--stale {
+  color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
 .card-legend__swatch--dashed {

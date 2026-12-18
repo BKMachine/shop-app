@@ -152,9 +152,12 @@
         </template>
 
         <template #['item.status']="{ item }">
-          <v-chip :color="statusColor(item.status)" size="small">
-            {{ statusLabel(item.status) }}
-          </v-chip>
+          <div class="status-cell">
+            <v-chip :color="statusColor(item.status)" size="small">
+              {{ statusLabel(item.status) }}
+            </v-chip>
+            <JobIdleChip :job="item" size="small" />
+          </div>
         </template>
 
         <template #['item.priority']="{ item }">
@@ -170,14 +173,12 @@
         </template>
 
         <template #['item.dueDate']="{ item }">
-          <v-chip
+          <JobDueChip
             v-if="item.dueDate"
-            :color="dueDateColor(item.dueDate)"
+            :closed="item.status === 'closed'"
+            :due-date="item.dueDate"
             size="small"
-            variant="tonal"
-          >
-            {{ formatRelativeDate(item.dueDate) }}
-          </v-chip>
+          />
         </template>
       </InfiniteScrollDataTable>
     </v-card-text>
@@ -197,10 +198,12 @@ import { type LocationQueryValue, useRoute } from 'vue-router';
 import CustomerSelect from '@/components/CustomerSelect.vue';
 import HoverImagePreview from '@/components/HoverImagePreview.vue';
 import InfiniteScrollDataTable from '@/components/InfiniteScrollDataTable.vue';
+import JobDueChip from '@/components/jobs/JobDueChip.vue';
+import JobIdleChip from '@/components/jobs/JobIdleChip.vue';
 import MaterialSwatch from '@/components/jobs/MaterialSwatch.vue';
 import MissingImage from '@/components/MissingImage.vue';
 import { useDebouncedCallback } from '@/lib/debounce';
-import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
+import { formatRelativeDate } from '@/lib/job_dates';
 import router from '@/router';
 import { isAdmin } from '@/state/device';
 import { useJobsStore } from '@/stores/jobs_store';
@@ -698,6 +701,13 @@ function statusLabel(status: JobStatus) {
 
 .part-img-fallback {
   font-size: 18px;
+}
+
+.status-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 
 .part-cell {
