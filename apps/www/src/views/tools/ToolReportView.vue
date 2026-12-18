@@ -1,36 +1,131 @@
 <template>
-  <v-container>
-    <v-row>
-      <v-spacer />
-      <v-btn class="my-5" @click="mail"> <v-icon icon="mdi-email-outline" /> </v-btn>
-    </v-row>
-    <div v-for="(item, i) in items" :key="i">
-      <span class="bold"> {{ item[0] }}</span>
-      <v-divider />
-      <div v-for="(tool, j) in item[1]" :key="tool._id">
-        <input :checked="tool.onOrder" class="mr-2" type="checkbox" @click="toggleOnOrder(tool)" />
-        <span class="item"> {{ tool.item }}&nbsp;- Qty: {{ getOrderQty(tool) }}</span>
-        <span v-if="isManualOrderQty(tool)" class="manual"> (manual)</span>
-        <span class="line"> - </span>
-        <span class="subtotal">{{ getCost(tool) }}</span>
-        <span> <v-icon class="ml-2" icon="mdi-open-in-app" size="16" @click="open(tool)" /> </span>
-        <span v-if="tool.orderLink">
-          <v-icon class="ml-1" icon="mdi-cart-outline" size="16" @click="openOrder(tool)" />
-        </span>
-        <div v-if="j === item[1].length - 1" class="space" />
+  <v-container class="tool-reorder">
+    <div class="tool-reorder__top">
+      <div>
+        <h1 class="tool-reorder__title">Tool Reorder</h1>
+        <p class="tool-reorder__intro">
+          Tools at or below their minimum with Auto Reorder on, plus manual orders. The reorder
+          email lists the ones not yet ordered, every Monday at 8 AM.
+        </p>
+        <div class="tool-reorder__totals">
+          Total <b>{{ formatCost(total) }}</b>
+          <span class="tool-reorder__dot">·</span>
+          Not yet ordered <b>{{ formatCost(unOrderedTotal) }}</b>
+        </div>
       </div>
+      <v-btn
+        color="primary"
+        :disabled="!unOrderedCount"
+        prepend-icon="mdi-email-outline"
+        variant="flat"
+        @click="mailConfirmVisible = true"
+      >
+        Email reorder list
+      </v-btn>
     </div>
-    <br />
-    <div class="bold">Total: {{ formatCost(total) }}</div>
-    <div class="bold">Un-Ordered Total: {{ formatCost(unOrderedTotal) }}</div>
+
+    <p v-if="loaded && !tools.length" class="tool-reorder__empty">Nothing needs ordering.</p>
+
+    <section v-for="[ vendor, vendorTools ] in items" :key="vendor" class="tool-reorder__group">
+      <h2 class="tool-reorder__vendor">{{ vendor }}</h2>
+      <table class="tool-reorder__table">
+        <colgroup>
+          <col class="col-ordered" />
+          <col class="col-item" />
+          <col />
+          <col class="col-supplier" />
+          <col class="col-stock" />
+          <col class="col-qty" />
+          <col class="col-cost" />
+          <col class="col-links" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="center" :title="ORDERED_HINT">Ordered</th>
+            <th>Item</th>
+            <th>Description</th>
+            <th>Supplier</th>
+            <th class="num">Stock / Min</th>
+            <th class="num">Qty</th>
+            <th class="num">Cost</th>
+            <th class="center">Links</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="tool in vendorTools"
+            :key="tool._id"
+            :class="{ 'tool-reorder__row--ordered': tool.onOrder }"
+          >
+            <td class="center">
+              <v-checkbox-btn
+                :aria-label="`Ordered: ${tool.item}`"
+                class="tool-reorder__check"
+                density="compact"
+                :model-value="tool.onOrder"
+                :title="ORDERED_HINT"
+                @update:model-value="toggleOnOrder(tool)"
+              />
+            </td>
+            <td>{{ tool.item }}</td>
+            <td class="tool-reorder__description" :title="tool.description">
+              {{ tool.description }}
+            </td>
+            <td>{{ supplierName(tool) }}</td>
+            <td class="num">{{ tool.stock }} / {{ tool.reorderThreshold }}</td>
+            <td class="num">
+              {{ getOrderQty(tool) }}
+              <span v-if="isManualOrderQty(tool)" class="tool-reorder__manual">manual</span>
+            </td>
+            <td class="num">{{ getCost(tool) }}</td>
+            <td class="center tool-reorder__links">
+              <v-btn
+                aria-label="Open the tool"
+                density="comfortable"
+                icon="mdi-open-in-app"
+                size="small"
+                title="Open the tool"
+                variant="text"
+                @click="open(tool)"
+              />
+              <v-btn
+                v-if="tool.orderLink"
+                aria-label="Open the order page"
+                density="comfortable"
+                icon="mdi-cart-outline"
+                size="small"
+                title="Open the order page"
+                variant="text"
+                @click="openOrder(tool)"
+              />
+              <!-- Holds the cart's place so the open icons stay in one column. -->
+              <span v-else class="tool-reorder__link-slot" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <ConfirmDialog
+      v-model="mailConfirmVisible"
+      confirm-text="Send"
+      :loading="mailSending"
+      :message="mailConfirmMessage"
+      title="Send the reorder email?"
+      @confirm="mail"
+    />
   </v-container>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import api from '@/plugins/axios';
+import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
 import router from '@/router';
 import { useToolStore } from '@/stores/tool_store';
+
+const ORDERED_HINT = 'Marks the tool On Order. Saves right away.';
 
 const toolStore = useToolStore();
 
@@ -40,6 +135,9 @@ const USDollar = new Intl.NumberFormat('en-US', {
 });
 
 const tools = ref<Tool[]>([]);
+const loaded = ref(false);
+const mailConfirmVisible = ref(false);
+const mailSending = ref(false);
 
 function formatCost(cost: number): string {
   return USDollar.format(cost);
@@ -64,63 +162,57 @@ function getCost(tool: Tool): string {
   return formatCost((tool.cost || 0) * getOrderQty(tool));
 }
 
-type Item = [brand: string, matches: Tool[]];
+function vendorName(tool: Tool): string {
+  return tool.vendor && typeof tool.vendor === 'object' ? tool.vendor.name : 'No Brand';
+}
+
+function supplierName(tool: Tool): string {
+  return tool.supplier && typeof tool.supplier === 'object' ? tool.supplier.name : '';
+}
+
+type Item = [vendor: string, matches: Tool[]];
 const items = computed<Item[]>(() => {
-  const brands: Set<string> = new Set(
-    tools.value
-      .map((x) => {
-        return x.vendor && typeof x.vendor === 'object' ? x.vendor.name : 'No Brand';
-      })
-      .sort((a, b) => {
-        const c = a.toLowerCase();
-        const d = b.toLowerCase();
-        if (c < d) return -1;
-        else if (d < c) return 1;
-        else return 0;
-      }),
-  );
-  const main: Item[] = [];
-  brands.forEach((brand) => {
-    const matches = tools.value
-      .filter((x) => {
-        const name = x.vendor && typeof x.vendor === 'object' ? x.vendor.name : 'No Brand';
-        return name.toLowerCase() === brand.toLowerCase();
-      })
-      .sort((a, b) => {
-        const c = a.item?.toLowerCase() || 0;
-        const d = b.item?.toLowerCase() || 0;
-        if (c < d) return -1;
-        else if (d < c) return 1;
-        else return 0;
-      });
-    main.push([brand, matches]);
-  });
-  return main;
+  const groups = new Map<string, Tool[]>();
+  for (const tool of tools.value) {
+    const key = vendorName(tool);
+    const group = groups.get(key.toLowerCase());
+    if (group) group.push(tool);
+    else groups.set(key.toLowerCase(), [tool]);
+  }
+  return [...groups.values()]
+    .map((group): Item => {
+      const sorted = [...group].sort((a, b) =>
+        (a.item ?? '').toLowerCase().localeCompare((b.item ?? '').toLowerCase()),
+      );
+      return [vendorName(group[0] as Tool), sorted];
+    })
+    .sort((a, b) => a[0].toLowerCase().localeCompare(b[0].toLowerCase()));
 });
 
-const total = computed(() => {
-  return tools.value.reduce((a, b) => {
-    const qty = getOrderQty(b);
-    const cost = b.cost || 0;
-    return qty * cost + a;
-  }, 0);
-});
+function sumCost(list: Tool[]) {
+  return list.reduce((sum, tool) => sum + getOrderQty(tool) * (tool.cost || 0), 0);
+}
 
-const unOrderedTotal = computed(() => {
-  return tools.value
-    .filter((x) => !x.onOrder)
-    .reduce((a, b) => {
-      const qty = getOrderQty(b);
-      const cost = b.cost || 0;
-      return qty * cost + a;
-    }, 0);
+const unOrderedTools = computed(() => tools.value.filter((tool) => !tool.onOrder));
+const total = computed(() => sumCost(tools.value));
+const unOrderedTotal = computed(() => sumCost(unOrderedTools.value));
+const unOrderedCount = computed(() => unOrderedTools.value.length);
+
+const mailConfirmMessage = computed(() => {
+  const count = unOrderedCount.value;
+  return `It lists the ${count} ${count === 1 ? 'tool' : 'tools'} not yet ordered (${formatCost(unOrderedTotal.value)}).`;
 });
 
 onMounted(() => {
   tools.value = [];
-  api.get<Tool[]>('/tools/reorders').then(({ data }) => {
-    tools.value = data;
-  });
+  api
+    .get<Tool[]>('/tools/reorders')
+    .then(({ data }) => {
+      tools.value = data;
+    })
+    .finally(() => {
+      loaded.value = true;
+    });
 });
 
 function toggleOnOrder(tool: Tool) {
@@ -138,24 +230,138 @@ function openOrder(tool: Tool) {
   }
 }
 
-function mail() {
-  api.get('/mail/reorders');
-  // this.$toast.success('Email Sent', { position: 'bottom', duration: 3000 });
+async function mail() {
+  mailSending.value = true;
+  try {
+    await api.get('/mail/reorders');
+    toastSuccess('Reorder email sent');
+    mailConfirmVisible.value = false;
+  } catch {
+    toastError('The reorder email could not be sent');
+  } finally {
+    mailSending.value = false;
+  }
 }
 </script>
 
 <style scoped>
-.bold {
-  font-weight: bolder;
+.tool-reorder__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
 }
-.manual {
+
+.tool-reorder__title {
+  margin: 8px 0 2px;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.tool-reorder__intro,
+.tool-reorder__empty {
+  margin: 0 0 12px;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  font-size: 0.875rem;
+}
+
+.tool-reorder__totals {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-reorder__dot {
+  margin: 0 4px;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.tool-reorder__vendor {
+  margin: 22px 0 4px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.tool-reorder__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.875rem;
+}
+
+.col-ordered,
+.col-qty,
+.col-links {
+  width: 76px;
+}
+
+.col-item {
+  width: 110px;
+}
+
+.col-supplier {
+  width: 120px;
+}
+
+.col-stock,
+.col-cost {
+  width: 96px;
+}
+
+.tool-reorder__table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.15);
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tool-reorder__table td {
+  padding: 2px 8px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-reorder__table .num {
+  text-align: right;
+}
+
+.tool-reorder__table .center {
+  text-align: center;
+}
+
+.tool-reorder__check {
+  justify-content: center;
+}
+
+.tool-reorder__description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-reorder__row--ordered td:not(:first-child) {
+  color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.tool-reorder__manual {
+  margin-left: 4px;
+  font-size: 0.75rem;
   font-style: italic;
   opacity: 0.7;
 }
-.space {
-  height: 20px;
+
+.tool-reorder__links {
+  white-space: nowrap;
 }
-.line {
-  width: 100%;
+
+.tool-reorder__links > * {
+  vertical-align: middle;
+}
+
+.tool-reorder__link-slot {
+  display: inline-block;
+  width: 28px;
 }
 </style>
