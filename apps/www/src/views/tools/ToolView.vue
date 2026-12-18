@@ -23,10 +23,37 @@
           </div>
         </div>
         <div class="d-flex flex-column align-end justify-center">
-          <v-chip class="mb-2" :class="{ active: tool.autoReorder }" density="comfortable">
-            Auto Reorder
+          <v-chip
+            v-if="lowStockLabel"
+            class="tool-status-chip"
+            color="error"
+            density="comfortable"
+            prepend-icon="mdi-alert-circle-outline"
+            :title="lowStockTitle"
+            variant="tonal"
+          >
+            {{ lowStockLabel }}
           </v-chip>
-          <v-chip :class="{ active: tool.onOrder }" density="comfortable"> On Order </v-chip>
+          <v-chip
+            v-if="tool.onOrder"
+            class="tool-status-chip"
+            density="comfortable"
+            prepend-icon="mdi-truck-outline"
+            :title="formattedOrderedOn"
+            variant="outlined"
+          >
+            On order
+          </v-chip>
+          <v-chip
+            v-if="tool.autoReorder"
+            class="tool-status-chip"
+            density="comfortable"
+            prepend-icon="mdi-autorenew"
+            title="Goes on the reorder email when stock reaches the minimum"
+            variant="outlined"
+          >
+            Auto reorder
+          </v-chip>
         </div>
       </div>
     </div>
@@ -40,10 +67,10 @@
         <v-btn
           v-if="tool.orderLink"
           class="mr-2"
-          color="teal-lighten-2"
+          color="white"
           density="comfortable"
           prepend-icon="mdi-cart-outline"
-          variant="elevated"
+          variant="tonal"
           @click="openLink(tool.orderLink)"
         >
           Order Page
@@ -51,10 +78,10 @@
         <v-btn
           v-if="tool.productLink"
           class="mr-2"
-          color="yellow"
+          color="white"
           density="comfortable"
           prepend-icon="mdi-open-in-new"
-          variant="elevated"
+          variant="tonal"
           @click="openLink(tool.productLink)"
         >
           Product Page
@@ -62,10 +89,10 @@
         <v-btn
           v-if="tool.techDataLink"
           class="mr-2"
-          color="blue"
+          color="white"
           density="comfortable"
           prepend-icon="mdi-speedometer"
-          variant="elevated"
+          variant="tonal"
           @click="openLink(tool.techDataLink)"
         >
           Tech Data
@@ -214,10 +241,11 @@
                   density="comfortable"
                   :disabled="!manualOrderEnabled"
                   elevation="2"
-                  title="Manual order: add to the reorder report until stock is received"
+                  prepend-icon="mdi-cart-arrow-down"
+                  title="Add to the reorder report until stock is received"
                   variant="tonal"
                 >
-                  <v-icon icon="mdi-cart-arrow-down" />
+                  Manual order
                 </v-btn>
               </template>
 
@@ -1240,6 +1268,20 @@ async function copyItem(item: string | undefined) {
 
 /* STOCK TAB LOGIC */
 
+/** At or below the minimum and not yet on order: the same test as the reorder email. */
+const lowStockLabel = computed(() => {
+  const { stock, reorderThreshold, onOrder } = tool.value;
+  if (onOrder || !reorderThreshold || stock > reorderThreshold) return '';
+  const word = stock < reorderThreshold ? 'Below' : 'At';
+  return `${word} min (${stock} of ${reorderThreshold})`;
+});
+
+const lowStockTitle = computed(() =>
+  tool.value.autoReorder
+    ? 'Stock is at or below the minimum: on the reorder email'
+    : 'Stock is at or below the minimum. Auto Reorder is off, so it is not on the reorder email.',
+);
+
 const formattedOrderedOn = computed(() => {
   if (!tool.value.orderedOn || !tool.value.onOrder) return 'On Order';
   const time = DateTime.fromISO(tool.value.orderedOn);
@@ -1357,9 +1399,8 @@ const showMillingOpts = computed<boolean>(() => {
 .loading {
   height: 100%;
 }
-.active {
-  background: #932c95;
-  color: white;
+.tool-status-chip + .tool-status-chip {
+  margin-top: 8px;
 }
 .v-window-item {
   padding: 0 1rem 1rem 1rem;
