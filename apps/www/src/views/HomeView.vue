@@ -1352,7 +1352,9 @@ watch(includedDepartmentKeys, (value) => {
   min-width: 64px;
   height: 10%;
   min-height: 46px;
-  border-color: inherit;
+  /* The frame color goes only to the corners. As a text color on .scan-stage it leaked into every
+     card chip that inherits its color. */
+  border-color: var(--scan-stage-color);
   border-style: solid;
   border-width: 0;
   pointer-events: none;
@@ -1391,7 +1393,7 @@ watch(includedDepartmentKeys, (value) => {
 }
 
 .scan-stage--ready {
-  color: rgb(46, 160, 67);
+  --scan-stage-color: rgb(46, 160, 67);
   box-shadow:
     0 0 0 6px rgba(46, 160, 67, 0.16),
     0 18px 48px var(--home-stage-shadow),
@@ -1400,7 +1402,7 @@ watch(includedDepartmentKeys, (value) => {
 
 /* Grey, not red: being out of focus isn't an alarm, and red stays free for real ones. */
 .scan-stage--not-ready {
-  color: rgb(140, 140, 140);
+  --scan-stage-color: rgb(140, 140, 140);
   box-shadow:
     0 0 0 6px rgba(140, 140, 140, 0.14),
     0 18px 48px var(--home-stage-shadow),
@@ -1408,11 +1410,11 @@ watch(includedDepartmentKeys, (value) => {
 }
 
 .v-theme--dark .scan-stage--ready {
-  color: #81c784;
+  --scan-stage-color: #81c784;
 }
 
 .v-theme--dark .scan-stage--not-ready {
-  color: #9e9e9e;
+  --scan-stage-color: #9e9e9e;
 }
 
 /* Sits on the top edge of the frame, like a label on it. */
