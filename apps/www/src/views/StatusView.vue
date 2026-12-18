@@ -65,6 +65,18 @@
       </template>
 
       <v-list density="comfortable" min-width="220">
+        <v-menu location="start center">
+          <template #activator="{ props }">
+            <v-list-item
+              v-bind="props"
+              append-icon="mdi-menu-left"
+              prepend-icon="mdi-help-circle-outline"
+              title="What the colors mean"
+            />
+          </template>
+
+          <StatusLegend />
+        </v-menu>
         <v-menu :close-on-content-click="false" location="start center">
           <template #activator="{ props }">
             <v-list-item
@@ -172,7 +184,9 @@ import { useRouter } from 'vue-router';
 import draggable from 'vuedraggable';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MachineTile from '@/components/MachineTile.vue';
+import StatusLegend from '@/components/status/StatusLegend.vue';
 import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
+import { spindleTone } from '@/lib/spindle_tone';
 import api, { statusApi } from '@/plugins/axios';
 import { socket as appSocket } from '@/plugins/socket';
 import { isAdmin } from '@/state/device';
@@ -668,20 +682,8 @@ function formatHourlyRate(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-function getDepartmentPerformanceTone(value: number): 'blue' | 'green' | 'yellow' | 'red' {
-  if (value >= 60) {
-    return 'blue';
-  }
-
-  if (value >= 30) {
-    return 'green';
-  }
-
-  if (value >= 15) {
-    return 'yellow';
-  }
-
-  return 'red';
+function getDepartmentPerformanceTone(value: number) {
+  return spindleTone(value);
 }
 
 function getDepartmentPerformanceTrend(
