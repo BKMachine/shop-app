@@ -914,9 +914,9 @@ function openJob(jobId: string | null) {
 
 .job-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 3px;
 }
 
@@ -970,6 +970,13 @@ function openJob(jobId: string | null) {
   margin-bottom: 3px;
   line-height: 1.2;
   word-break: break-word;
+}
+
+/* The title takes the row; the badges move below it when the column is narrow. */
+.job-title-row .item-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin-bottom: 0;
 }
 
 .item-subtitle {
