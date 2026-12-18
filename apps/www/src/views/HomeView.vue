@@ -85,8 +85,8 @@
                 <v-btn
                   :aria-label="idleTimerLabel"
                   :aria-pressed="idleHomeRedirectEnabled"
-                  :color="idleHomeRedirectEnabled ? 'primary' : undefined"
                   :class="{ 'text-medium-emphasis': !idleHomeRedirectEnabled }"
+                  :color="idleHomeRedirectEnabled ? 'primary' : undefined"
                   density="comfortable"
                   icon
                   size="small"
