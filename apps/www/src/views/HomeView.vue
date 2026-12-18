@@ -33,6 +33,23 @@
                 <h2 class="machine-section__title">Machines In Process</h2>
               </div>
               <div class="machine-section__header-actions">
+                <v-btn
+                  :aria-label="idleTimerLabel"
+                  :aria-pressed="idleHomeRedirectEnabled"
+                  :color="idleHomeRedirectEnabled ? 'primary' : undefined"
+                  :class="{ 'text-medium-emphasis': !idleHomeRedirectEnabled }"
+                  density="comfortable"
+                  icon
+                  size="small"
+                  :variant="idleHomeRedirectEnabled ? 'tonal' : 'text'"
+                  @click="idleHomeRedirectEnabled = !idleHomeRedirectEnabled"
+                >
+                  <v-icon
+                    :icon="idleHomeRedirectEnabled ? 'mdi-timer-outline' : 'mdi-timer-off-outline'"
+                    size="22"
+                  />
+                  <v-tooltip activator="parent" location="bottom">{{ idleTimerLabel }}</v-tooltip>
+                </v-btn>
                 <v-menu :close-on-content-click="false" location="bottom end">
                   <template #activator="{ props: activatorProps }">
                     <v-badge
@@ -109,12 +126,13 @@
                 <button
                   v-if="!idlePanelOpen"
                   :aria-expanded="idlePanelOpen"
-                  :aria-label="'Show not in progress panel'"
                   class="idle-machine-strip__toggle idle-machine-strip__toggle--header"
+                  title="Show machines that aren't running a job"
                   type="button"
                   @click="idlePanelOpen = true"
                 >
-                  &lt;
+                  <v-icon icon="mdi-chevron-left" size="18" />
+                  Not In Process
                 </button>
               </div>
             </div>
@@ -253,10 +271,11 @@
               :aria-expanded="idlePanelOpen"
               :aria-label="'Hide not in progress panel'"
               class="idle-machine-strip__toggle"
+              title="Hide the Not In Process panel"
               type="button"
               @click="idlePanelOpen = false"
             >
-              &gt;
+              <v-icon icon="mdi-chevron-right" size="18" />
             </button>
             <div v-if="idlePanelOpen" class="idle-machine-strip__header">
               <h3 class="idle-machine-strip__title">Not In Process</h3>
@@ -286,14 +305,6 @@
           </aside>
         </div>
       </div>
-
-      <v-checkbox
-        v-model="idleHomeRedirectEnabled"
-        class="scan-stage-shell__checkbox scan-stage-shell__checkbox--idle"
-        color="primary"
-        hide-details
-        label="Idle Timer"
-      />
 
       <div v-if="loadFailed" class="scan-stage-shell__error">Unable to load machine dashboard.</div>
     </div>
@@ -341,6 +352,11 @@ type ActiveMachineListItem =
 const theme = useTheme();
 const isDarkTheme = computed(() => theme.global.current.value.dark);
 const idleHomeRedirectEnabled = useIdleHomeRedirectEnabled;
+const idleTimerLabel = computed(() =>
+  idleHomeRedirectEnabled.value
+    ? 'Idle timer on: returns to Home after 5 minutes without use'
+    : 'Idle timer off: stays on the current page',
+);
 const loading = ref(false);
 const loadFailed = ref(false);
 const hasLoadedDashboard = ref(false);
@@ -768,22 +784,6 @@ watch(includedDepartmentKeys, (value) => {
   overflow: hidden;
 }
 
-.scan-stage-shell__checkbox {
-  position: absolute;
-  top: 24px;
-  right: 28px;
-  z-index: 3;
-  /* background: rgba(255, 255, 255, 0.74); */
-  padding: 2px 10px;
-  border-radius: 999px;
-  /* backdrop-filter: blur(4px); */
-}
-
-.scan-stage-shell__checkbox--idle {
-  top: auto;
-  bottom: 22px;
-}
-
 .scan-stage-shell__error {
   position: absolute;
   right: 28px;
@@ -1160,6 +1160,12 @@ watch(includedDepartmentKeys, (value) => {
 
 .idle-machine-strip__toggle--header {
   flex: 0 0 auto;
+  gap: 2px;
+  width: auto;
+  padding: 0 12px 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .idle-machine-strip__toggle:focus-visible {
@@ -1416,16 +1422,6 @@ watch(includedDepartmentKeys, (value) => {
   .machine-section__header {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .scan-stage-shell__checkbox {
-    top: 18px;
-    right: 18px;
-  }
-
-  .scan-stage-shell__checkbox--preview {
-    top: auto;
-    bottom: 18px;
   }
 
   .scan-stage__corner {
