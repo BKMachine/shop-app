@@ -33,6 +33,46 @@
                 <h2 class="machine-section__title">Machines In Process</h2>
               </div>
               <div class="machine-section__header-actions">
+                <v-menu location="bottom end">
+                  <template #activator="{ props: legendProps }">
+                    <v-btn
+                      v-bind="legendProps"
+                      aria-label="What the card colors and icons mean"
+                      class="text-medium-emphasis"
+                      density="comfortable"
+                      icon
+                      size="small"
+                      title="What the card colors and icons mean"
+                      variant="text"
+                    >
+                      <v-icon icon="mdi-help-circle-outline" size="22" />
+                    </v-btn>
+                  </template>
+
+                  <v-card class="card-legend" max-width="340">
+                    <v-card-title class="card-legend__title">Card legend</v-card-title>
+                    <v-card-text class="card-legend__body">
+                      <p class="card-legend__heading">Border color: due date</p>
+                      <ul class="card-legend__list">
+                        <li v-for="entry in DUE_LEGEND" :key="entry.className">
+                          <span class="card-legend__swatch" :class="entry.className" />
+                          {{ entry.label }}
+                        </li>
+                      </ul>
+                      <p class="card-legend__heading">Markers</p>
+                      <ul class="card-legend__list">
+                        <li>
+                          <span class="card-legend__swatch card-legend__swatch--dashed" />
+                          Dashed border: the part is missing a price, cycle times or material
+                        </li>
+                        <li>
+                          <v-icon class="card-legend__icon" icon="mdi-calendar-alert" size="18" />
+                          Running a different job than the schedule has on this machine today
+                        </li>
+                      </ul>
+                    </v-card-text>
+                  </v-card>
+                </v-menu>
                 <v-btn
                   :aria-label="idleTimerLabel"
                   :aria-pressed="idleHomeRedirectEnabled"
@@ -550,6 +590,15 @@ function normalizeMachineDueDate(value: string | Date | null | undefined) {
   return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
 }
 
+// Matches machineCardDueDateClass and dueDateColor's thresholds.
+const DUE_LEGEND = [
+  { className: 'machine-card--due-success', label: 'Due in more than 14 days' },
+  { className: 'machine-card--due-warning', label: 'Due within 14 days' },
+  { className: 'machine-card--due-error', label: 'Overdue' },
+  { className: 'machine-card--due-severe', label: 'Overdue by 14 days or more' },
+  { className: 'machine-card--due-default', label: 'No due date' },
+];
+
 function machineCardDueDateClass(value: string | Date | null | undefined) {
   const color = dueDateColor(value);
 
@@ -953,6 +1002,52 @@ watch(includedDepartmentKeys, (value) => {
 
 .machine-card--due-success {
   --machine-card-accent: rgba(67, 160, 71, 0.95);
+}
+
+.card-legend__title {
+  font-size: 1rem;
+  padding-bottom: 0;
+}
+
+.card-legend__heading {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.card-legend__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.card-legend__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-legend__swatch {
+  flex: none;
+  width: 26px;
+  height: 18px;
+  border: 2px solid var(--machine-card-accent, rgba(117, 117, 117, 0.85));
+  border-radius: 5px;
+}
+
+.card-legend__swatch--dashed {
+  border-color: rgba(156, 163, 175, 0.95);
+  border-style: dashed;
+}
+
+.card-legend__icon {
+  flex: none;
+  width: 26px;
+  color: rgb(var(--v-theme-warning));
 }
 
 .machine-card--incomplete {
