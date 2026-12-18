@@ -81,6 +81,8 @@ new CronJob(
   REPORT_TIME_ZONE,
 );
 
+// TODO: Rework the reorder email, or send each supplier its own order
+// directly (the list is already grouped by supplier). Not decided yet.
 async function reorders() {
   const tools = await Tool.getReorders();
   const sorted = tools
