@@ -12,6 +12,32 @@
         </div>
       </div>
       <div class="header-actions">
+        <v-menu :close-on-content-click="false" location="bottom end">
+          <template #activator="{ props: activatorProps }">
+            <v-btn
+              v-bind="activatorProps"
+              aria-label="Show or hide columns"
+              class="mr-2 text-medium-emphasis"
+              icon="mdi-view-column-outline"
+              title="Show or hide columns"
+              variant="text"
+            />
+          </template>
+
+          <v-list density="compact">
+            <v-list-subheader>Visible Columns</v-list-subheader>
+            <v-list-item v-for="column in toggleableHeaders" :key="column.key" density="compact">
+              <template #prepend>
+                <v-checkbox-btn
+                  :model-value="!hiddenHeaderKeys.includes(column.key)"
+                  @update:model-value="toggleHeader(column.key, $event)"
+                />
+              </template>
+              <v-list-item-title>{{ column.title }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+
         <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
           Create Job
         </v-btn>
@@ -253,7 +279,7 @@ const filters = reactive<{
 });
 
 // Job# stays pinned while the table scrolls sideways on narrow screens.
-const headers = computed(() => [
+const allHeaders = computed(() => [
   {
     title: 'Job#',
     key: 'jobNumber',
@@ -283,10 +309,50 @@ const headers = computed(() => [
   { title: 'PO', key: 'customerPo' },
 ]);
 
+// The column chooser saves the columns someone hid, so a column added later shows by default.
+const HIDDEN_COLUMNS_STORAGE_KEY = 'jobs-table-hidden-columns';
+// Job# and the picture always show.
+const ALWAYS_VISIBLE_COLUMNS = ['jobNumber', 'img'];
+
+const hiddenHeaderKeys = ref<string[]>(readHiddenHeaderKeys());
+
+const toggleableHeaders = computed(() =>
+  allHeaders.value.filter((header) => !ALWAYS_VISIBLE_COLUMNS.includes(header.key)),
+);
+
+const headers = computed(() =>
+  allHeaders.value.filter((header) => !hiddenHeaderKeys.value.includes(header.key)),
+);
+
+function readHiddenHeaderKeys() {
+  const storedValue = window.localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
+  if (!storedValue) return [];
+  try {
+    const parsedValue: unknown = JSON.parse(storedValue);
+    return Array.isArray(parsedValue)
+      ? parsedValue.filter((value): value is string => typeof value === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function toggleHeader(key: string, visible: boolean | null) {
+  hiddenHeaderKeys.value = visible
+    ? hiddenHeaderKeys.value.filter((hiddenKey) => hiddenKey !== key)
+    : [...new Set([...hiddenHeaderKeys.value, key])];
+  window.localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify(hiddenHeaderKeys.value));
+}
+
 const showsClosedJobs = computed(
   () =>
     filters.status === 'all' || filters.status === 'closed' || Boolean(filters.jobNumber.trim()),
 );
+
+// Re-measure the table when a column is shown or hidden.
+watch(headers, async () => {
+  await tableRef.value?.refreshLayout?.();
+});
 
 const statusFilterOptions = [
   { title: 'All', value: 'all' },
