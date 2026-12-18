@@ -877,9 +877,11 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   flex: none;
 }
 
+/* One row at any width: the boxes shrink instead of wrapping. */
 .department-performance {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: 8px;
   justify-content: flex-end;
   min-width: 0;
@@ -888,8 +890,13 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 .department-performance__item {
   align-items: center;
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 88px;
   gap: 8px;
+  min-width: 0;
+}
+
+.department-performance__item--total {
+  flex-basis: 95px;
 }
 
 .department-performance__item--total {
@@ -917,7 +924,8 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   font-weight: 700;
   gap: 4px;
   letter-spacing: 0.02em;
-  width: 88px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 6px 10px 8px;
   text-align: center;
 }
@@ -960,7 +968,7 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   font-weight: 600;
   letter-spacing: 0.05em;
   line-height: 1;
-  max-width: 72px;
+  max-width: 100%;
   opacity: 0.9;
   overflow: hidden;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -993,5 +1001,35 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 .department-performance__box--red {
   background: #f2495c;
   border-color: rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 700px) {
+  .status-footer,
+  .department-performance {
+    gap: 4px;
+  }
+
+  .department-performance__item--total {
+    gap: 4px;
+  }
+
+  .department-performance__box {
+    padding: 4px 3px 5px;
+  }
+
+  .department-performance__label {
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  .department-performance__value {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .department-performance__trend {
+    display: none;
+  }
 }
 </style>
