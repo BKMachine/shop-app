@@ -1,0 +1,92 @@
+import { Router } from 'express';
+import * as z from 'zod';
+import { isValidId } from '../../../database/index.js';
+import ReviewService from '../../../database/lib/review/review_service.js';
+import HttpError from '../../middleware/httpError.js';
+import {
+  narrowKnownDevice,
+  requireAdmin,
+  requireKnownDevice,
+} from '../../middleware/knownDevices.js';
+
+/** The review queue: things the app noticed, for an admin to approve or dismiss. */
+const router: Router = Router();
+
+router.use('/reviews', requireKnownDevice, requireAdmin);
+
+const ListQuery = z.object({ status: z.enum(['open', 'closed']).default('open') });
+
+const ApplyCycleTime = z
+  .strictObject({
+    minutes: z
+      .number()
+      .positive()
+      .max(24 * 60)
+      .optional(),
+    partsPerCount: z.number().int().min(1).max(1000).optional(),
+  })
+  .refine((change) => change.minutes !== undefined || change.partsPerCount !== undefined, {
+    message: 'Give the minutes, the parts a count, or both.',
+  });
+
+router.get('/reviews', async (req, res, next) => {
+  const { success, data } = ListQuery.safeParse(req.query);
+  if (!success) return next(new HttpError(400, 'status is open or closed.'));
+  try {
+    res.status(200).json(await ReviewService.list(data.status));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/reviews/count', async (_req, res, next) => {
+  try {
+    res.status(200).json({ open: await ReviewService.countOpen() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reviews/refresh', async (_req, res, next) => {
+  try {
+    res.status(200).json(await ReviewService.refreshCycleTimes());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reviews/:id/apply', async (req, res, next) => {
+  narrowKnownDevice(req);
+  const { id } = req.params;
+  if (!isValidId(id)) return next(new HttpError(400, 'Invalid review id.'));
+  const { success, data, error } = ApplyCycleTime.safeParse(req.body);
+  if (!success) return next(new HttpError(400, error.issues[0]?.message ?? 'Invalid change.'));
+  try {
+    res.status(200).json(await ReviewService.applyCycleTime(id, data, req.device));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reviews/:id/dismiss', async (req, res, next) => {
+  narrowKnownDevice(req);
+  const { id } = req.params;
+  if (!isValidId(id)) return next(new HttpError(400, 'Invalid review id.'));
+  try {
+    res.status(200).json(await ReviewService.dismiss(id, req.device));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reviews/:id/reopen', async (req, res, next) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return next(new HttpError(400, 'Invalid review id.'));
+  try {
+    res.status(200).json(await ReviewService.reopen(id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

@@ -1,5 +1,5 @@
 import type { JobDoc, JobTaskDoc } from '../database/lib/job/job_model.js';
-import type { PartDoc } from '../database/lib/part/part_model.js';
+import type { PartDoc, PartRoutingDoc } from '../database/lib/part/part_model.js';
 
 /**
  * Puts a dollar value on the parts a machine counts, from the production task it was running when
@@ -7,10 +7,14 @@ import type { PartDoc } from '../database/lib/part/part_model.js';
  * minutes of the op the task is for, so a part's ops add up to its price less material.
  *
  * A routing op's minutes are its cycle time, which is what the machine reports for a part. So when
- * more than one task is open, the machine time a part tells which op ran: the one it is within
+ * more than one task is open, the machine time a count tells which op ran: the one it is within
  * `CYCLE_TOLERANCE` of, or all of them together when one cycle runs each op. Parts whose time
  * fits none are still valued, at the op closest to it, but marked so the routing or the counter can
  * be checked.
+ *
+ * An op can say each count is several parts (`partsPerCount`), for a program that counts once a
+ * cycle on a fixture or bar pull making more than one. Its counts are valued as that many parts,
+ * and a count takes that many of its routing minutes.
  */
 
 /** A part's machine time fits an op within this share of the op's routing minutes. */
@@ -21,10 +25,11 @@ export interface CountedParts {
   machineId: string;
   /** The middle of the stretch, which is when they are taken to have run. */
   at: number;
+  /** What the machine's part counter went up by. */
   parts: number;
-  /** Of the parts, those whose machine time is known. */
+  /** Of the counts, those whose machine time is known. */
   timed: number;
-  /** The machine time of the `timed` parts, in milliseconds. */
+  /** The machine time of the `timed` counts, in milliseconds. */
   timedMs: number;
 }
 
@@ -35,11 +40,19 @@ export interface TaskSpan {
   /** Infinity while it is still running. */
   to: number;
   job: number;
+  /** The part's id, or '' if the job's part is gone. */
+  partId: string;
   part: string;
   op: number | null;
   operation: string;
+  /** The routing op's id, or null for a task for the whole job or an op no longer on the routing. */
+  routingId: string | null;
   /** The op's routing minutes a part, or null when it has none or isn't on the routing any more. */
   minutes: number | null;
+  /** The op is marked as having no cycle time, such as deburr or inspection. */
+  noCycleTime: boolean;
+  /** Parts each count stands for on the op. */
+  partsPerCount: number;
   /** Null when the part has no price or cycle time, or the op isn't on its routing any more. */
   unitValue: number | null;
 }
@@ -49,6 +62,9 @@ export interface JobParts {
   part: string;
   op: number | null;
   operation: string;
+  /** What the machine counted for the op. */
+  counts: number;
+  /** The parts those counts stand for. */
   parts: number;
   value: number;
   /** The op's routing minutes a part, or null when it has none. */
@@ -63,8 +79,10 @@ export interface JobParts {
 }
 
 export interface CountedValue {
-  /** Parts counted while a task was open. */
+  /** What the machine counted while a task was open. */
   parts: number;
+  /** Parts more than the counts, from ops whose counts stand for several parts each. */
+  extraParts: number;
   value: number;
   jobs: JobParts[];
 }
@@ -74,22 +92,39 @@ function opMinutes(op: { time?: number; noCycleTime?: boolean }): number {
 }
 
 /**
- * The minutes of the op a task is for. A task for the whole job is the part's whole routing. An op
- * is found by its number, or by its name if the routing has been renumbered since.
+ * The routing op a task is for, found by its number, or by its name if the routing has been
+ * renumbered since. A task for the whole job has none.
  */
+export function taskOp(
+  task: Pick<JobTaskDoc, 'op' | 'operation'>,
+  part: PartDoc,
+): PartRoutingDoc | null {
+  if (task.op == null) return null;
+  const routing = part.routing ?? [];
+  return (
+    routing.find((candidate) => candidate.op === task.op) ??
+    routing.find((candidate) => task.operation && candidate.operation === task.operation) ??
+    null
+  );
+}
+
+/** The minutes of the op a task is for. A task for the whole job is the part's whole routing. */
 export function taskMinutes(
   task: Pick<JobTaskDoc, 'op' | 'operation'>,
   part: PartDoc,
 ): number | null {
-  const routing = part.routing ?? [];
   if (task.op == null) {
-    const total = routing.reduce((sum, op) => sum + opMinutes(op), 0);
+    const total = (part.routing ?? []).reduce((sum, op) => sum + opMinutes(op), 0);
     return total || null;
   }
-  const op =
-    routing.find((candidate) => candidate.op === task.op) ??
-    routing.find((candidate) => task.operation && candidate.operation === task.operation);
+  const op = taskOp(task, part);
   return op ? opMinutes(op) || null : null;
+}
+
+/** Parts each count stands for on a routing op, 1 when unset. */
+export function partsPerCount(op: Pick<PartRoutingDoc, 'partsPerCount'> | null): number {
+  const parts = Math.floor(Number(op?.partsPerCount));
+  return Number.isFinite(parts) && parts >= 1 ? parts : 1;
 }
 
 /** What one part from the task is worth, or null if it can't be told. */
@@ -109,23 +144,28 @@ export interface CycleFit {
   mismatched: boolean;
 }
 
+/** The routing minutes a count of the op takes: its minutes for each part the count stands for. */
+export function minutesPerCount(span: Pick<TaskSpan, 'minutes' | 'partsPerCount'>): number | null {
+  return span.minutes === null ? null : span.minutes * span.partsPerCount;
+}
+
 /**
- * Which of the tasks open on a machine ran its parts, from their machine time a part. Each op alone
- * is weighed, and all of them together as one cycle running each op once; the closest within the
- * tolerance is taken. With no time to go by, or an open op with no minutes that could be the one,
- * the parts go to all of them as before.
+ * Which of the tasks open on a machine ran its counts, from their machine time a count. Each op
+ * alone is weighed, and all of them together as one cycle running each op once; the closest within
+ * the tolerance is taken. With no time to go by, or an open op with no minutes that could be the
+ * one, the counts go to all of them as before.
  */
-export function fitCycle(open: TaskSpan[], minutesPerPart: number | null): CycleFit {
+export function fitCycle(open: TaskSpan[], machineMinutes: number | null): CycleFit {
   const all = { spans: open, mismatched: false };
-  if (minutesPerPart === null || !(minutesPerPart > 0)) return all;
+  if (machineMinutes === null || !(machineMinutes > 0)) return all;
 
   const choices = open.length > 1 ? [...open.map((span) => [span]), open] : [open];
   let best: { spans: TaskSpan[]; off: number } | null = null;
   for (const spans of choices) {
     if (spans.some((span) => span.minutes === null)) continue;
-    const minutes = spans.reduce((sum, span) => sum + (span.minutes ?? 0), 0);
+    const minutes = spans.reduce((sum, span) => sum + (minutesPerCount(span) ?? 0), 0);
     if (!(minutes > 0)) continue;
-    const off = Math.abs(minutesPerPart - minutes) / minutes;
+    const off = Math.abs(machineMinutes - minutes) / minutes;
     if (!best || off < best.off) best = { spans, off };
   }
 
@@ -148,6 +188,7 @@ export function taskSpans(
     const partId = job.part?.toString() ?? '';
     const part = parts.get(partId);
     for (const task of job.productionTasks ?? []) {
+      const op = part ? taskOp(task, part) : null;
       const minutes = part ? taskMinutes(task, part) : null;
       const unitValue = taskUnitValue(task, part, rates.get(partId) ?? 0);
       const runs = task.runs?.length ? task.runs : [task];
@@ -157,10 +198,14 @@ export function taskSpans(
           from: new Date(run.startedAt).valueOf(),
           to: run.endedAt ? new Date(run.endedAt).valueOf() : Number.POSITIVE_INFINITY,
           job: job.jobNumber,
+          partId: part ? partId : '',
           part: part?.part ?? job.partNumber ?? '',
           op: task.op ?? null,
           operation: task.operation ?? '',
+          routingId: op?._id?.toString() ?? null,
           minutes,
+          noCycleTime: Boolean(op?.noCycleTime),
+          partsPerCount: partsPerCount(op),
           unitValue,
         });
       }
@@ -171,7 +216,7 @@ export function taskSpans(
 
 /**
  * Gives counted parts to the tasks open on their machine at the time. When more than one is open,
- * their machine time a part picks the op that ran them (see `fitCycle`).
+ * their machine time a count picks the op that ran them (see `fitCycle`).
  */
 export function valueCountedParts(
   counted: CountedParts[],
@@ -190,24 +235,29 @@ export function valueCountedParts(
       (span) => span.from <= entry.at && entry.at < span.to,
     );
     if (!open.length) continue;
-    const msPerPart = entry.timed > 0 ? entry.timedMs / entry.timed : null;
-    const fit = fitCycle(open, msPerPart === null ? null : msPerPart / 60000);
+    const msPerCount = entry.timed > 0 ? entry.timedMs / entry.timed : null;
+    const fit = fitCycle(open, msPerCount === null ? null : msPerCount / 60000);
     const shared = fit.spans.length > 1;
-    const jobs = fit.spans.map((span) => ({
-      job: span.job,
-      part: span.part,
-      op: span.op,
-      operation: span.operation,
-      parts: entry.parts,
-      value: (span.unitValue ?? 0) * entry.parts,
-      minutes: span.minutes,
-      unitValue: span.unitValue,
-      shared,
-      mismatched: fit.mismatched ? entry.parts : 0,
-      mismatchedMs: fit.mismatched && msPerPart !== null ? msPerPart * entry.parts : 0,
-    }));
+    const jobs = fit.spans.map((span) => {
+      const parts = entry.parts * span.partsPerCount;
+      return {
+        job: span.job,
+        part: span.part,
+        op: span.op,
+        operation: span.operation,
+        counts: entry.parts,
+        parts,
+        value: (span.unitValue ?? 0) * parts,
+        minutes: span.minutes,
+        unitValue: span.unitValue,
+        shared,
+        mismatched: fit.mismatched ? parts : 0,
+        mismatchedMs: fit.mismatched && msPerCount !== null ? msPerCount * entry.parts : 0,
+      };
+    });
     result.set(entry, {
       parts: entry.parts,
+      extraParts: Math.max(...jobs.map((job) => job.parts)) - entry.parts,
       value: jobs.reduce((sum, job) => sum + job.value, 0),
       jobs,
     });
@@ -220,6 +270,7 @@ export function mergeJobParts(into: JobParts[], jobs: JobParts[]): JobParts[] {
   for (const job of jobs) {
     const same = into.find((other) => other.job === job.job && other.op === job.op);
     if (same) {
+      same.counts += job.counts;
       same.parts += job.parts;
       same.value += job.value;
       same.shared ||= job.shared;

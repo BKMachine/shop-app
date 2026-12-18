@@ -4,6 +4,7 @@ import {
   migratePartRoutingFromCycleTimes,
 } from './database/lib/part/part_service.js';
 import PrinterService from './database/lib/printer/printer_service.js';
+import ReviewService from './database/lib/review/review_service.js';
 import ScheduleService from './database/lib/schedule/schedule_service.js';
 import logger from './logger.js';
 import * as server from './server/index.js';
@@ -23,9 +24,11 @@ export async function start(): Promise<void> {
   const printersAdded = await PrinterService.seedDefaults();
   if (printersAdded) logger.info(`Added ${printersAdded} default printers.`);
   server.start();
+  ReviewService.startRefreshing();
 }
 
 export async function stop(): Promise<void> {
+  ReviewService.stopRefreshing();
   await server.stop();
   // After the server stops taking requests, so nothing is queued behind the flush.
   const flushedAudits = await ScheduleService.flushAudits();

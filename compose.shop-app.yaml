@@ -71,6 +71,8 @@ services:
       - INTERNAL_URL=http://app:3000
       # The cnc-status broker, for saving ESPresense device calibrations from the shop map.
       - MQTT_URL=mqtt://10.1.1.3:1883
+      # The cnc-status app over the proxy network, for the machine cycle times the review page raises.
+      - STATUS_API_URL=http://cnc-status:3000
       - CUPS_PRINT_ENABLED=true
       - CUPS_SERVER=printserver:631
       - CUPS_ADDRESS_QUEUE=DYMO_Address

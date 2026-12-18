@@ -35,10 +35,14 @@ function span(fields: Partial<TaskSpan>): TaskSpan {
     from: 0,
     to: Number.POSITIVE_INFINITY,
     job: 169,
+    partId: 'p1',
     part: 'HUB',
     op: 10,
     operation: 'Stock Prep',
+    routingId: 'r10',
     minutes: 3,
+    noCycleTime: false,
+    partsPerCount: 1,
     unitValue: 6,
     ...fields,
   };
@@ -128,6 +132,7 @@ describe('valuing counted parts', () => {
 
     expect(result.get(entry)).toEqual({
       parts: 4,
+      extraParts: 0,
       value: 24,
       jobs: [expect.objectContaining({ job: 169, op: 10, parts: 4, value: 24, shared: false })],
     });
@@ -178,6 +183,16 @@ describe('valuing counted parts', () => {
     ]);
   });
 
+  it('values each count of an op that counts several parts at once as that many parts', () => {
+    const entry = counted(HOUR, 3, 'm1', 5.8);
+    const barPull = span({ minutes: 2.5, partsPerCount: 2, unitValue: 5 });
+
+    const valued = valueCountedParts([entry], [barPull]).get(entry);
+
+    expect(valued).toMatchObject({ parts: 3, extraParts: 3, value: 30 });
+    expect(valued?.jobs).toEqual([expect.objectContaining({ counts: 3, parts: 6, mismatched: 0 })]);
+  });
+
   it('counts parts of a task with no value at nothing', () => {
     const entry = counted(HOUR);
     const valued = valueCountedParts([entry], [span({ unitValue: null })]).get(entry);
@@ -188,7 +203,7 @@ describe('valuing counted parts', () => {
 
 describe('merging job parts', () => {
   it('adds up the same op of the same job, keeping that any was shared', () => {
-    const base = { job: 169, part: 'HUB', operation: 'OP1', minutes: 3, unitValue: 6 };
+    const base = { job: 169, part: 'HUB', operation: 'OP1', minutes: 3, unitValue: 6, counts: 1 };
     const fit = { mismatched: 0, mismatchedMs: 0 };
     const merged = mergeJobParts(
       [{ ...base, ...fit, op: 10, parts: 2, value: 12, shared: false }],

@@ -76,6 +76,17 @@
               <v-list-item
                 v-if="isAdmin"
                 link
+                prepend-icon="mdi-clipboard-check-outline"
+                :to="{ name: 'review' }"
+              >
+                Review
+                <template v-if="openReviewCount" #append>
+                  <v-badge color="warning" :content="openReviewCount" inline />
+                </template>
+              </v-list-item>
+              <v-list-item
+                v-if="isAdmin"
+                link
                 prepend-icon="mdi-floor-plan"
                 :to="{ name: 'shopMap' }"
               >
@@ -96,7 +107,14 @@
             variant="text"
             @click="devOpen = !devOpen"
           >
-            <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
+            <v-badge
+              color="warning"
+              dot
+              :model-value="isAdmin && !devOpen && openReviewCount > 0"
+              title="Items waiting for review"
+            >
+              <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
+            </v-badge>
           </v-btn>
         </template>
         <v-list-item link prepend-icon="mdi-calculator" :to="{ name: 'calculator' }">
@@ -153,6 +171,7 @@ import {
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
 import { canViewReports, currentDeviceReady, deviceState } from '@/state/device';
+import { followReviewCount, openReviewCount } from '@/state/reviews';
 import { useJobScanDestination } from '@/state/scannerSettings';
 import { useCustomerStore } from '@/stores/customer_store';
 import { useMaterialsStore } from '@/stores/materials_store';
@@ -373,6 +392,9 @@ const showDev = computed<boolean>(() => {
 const isLan = computed<boolean>(() => Boolean(deviceState.current?.isLan));
 
 const isAdmin = computed<boolean>(() => Boolean(deviceState.current?.isAdmin));
+
+// Only admins can see or act on the review queue.
+watch(isAdmin, (admin) => admin && followReviewCount(), { immediate: true });
 
 /** Pages such as wall displays that show without the app bar and menu. */
 const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.bare));

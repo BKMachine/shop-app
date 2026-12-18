@@ -35,6 +35,12 @@ function routingOperationId(value: unknown, seen: Set<string>): string {
   return result;
 }
 
+/** A whole number of parts a count, 1 when unset or unusable. */
+function normalizePartsPerCount(value: unknown): number {
+  const parts = Math.floor(Number(value));
+  return Number.isFinite(parts) && parts >= 1 ? parts : 1;
+}
+
 function normalizeRouting(routing: unknown): RoutingOperation[] {
   if (!Array.isArray(routing)) return [];
 
@@ -52,6 +58,7 @@ function normalizeRouting(routing: unknown): RoutingOperation[] {
             : null,
         time: noCycleTime ? 0 : Math.max(0, Number(entry?.time) || 0),
         noCycleTime,
+        partsPerCount: normalizePartsPerCount(entry?.partsPerCount),
       };
     }),
   );
