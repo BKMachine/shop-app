@@ -1,67 +1,70 @@
 <template>
-  <div :aria-label="label" class="material-swatch" :title="label">
-    <span class="material-swatch__half material-swatch__half--left" :class="leftClass" />
-    <span class="material-swatch__half material-swatch__half--right" :class="rightClass" />
-  </div>
+  <!-- A labeled, read-only chip. The old two-half pill looked like a toggle switch. -->
+  <v-chip
+    :aria-label="tooltip"
+    class="material-status"
+    :color="state.color"
+    density="comfortable"
+    :prepend-icon="state.icon"
+    :ripple="false"
+    size="small"
+    :title="tooltip"
+    :variant="state.variant"
+  >
+    {{ state.text }}
+  </v-chip>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { parseJobDateValue } from '@/lib/job_dates';
 
 const props = defineProps<{
   ordered?: string | Date | null;
   onHand?: string | Date | null;
 }>();
 
-const hasOrdered = computed(() => Boolean(props.ordered));
-const hasOnHand = computed(() => Boolean(props.onHand));
+const orderedDate = computed(() => parseJobDateValue(props.ordered));
+const onHandDate = computed(() => parseJobDateValue(props.onHand));
 
-const leftClass = computed(() => {
-  if (hasOrdered.value || hasOnHand.value) return 'material-swatch__half--partial';
-  return 'material-swatch__half--inactive';
+const state = computed(() => {
+  if (onHandDate.value) {
+    return { text: 'On hand', icon: 'mdi-check', color: 'success', variant: 'tonal' as const };
+  }
+  if (orderedDate.value) {
+    return {
+      text: 'Ordered',
+      icon: 'mdi-truck-outline',
+      color: 'info',
+      variant: 'tonal' as const,
+    };
+  }
+  return { text: 'Not ordered', icon: undefined, color: undefined, variant: 'outlined' as const };
 });
 
-const rightClass = computed(() => {
-  if (hasOnHand.value) return 'material-swatch__half--active';
-  return 'material-swatch__half--inactive';
-});
+function formatDate(date: Date) {
+  return date.toLocaleDateString('en-US');
+}
 
-const label = computed(() => {
-  const orderedLabel = hasOrdered.value ? 'ordered' : 'not ordered';
-  const onHandLabel = hasOnHand.value ? 'on hand' : 'not on hand';
-  return `Material ${orderedLabel}; ${onHandLabel}`;
+const tooltip = computed(() => {
+  const ordered = orderedDate.value ? `ordered ${formatDate(orderedDate.value)}` : 'not ordered';
+  const onHand = onHandDate.value ? `on hand ${formatDate(onHandDate.value)}` : 'not on hand';
+  return `Material ${ordered}, ${onHand}`;
 });
 </script>
 
 <style scoped>
-.material-swatch {
-  display: inline-flex;
-  align-items: stretch;
-  width: 32px;
-  height: 18px;
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.35);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.04);
+/* Information only: no pointer or hover change, so it doesn't invite a click. */
+.material-status {
+  cursor: default;
+  pointer-events: auto;
 }
 
-.material-swatch__half {
-  flex: 1;
+.material-status :deep(.v-chip__overlay) {
+  display: none;
 }
 
-.material-swatch__half + .material-swatch__half {
-  border-left: 1px solid rgba(0, 0, 0, 0.25);
-}
-
-.material-swatch__half--active {
-  background: rgba(var(--v-theme-success), 0.9);
-}
-
-.material-swatch__half--partial {
-  background: rgba(var(--v-theme-success), 0.5);
-}
-
-.material-swatch__half--inactive {
-  background: transparent;
+.material-status:not(.v-chip--variant-tonal) {
+  color: rgba(var(--v-theme-on-surface), 0.6);
 }
 </style>

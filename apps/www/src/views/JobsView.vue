@@ -132,8 +132,14 @@
         </template>
 
         <template #['item.priority']="{ item }">
-          <v-chip :color="priorityColor(item.priority)" size="small" variant="tonal">
-            {{ item.priority || 'normal' }}
+          <!-- Only rush and low are shown; normal is the default and was on every row. -->
+          <v-chip
+            v-if="item.priority && item.priority !== 'normal'"
+            :color="priorityColor(item.priority)"
+            size="small"
+            variant="tonal"
+          >
+            {{ item.priority }}
           </v-chip>
         </template>
 
@@ -632,7 +638,7 @@ function statusLabel(status: JobStatus) {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-width: 18rem;
+  max-width: 16rem;
 }
 
 /* Job# is sized for four digits. The sort arrow floats over the header edge instead of
