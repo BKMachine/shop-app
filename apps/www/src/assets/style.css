@@ -190,3 +190,10 @@ body,
 .v-main .v-container:not(.v-container--fluid) {
   max-width: 1600px;
 }
+
+/* Some views are one page-level card. In dark mode the card surface is lighter than the
+   app background, so a short page showed a seam where the card ended. Let the card
+   reach the bottom of the window. */
+.v-main > .v-card {
+  min-height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
+}
