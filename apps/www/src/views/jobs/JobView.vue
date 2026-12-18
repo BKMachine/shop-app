@@ -279,7 +279,7 @@
                   <div class="shipment-plan__rows">
                     <v-card
                       v-for="(entry, index) in draft.shipmentSchedule"
-                      :key="shipmentScheduleRowKey(entry, index)"
+                      :key="index"
                       class="shipment-plan__row"
                       variant="outlined"
                     >
@@ -320,16 +320,19 @@
                         </div>
 
                         <v-row dense>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="5">
                             <v-text-field
+                              :error-messages="shipmentScheduleDateError(index)"
                               label="Shipment Date"
+                              :max="draft.shipmentSchedule[index + 1]?.shipDate || MAX_SHIPMENT_DATE"
+                              :min="draft.shipmentSchedule[index - 1]?.shipDate || MIN_SHIPMENT_DATE"
                               :model-value="entry.shipDate"
                               type="date"
                               variant="outlined"
                               @update:model-value="updateShipmentScheduleShipDate(index, $event)"
                             />
                           </v-col>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="3">
                             <v-text-field
                               :disabled="isShipmentScheduleQtyLocked(index)"
                               :hint="shipmentScheduleQtyHint(index)"
@@ -342,7 +345,7 @@
                               @update:model-value="updateShipmentScheduleQty(index, $event)"
                             />
                           </v-col>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="4">
                             <v-text-field
                               label="PO"
                               :model-value="entry.po"
@@ -401,16 +404,19 @@
                         </div>
 
                         <v-row dense>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="5">
                             <v-text-field
+                              :error-messages="shipmentDateRangeError(entry.shippedAt)"
                               label="Shipped On"
+                              :max="MAX_SHIPMENT_DATE"
+                              :min="MIN_SHIPMENT_DATE"
                               :model-value="entry.shippedAt"
                               type="date"
                               variant="outlined"
                               @update:model-value="updateShipmentRecordDate(index, $event)"
                             />
                           </v-col>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="3">
                             <v-text-field
                               :hint="shipmentRecordQtyHint(index)"
                               label="Qty"
@@ -422,7 +428,7 @@
                               @update:model-value="updateShipmentRecordQty(index, $event)"
                             />
                           </v-col>
-                          <v-col cols="12" md="4">
+                          <v-col cols="12" sm="4">
                             <v-text-field
                               label="PO"
                               :model-value="entry.po"
@@ -1547,6 +1553,34 @@ function canEqualizeShipmentSchedule() {
   );
 }
 
+// Dates are YYYY-MM-DD strings, so they compare correctly as text.
+const MIN_SHIPMENT_DATE = '2000-01-01';
+const MAX_SHIPMENT_DATE = '2099-12-31';
+
+function shipmentDateRangeError(value: string) {
+  if (!value) return '';
+  if (value < MIN_SHIPMENT_DATE || value > MAX_SHIPMENT_DATE) {
+    return 'Enter a year from 2000 to 2099.';
+  }
+  return '';
+}
+
+// Planned shipments go in date order: each one is on or after the one before it.
+function plannedShipmentDateError(schedule: JobShipmentScheduleDraftEntry[], index: number) {
+  const shipDate = schedule[index]?.shipDate ?? '';
+  const rangeError = shipmentDateRangeError(shipDate);
+  if (rangeError) return rangeError;
+  const previousDate = schedule[index - 1]?.shipDate ?? '';
+  if (shipDate && previousDate && shipDate < previousDate) {
+    return `Must be on or after shipment ${index} (${formatRelativeDateLabel(previousDate)}).`;
+  }
+  return '';
+}
+
+function shipmentScheduleDateError(index: number) {
+  return plannedShipmentDateError(draft.value.shipmentSchedule, index);
+}
+
 function validateShipmentScheduleDraft(nextDraft: JobDraft) {
   if (!nextDraft.shipmentSchedule.length) return null;
 
@@ -1557,6 +1591,8 @@ function validateShipmentScheduleDraft(nextDraft: JobDraft) {
     if (!entry.shipDate.trim()) {
       return `Shipment ${index + 1} needs a shipment date.`;
     }
+    const dateError = plannedShipmentDateError(schedule, index);
+    if (dateError) return `Planned shipment ${index + 1}: ${dateError}`;
   }
 
   if (schedule.length === 1) return null;
@@ -1587,6 +1623,11 @@ function validateShipmentScheduleDraft(nextDraft: JobDraft) {
 
 function validateShipmentRecordsDraft(nextDraft: JobDraft) {
   if (!nextDraft.shipmentRecords.length) return null;
+
+  for (const [index, record] of nextDraft.shipmentRecords.entries()) {
+    const dateError = shipmentDateRangeError(record.shippedAt);
+    if (dateError) return `Recorded shipment ${index + 1}: ${dateError}`;
+  }
 
   const normalizedRecords = normalizeShipmentRecordsDraft(nextDraft);
   let totalQtyRecorded = 0;
@@ -1827,10 +1868,6 @@ function shipmentRecordQtyHint(index: number) {
   }
 
   return `Remaining after this shipment: ${remainingAfterRow}`;
-}
-
-function shipmentScheduleRowKey(entry: JobShipmentScheduleDraftEntry, index: number) {
-  return `${entry.shipDate || 'shipment'}-${index}`;
 }
 
 function formatRelativeDateLabel(value: string) {
