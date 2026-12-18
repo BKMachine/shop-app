@@ -433,6 +433,7 @@ async function fetchMachineDashboardMetadata() {
       const job: MachineJobSummary = {
         jobId: machine.jobId ?? null,
         jobNumber: machine.jobNumber ?? null,
+        op: machine.taskOp ?? null,
         partId: machine.partId ?? null,
         partNumber: machine.partNumber ?? null,
         partSummary: machine.partSummary,

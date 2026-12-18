@@ -207,6 +207,8 @@ declare global {
   interface MachineJobSummary {
     jobId?: string | null;
     jobNumber?: number | null;
+    /** Routing op the machine is on; tells apart two ops of one job. */
+    op?: number | null;
     partId?: string | null;
     partNumber?: string | null;
     partSummary?: string | null;

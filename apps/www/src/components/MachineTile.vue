@@ -73,6 +73,11 @@
                         </RouterLink>
                         <span v-else class="job-row__value">---</span>
                       </span>
+                      <template v-if="job.op != null">
+                        <span class="job-row__separator">|</span>
+                        <span class="job-row__label">Op:</span>
+                        <span class="job-row__value">{{ job.op }}</span>
+                      </template>
                       <span class="job-row__separator">|</span>
                       <span class="job-row__label">Part:</span>
                       <RouterLink
