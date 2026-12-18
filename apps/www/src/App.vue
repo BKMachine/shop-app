@@ -4,7 +4,8 @@
       <v-app-bar-nav-icon @click.stop="toggleDrawer" />
       <v-app-bar-title>
         <v-avatar class="pointer" size="48" @click="router.push({ name: 'home' })">
-          <v-img src="@/assets/img/bk_logo.png" />
+          <!-- No fade-in: in a background tab the fade never runs and the logo stays blank. -->
+          <v-img eager src="@/assets/img/bk_logo.png" :transition="false" />
         </v-avatar>
         BK Machine
       </v-app-bar-title>
