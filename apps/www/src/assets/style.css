@@ -71,26 +71,6 @@ body,
   background-color: rgba(var(--v-theme-rateOk), 0.18);
 }
 
-.rate-swatch--rateLow {
-  color: rgb(var(--v-theme-rateLow));
-}
-
-.rate-swatch--rateWarn {
-  color: rgb(var(--v-theme-rateWarn));
-}
-
-.rate-swatch--rateOk {
-  color: rgb(var(--v-theme-rateOk));
-}
-
-.rate-swatch--rateGood {
-  color: rgb(var(--v-theme-rateGood));
-}
-
-.rate-swatch--rateTurbo {
-  color: rgb(var(--v-theme-rateTurbo));
-}
-
 .rate-threshold-slider .v-slider-track__background {
   opacity: 1;
   border-radius: 999px;

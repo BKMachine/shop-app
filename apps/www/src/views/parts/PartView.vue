@@ -54,18 +54,14 @@
           </div>
         </div>
         <div class="d-flex flex-column align-end justify-center">
-          <v-chip
-            class="mb-2 clickable-chip"
-            :class="{
-              'header-rate-swatch--empty': hasNoProductPrice,
-              'header-rate-swatch--neutral': hasIncompleteRateData,
-              [`text-${currentRateTone}`]: !hasNoProductPrice && !hasIncompleteRateData,
-            }"
-            density="comfortable"
+          <button
+            class="header-rate mb-2"
+            :title="headerRateTitle"
+            type="button"
             @click="tab = 'cost'"
           >
-            {{ currentRateDisplay }}
-          </v-chip>
+            <PartRatePill large :rate="currentRate" :state="headerRateState" />
+          </button>
           <v-chip
             v-if="criticalNotesCount > 0"
             class="clickable-chip"
@@ -575,11 +571,11 @@ import PartImagesDetails from '@/components/parts/PartImagesDetails.vue';
 import PartLocationSelect from '@/components/parts/PartLocationSelect.vue';
 import PartMaterialDetails from '@/components/parts/PartMaterialDetails.vue';
 import PartNotesDetails from '@/components/parts/PartNotesDetails.vue';
+import PartRatePill from '@/components/parts/PartRatePill.vue';
 import PartStockGraph from '@/components/parts/PartStockGraph.vue';
 import PartsAdjustStockDialog from '@/components/parts/PartsAdjustStockDialog.vue';
 import axios from '@/plugins/axios';
 import printer from '@/plugins/printer';
-import { getToneForRate } from '@/plugins/rates_theme';
 import {
   calculateAssemblyCycleMinutes,
   calculatePartShopRate,
@@ -844,7 +840,17 @@ const currentRate = computed(() => {
   return Number.isFinite(rate) ? rate : 0;
 });
 
-const currentRateTone = computed(() => getToneForRate(currentRate.value));
+const headerRateState = computed(() => {
+  if (hasNoProductPrice.value) return 'none';
+  if (hasIncompleteRateData.value) return 'incomplete';
+  return 'rate';
+});
+
+const headerRateTitle = computed(() => {
+  if (hasNoProductPrice.value) return 'No price: open the Cost tab';
+  if (hasIncompleteRateData.value) return 'Price set with missing cost inputs: open the Cost tab';
+  return `${currentRateDisplay.value}: open the Cost tab`;
+});
 
 const currentRateDisplay = computed(() => {
   return `$${currentRate.value.toFixed(2)}/hr`;
@@ -1796,13 +1802,21 @@ async function loadCriticalNotesCount() {
 .v-window-item {
   padding: 0 1rem 1rem 1rem;
 }
-.header-rate-swatch--empty {
-  background: white;
+.header-rate {
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  line-height: 0;
 }
 
-.header-rate-swatch--neutral {
-  background: rgb(156, 163, 175);
-  color: white;
+.header-rate:hover {
+  filter: brightness(0.95);
+}
+
+.header-rate:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 
 .parent-components-list {
