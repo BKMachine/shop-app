@@ -67,10 +67,14 @@
         {{ entry.job.partNumber || entry.job.partDescription }}
       </div>
       <div v-else-if="width >= 56" class="schedule-tile__line schedule-tile__days-line">
+        <v-icon v-if="daysClock" class="schedule-tile__clock" icon="mdi-clock-outline" size="11" />
         {{ daysLabel }}
       </div>
     </div>
-    <div v-if="width >= WIDE_TILE_PX" class="schedule-tile__days">{{ daysLabel }}</div>
+    <div v-if="width >= WIDE_TILE_PX" class="schedule-tile__days">
+      <v-icon v-if="daysClock" class="schedule-tile__clock" icon="mdi-clock-outline" size="11" />
+      {{ daysLabel }}
+    </div>
     <div v-if="resizable" class="schedule-tile__resize" title="Drag to change length" />
   </div>
 </template>
@@ -132,12 +136,20 @@ const remainingDays = computed(() => {
   return diffDays(props.today, end);
 });
 
+/** Room for "left" after the days: the full width, or a narrow tile's own days line. */
+const fitsDaysLeft = computed(
+  () => props.width >= 140 || (props.width >= 80 && props.width < WIDE_TILE_PX),
+);
+
+/**
+ * Two formats: "4d" is a booking's length; a booking running today counts down, as "1d left"
+ * or, where "left" doesn't fit, "1d" behind a clock.
+ */
 const daysLabel = computed(() => {
   if (remainingDays.value == null) return `${props.entry.days}d`;
-  return props.width >= 140 || (props.width >= 80 && props.width < WIDE_TILE_PX)
-    ? `${remainingDays.value}d left`
-    : `${remainingDays.value}/${props.entry.days}d`;
+  return fitsDaysLeft.value ? `${remainingDays.value}d left` : `${remainingDays.value}d`;
 });
+const daysClock = computed(() => remainingDays.value != null && !fitsDaysLeft.value);
 
 const tooltipLines = computed(() => {
   const { job } = props.entry;
@@ -282,6 +294,11 @@ const tooltip = computed(() => tooltipLines.value.join('\n'));
 .schedule-tile__days-line {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.schedule-tile__clock {
+  margin-right: 1px;
+  vertical-align: -1px;
 }
 
 .schedule-tile__op {

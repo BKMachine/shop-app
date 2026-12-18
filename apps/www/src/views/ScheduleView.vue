@@ -8,9 +8,9 @@
       <div class="schedule-legend">
         <span class="schedule-legend__item schedule-legend__item--late">Late</span>
         <span class="schedule-legend__item schedule-legend__item--tight">
-          Due within {{ SCHEDULE_TIGHT_SLACK_DAYS }}d
+          Finishes within {{ SCHEDULE_TIGHT_SLACK_DAYS }} days of due
         </span>
-        <span class="schedule-legend__item schedule-legend__item--ok">On track</span>
+        <span class="schedule-legend__item schedule-legend__item--ok">On time</span>
       </div>
     </header>
     <header v-else class="schedule-toolbar">
@@ -47,6 +47,20 @@
           {{ config.label }}
         </v-btn>
       </v-btn-toggle>
+
+      <v-menu location="bottom start">
+        <template #activator="{ props: legendProps }">
+          <v-btn
+            v-bind="legendProps"
+            aria-label="What the colors mean"
+            icon="mdi-help-circle-outline"
+            size="small"
+            title="What the colors mean"
+            variant="text"
+          />
+        </template>
+        <ScheduleLegend />
+      </v-menu>
 
       <v-spacer />
 
@@ -462,6 +476,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ScheduleEntryDialog from '@/components/schedule/ScheduleEntryDialog.vue';
+import ScheduleLegend from '@/components/schedule/ScheduleLegend.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
 import ScheduleTile from '@/components/schedule/ScheduleTile.vue';
 import { dueDateColor } from '@/lib/job_dates';
