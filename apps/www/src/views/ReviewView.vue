@@ -1,0 +1,233 @@
+<template>
+  <v-container class="py-6">
+    <v-card class="review" rounded="lg">
+      <div class="review__toolbar">
+        <div>
+          <div class="text-h6">Review</div>
+          <div class="text-caption text-medium-emphasis">
+            Things the app noticed that may need putting right
+          </div>
+        </div>
+        <v-spacer />
+        <v-btn-toggle
+          v-model="tab"
+          color="primary"
+          density="compact"
+          mandatory
+          rounded="lg"
+          variant="outlined"
+        >
+          <v-btn size="small" value="open">Open ({{ openReviewCount }})</v-btn>
+          <v-btn size="small" value="closed">Closed</v-btn>
+        </v-btn-toggle>
+        <v-btn
+          :loading="refreshing"
+          prepend-icon="mdi-refresh"
+          size="small"
+          title="Read the machines' latest cycle times now, rather than at the next hourly check"
+          variant="text"
+          @click="refreshNow"
+        >
+          Check now
+        </v-btn>
+      </div>
+
+      <v-alert v-if="loadError" class="mx-4 mb-2" density="compact" type="warning" variant="tonal">
+        {{ loadError }}
+      </v-alert>
+
+      <div v-if="tab === 'open'" class="review__list">
+        <div v-if="!loading && !items.length" class="review__empty text-medium-emphasis">
+          Nothing to review.
+        </div>
+        <ReviewCycleTimeCard
+          v-for="item in items"
+          :key="item._id"
+          :item="item"
+          @closed="onClosed"
+        />
+      </div>
+
+      <v-table v-else class="review__closed" density="compact">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Outcome</th>
+            <th>By</th>
+            <th>When</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="!loading && !items.length">
+            <td class="text-medium-emphasis" colspan="5">Nothing closed yet.</td>
+          </tr>
+          <tr v-for="item in items" :key="item._id">
+            <td>
+              <router-link :to="{ name: 'viewPart', params: { id: item.data.partId } }">
+                {{ item.title }}
+              </router-link>
+              <div v-if="item.part?.description" class="text-caption text-medium-emphasis">
+                {{ [item.part.description, item.part.customer].filter(Boolean).join(' · ') }}
+              </div>
+            </td>
+            <td>
+              <v-chip :color="STATUS_COLORS[item.status]" size="small" variant="tonal">
+                {{ STATUS_LABELS[item.status] }}
+              </v-chip>
+              <span class="ml-2">{{ outcome(item) }}</span>
+            </td>
+            <td>{{ item.resolvedByDisplayName || '—' }}</td>
+            <td>{{ item.resolvedAt ? formatWhen(item.resolvedAt) : '—' }}</td>
+            <td class="text-right">
+              <v-btn size="small" variant="text" @click="reopen(item)">Reopen</v-btn>
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
+    </v-card>
+  </v-container>
+</template>
+
+<script setup lang="ts">
+import { DateTime } from 'luxon';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ReviewCycleTimeCard from '@/components/reviews/ReviewCycleTimeCard.vue';
+import api from '@/plugins/axios';
+import { socket } from '@/plugins/socket';
+import { formatCycle } from '@/plugins/utils';
+import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
+import { openReviewCount, refreshReviewCount } from '@/state/reviews';
+
+const STATUS_LABELS: Record<ReviewStatus, string> = {
+  open: 'Open',
+  applied: 'Applied',
+  dismissed: 'Dismissed',
+  resolved: 'Resolved',
+};
+const STATUS_COLORS: Record<ReviewStatus, string> = {
+  open: 'warning',
+  applied: 'success',
+  dismissed: 'grey',
+  resolved: 'info',
+};
+
+const tab = ref<'open' | 'closed'>('open');
+const items = ref<ReviewItem[]>([]);
+const loading = ref(false);
+const loadError = ref('');
+const refreshing = ref(false);
+
+let requestId = 0;
+
+async function load() {
+  const id = ++requestId;
+  loading.value = true;
+  try {
+    const { data } = await api.get<ReviewItem[]>('/reviews', { params: { status: tab.value } });
+    if (id !== requestId) return;
+    items.value = data;
+    loadError.value = '';
+  } catch {
+    if (id === requestId) loadError.value = 'Could not load the reviews.';
+  } finally {
+    if (id === requestId) loading.value = false;
+  }
+}
+
+function onClosed(closed: ReviewItem) {
+  items.value = items.value.filter((item) => item._id !== closed._id);
+  void refreshReviewCount();
+}
+
+async function refreshNow() {
+  refreshing.value = true;
+  try {
+    const { data } = await api.post<ReviewRefreshResult>('/reviews/refresh');
+    const changed = data.created + data.reopened + data.resolved;
+    toastSuccess(
+      changed
+        ? `${data.created} new, ${data.reopened} back, ${data.resolved} resolved`
+        : 'Nothing new to review',
+    );
+    await Promise.all([load(), refreshReviewCount()]);
+  } catch (error) {
+    const body = (error as { response?: { data?: { error?: string; message?: string } } }).response
+      ?.data;
+    toastError(body?.error ?? body?.message ?? 'Could not read the cycle times.');
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+async function reopen(item: ReviewItem) {
+  try {
+    await api.post(`/reviews/${item._id}/reopen`);
+    items.value = items.value.filter((other) => other._id !== item._id);
+    void refreshReviewCount();
+  } catch {
+    toastError('Could not reopen the review.');
+  }
+}
+
+/** What was done with a closed review, in a few words. */
+function outcome(item: ReviewItem): string {
+  if (item.status === 'resolved') return 'the routing fits now';
+  if (item.status === 'dismissed') return '';
+  const { minutes, partsPerCount } = item.resolution ?? {};
+  return [
+    minutes !== undefined ? `routing ${formatCycle(minutes)}` : '',
+    partsPerCount !== undefined ? `${partsPerCount} parts a count` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function formatWhen(iso: string): string {
+  return DateTime.fromISO(iso).toFormat('LLL d, h:mm a');
+}
+
+function onReviewsChanged() {
+  void load();
+}
+
+watch(tab, () => {
+  items.value = [];
+  void load();
+});
+
+onMounted(() => {
+  void load();
+  socket.on('reviews', onReviewsChanged);
+});
+
+onBeforeUnmount(() => {
+  socket.off('reviews', onReviewsChanged);
+});
+</script>
+
+<style scoped>
+.review__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.review__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.review__empty {
+  padding: 32px 0;
+  text-align: center;
+}
+
+.review__closed {
+  padding: 0 8px 8px;
+}
+</style>

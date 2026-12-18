@@ -405,13 +405,8 @@
           <v-row>
             <v-col cols="12">
               <IsoMaterialSelector v-model="tool.isoMaterials" />
-              <div class="d-flex align-center justify-space-between flex-wrap ga-3 pt-2">
-                <div class="text-caption text-medium-emphasis">
-                  Click each ISO group to cycle through Off, Acceptable, and Recommended.
-                </div>
-                <div class="text-caption text-medium-emphasis">
-                  Debug value: {{ isoMaterialDebugValue }} | States: {{ isoMaterialStateDigits }}
-                </div>
+              <div class="text-caption text-medium-emphasis pt-2">
+                Click each ISO group to cycle through Off, Acceptable, and Recommended.
               </div>
             </v-col>
           </v-row>
@@ -455,11 +450,6 @@
 </template>
 
 <script setup lang="ts">
-import {
-  decodeIsoMaterialValue,
-  isoMaterialGroups,
-  normalizeIsoMaterialValue,
-} from '@repo/utilities/materials';
 import isEqual from 'lodash/isEqual';
 import { DateTime } from 'luxon';
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -1326,18 +1316,6 @@ const showMillingOpts = computed<boolean>(() => {
     return tool.value.category === 'milling';
   }
   return category.value === 'milling';
-});
-
-const decodedIsoMaterials = computed(() => {
-  return decodeIsoMaterialValue(tool.value.isoMaterials);
-});
-
-const isoMaterialDebugValue = computed(() => {
-  return normalizeIsoMaterialValue(tool.value.isoMaterials);
-});
-
-const isoMaterialStateDigits = computed(() => {
-  return isoMaterialGroups.map(({ code }) => decodedIsoMaterials.value[code]).join('');
 });
 </script>
 

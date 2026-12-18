@@ -113,6 +113,7 @@ describe('reading parts ran', () => {
         op: 30,
         operation: 'OP1 K60',
         minutes: 51.6458,
+        partsPerCount: 1,
         unitValue: 103.2916,
       },
     ]);
@@ -145,8 +146,8 @@ describe('reading parts ran', () => {
       part: 'HUB',
     };
     mockTaskSpans.mockResolvedValue([
-      { ...open, op: 10, operation: 'Stock Prep', minutes: 5, unitValue: 10 },
-      { ...open, op: 20, operation: 'OP1', minutes: 20, unitValue: 40 },
+      { ...open, op: 10, operation: 'Stock Prep', minutes: 5, partsPerCount: 1, unitValue: 10 },
+      { ...open, op: 20, operation: 'OP1', minutes: 20, partsPerCount: 1, unitValue: 40 },
     ]);
 
     const [row] = await getPartsRan('2026-12-15', '2026-12-15');

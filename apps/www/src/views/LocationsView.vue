@@ -27,6 +27,8 @@
                 clearable
                 :items="locations"
                 label="Location"
+                :loading="locationsLoading"
+                :no-data-text="locationsNoDataText"
               />
             </v-col>
             <v-col cols="6">
@@ -39,6 +41,7 @@
                 item-value="value"
                 :items="positions"
                 label="Position"
+                :loading="positionsLoading"
               >
                 <template #item="{ props, item }">
                   <v-list-item v-bind="props" :title="getPositionOption(item).value">
@@ -83,12 +86,7 @@
 
                 <template #no-data>
                   <v-list-item>
-                    <v-list-item-title v-if="!location">
-                      Please select a location first
-                    </v-list-item-title>
-                    <v-list-item-title v-else>
-                      No positions found for this location
-                    </v-list-item-title>
+                    <v-list-item-title>{{ positionsNoDataText }}</v-list-item-title>
                   </v-list-item>
                 </template>
               </v-autocomplete>
@@ -204,6 +202,9 @@ const itemsPerPage = ref(getStoredItemsPerPage());
 const toolLocations = ref<string[]>([]);
 const partLocations = ref<string[]>([]);
 const rawPositionOptions = ref<PositionOption[]>([]);
+const locationsLoading = ref(false);
+const positionsLoading = ref(false);
+let positionsRequest = 0;
 const partImages = usePartImagesStore();
 const tableRef = ref<InstanceType<typeof InfiniteScrollDataTable> | null>(null);
 const QUERY_KEYS = ['loc', 'pos', 'source', 'sort', 'order'] as const;
@@ -214,6 +215,17 @@ const locations = computed(() => {
   if (sourceFilter.value === 'parts') return partLocations.value;
   if (sourceFilter.value === 'tools') return toolLocations.value;
   return mergeUniqueStrings([...toolLocations.value, ...partLocations.value]);
+});
+
+// Without these the lists say "No data available" while they are still loading.
+const locationsNoDataText = computed(() =>
+  locationsLoading.value ? 'Loading locations…' : 'No locations found',
+);
+
+const positionsNoDataText = computed(() => {
+  if (!location.value) return 'Please select a location first';
+  if (positionsLoading.value) return 'Loading positions…';
+  return 'No positions found for this location';
 });
 
 const positions = computed(() => {
@@ -417,30 +429,46 @@ async function fetchPartLocations() {
 }
 
 async function fetchLocations() {
-  const [nextToolLocations, nextPartLocations] = await Promise.all([
-    fetchToolLocations(),
-    fetchPartLocations(),
-  ]);
-  toolLocations.value = mergeUniqueStrings(nextToolLocations);
-  partLocations.value = mergeUniqueStrings(nextPartLocations);
+  locationsLoading.value = true;
+  try {
+    const [nextToolLocations, nextPartLocations] = await Promise.all([
+      fetchToolLocations(),
+      fetchPartLocations(),
+    ]);
+    toolLocations.value = mergeUniqueStrings(nextToolLocations);
+    partLocations.value = mergeUniqueStrings(nextPartLocations);
+  } finally {
+    locationsLoading.value = false;
+  }
 }
 
 async function fetchPositions() {
+  // Only the newest request may fill the list, so a slow answer for an earlier
+  // location can't replace the positions of the one picked after it.
+  const request = ++positionsRequest;
+
   if (!location.value) {
     rawPositionOptions.value = [];
+    positionsLoading.value = false;
     return;
   }
 
-  const [toolPositions, partPositions] = await Promise.all([
-    api.get<string[]>('/tools/positions', {
-      params: { location: location.value },
-    }),
-    api.get<string[]>('/parts/positions', {
-      params: { location: location.value },
-    }),
-  ]);
+  positionsLoading.value = true;
+  try {
+    const [toolPositions, partPositions] = await Promise.all([
+      api.get<string[]>('/tools/positions', {
+        params: { location: location.value },
+      }),
+      api.get<string[]>('/parts/positions', {
+        params: { location: location.value },
+      }),
+    ]);
 
-  rawPositionOptions.value = mergePositionOptions(toolPositions.data, partPositions.data);
+    if (request !== positionsRequest) return;
+    rawPositionOptions.value = mergePositionOptions(toolPositions.data, partPositions.data);
+  } finally {
+    if (request === positionsRequest) positionsLoading.value = false;
+  }
 }
 
 function mergeUniqueStrings(values: string[]) {

@@ -5,11 +5,14 @@ import { model, Schema, type Types } from 'mongoose';
  * kept by the main server; this only reads them, so it makes no indexes of its own.
  */
 export interface PartRoutingDoc {
+  _id?: Types.ObjectId;
   op: number;
   operation: string;
   /** Cycle time in minutes. */
   time: number;
   noCycleTime?: boolean;
+  /** Parts each step of the machine's part counter stands for on this op. 1 when unset. */
+  partsPerCount?: number;
 }
 
 export interface PartDoc {
@@ -26,7 +29,9 @@ const schema = new Schema<PartDoc>(
   {
     part: String,
     price: Number,
-    routing: [{ op: Number, operation: String, time: Number, noCycleTime: Boolean }],
+    routing: [
+      { op: Number, operation: String, time: Number, noCycleTime: Boolean, partsPerCount: Number },
+    ],
     subComponentIds: [{ partId: Schema.Types.ObjectId, qty: Number }],
     derived: { shopRate: Number },
   },

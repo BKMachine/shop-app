@@ -432,6 +432,8 @@ declare global {
     priority?: JobPriority | null;
     taskId?: string | null;
     taskStartedAt?: string | Date | null;
+    /** Routing op number of the open task, when it was recorded. */
+    taskOp?: number | null;
     jobId?: string | null;
     jobNumber?: number | null;
     qty?: number | null;

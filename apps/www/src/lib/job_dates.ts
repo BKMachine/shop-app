@@ -41,9 +41,19 @@ export function formatRelativeDate(value: unknown) {
   return `${Math.abs(dayDiff)} days ago`;
 }
 
+/** A due date this many days past is treated as stale (not updated) rather than late. */
+export const STALE_DUE_DAYS = 30;
+
+export function isStaleDueDate(value: unknown) {
+  const dayDiff = relativeDayDiff(value);
+  return dayDiff != null && dayDiff <= -STALE_DUE_DAYS;
+}
+
 export function dueDateColor(value: unknown) {
   const dayDiff = relativeDayDiff(value);
   if (dayDiff == null) return 'grey';
+  // Grey, not red: red stays for jobs that are actually late.
+  if (dayDiff <= -STALE_DUE_DAYS) return 'grey';
   if (dayDiff <= -14) return 'dueSevere';
   if (dayDiff < 0) return 'dueOverdue';
   if (dayDiff > 14) return 'success';

@@ -98,15 +98,32 @@
         @load-more="loadMore"
         @update:sort-by="updateSortBy"
       >
+        <template #['header.shopRate']="{ column, getSortIcon }">
+          <div class="rate-header">
+            <span>{{ column.title }}</span>
+            <v-tooltip location="bottom" open-delay="100">
+              <template #activator="{ props: tooltipProps }">
+                <v-icon
+                  v-bind="tooltipProps"
+                  aria-label="What the rate colors mean"
+                  class="rate-header__help"
+                  icon="mdi-help-circle-outline"
+                  size="16"
+                  @click.stop
+                />
+              </template>
+              <RateBandsKey />
+            </v-tooltip>
+            <v-icon class="v-data-table-header__sort-icon" :icon="getSortIcon(column)" size="16" />
+          </div>
+        </template>
         <template #['item.shopRate']="{ item }">
-          <div class="rate-swatch-cell">
-            <span
-              :class="[
-                'rate-swatch',
-                item.isSubComponent ? 'rate-swatch--subcomponent' : '',
-                item.hasSubComponents ? 'rate-swatch--assembly' : '',
-                `rate-swatch--${getTone(item)}`,
-              ]"
+          <div class="rate-pill-cell">
+            <PartRatePill
+              class="rate-pill-cell__pill"
+              :rate="item.derived?.shopRate"
+              :state="getRateState(item)"
+              :structure="getRateStructure(item)"
               :title="getRateSwatchTitle(item)"
               @click.stop="openPartCost(item)"
             />
@@ -171,9 +188,10 @@ import CustomerSelect from '@/components/CustomerSelect.vue';
 import HoverImagePreview from '@/components/HoverImagePreview.vue';
 import InfiniteScrollDataTable from '@/components/InfiniteScrollDataTable.vue';
 import MissingImage from '@/components/MissingImage.vue';
+import PartRatePill from '@/components/parts/PartRatePill.vue';
 import PartsAdjustStockDialog from '@/components/parts/PartsAdjustStockDialog.vue';
+import RateBandsKey from '@/components/parts/RateBandsKey.vue';
 import { useDocumentScrollLock } from '@/lib/useDocumentScrollLock';
-import { getToneForRate } from '@/plugins/rates_theme';
 import router from '@/router';
 import { isAdmin } from '@/state/device';
 import { usePartStore } from '@/stores/parts_store';
@@ -226,7 +244,7 @@ const headers = [
   {
     title: '$/hr',
     key: 'shopRate',
-    width: 80,
+    width: 96,
   },
   {
     title: 'Price',
@@ -392,21 +410,27 @@ function toggleTotalValue() {
   isTotalValueVisible.value = !isTotalValueVisible.value;
 }
 
-function getTone(item: PartsListRow) {
-  if (!item.price) return 'empty';
-  if (hasIncompletePartCostData(item)) return 'neutral';
-  if (item.hasSubComponents) return getToneForRate(item.derived?.shopRate || 0);
-  return getToneForRate(item.derived?.shopRate || 0);
+function getRateState(item: PartsListRow) {
+  if (!item.price) return 'none';
+  if (hasIncompletePartCostData(item)) return 'incomplete';
+  return 'rate';
 }
 
+function getRateStructure(item: PartsListRow) {
+  if (item.hasSubComponents) return 'assembly';
+  if (item.isSubComponent) return 'subcomponent';
+  return null;
+}
+
+/** Hover text for what the pill can't say; the rate itself is already on the pill. */
 function getRateSwatchTitle(item: PartsListRow) {
-  if (!item.price) return 'No rate';
+  if (!item.price) return 'No price';
   if (item.hasSubComponents && item.derived?.hasIncompleteSubComponentCosts)
     return 'Assembly has nested subcomponents with missing cost inputs';
-  if (item.hasSubComponents)
-    return item.derived?.shopRate ? `$${item.derived.shopRate.toFixed(2)}` : 'No rate';
   if (hasIncompletePartCostData(item)) return 'Price set with missing cost inputs';
-  return item.derived?.shopRate ? `$${item.derived.shopRate.toFixed(2)}` : 'No rate';
+  if (item.hasSubComponents) return 'Assembly';
+  if (item.isSubComponent) return 'Subcomponent';
+  return undefined;
 }
 
 function openPart(event: unknown, { item }: { item: PartsListRow }) {
@@ -618,67 +642,30 @@ function areFilterQueriesEqual(
   cursor: zoom-in;
 }
 
-.rate-swatch-cell {
+.rate-pill-cell {
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
+.rate-pill-cell__pill {
+  cursor: pointer;
+}
+
+.rate-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.rate-header__help {
+  cursor: help;
+  opacity: 0.6;
+}
+
 .highlighted {
   background: rgba(var(--v-theme-on-surface), 0.06);
-}
-
-.rate-swatch {
-  width: 30px;
-  height: 18px;
-  border-radius: 6px;
-  display: inline-block;
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  background: currentColor;
-  box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.6);
-}
-
-.rate-swatch--empty {
-  background: white;
-}
-
-.rate-swatch--neutral {
-  color: rgb(156, 163, 175);
-}
-
-.rate-swatch--subcomponent {
-  background: linear-gradient(
-    135deg,
-    rgba(148, 163, 184, 0.92) 0%,
-    rgba(148, 163, 184, 0.92) 46%,
-    rgba(255, 255, 255, 0.98) 46%,
-    rgba(255, 255, 255, 0.98) 54%,
-    currentColor 54%,
-    currentColor 100%
-  );
-}
-
-.rate-swatch--empty.rate-swatch--subcomponent {
-  color: white;
-}
-
-.rate-swatch--assembly::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(0, 0, 0, 0.18) 0px,
-      rgba(0, 0, 0, 0.18) 3px,
-      rgba(255, 255, 255, 0.06) 3px,
-      rgba(255, 255, 255, 0.06) 6px
-    ),
-    linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
-  pointer-events: none;
 }
 
 .parts-sub-toggle {

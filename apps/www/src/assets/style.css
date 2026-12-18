@@ -29,6 +29,15 @@ body,
   background-color: rgba(var(--v-theme-on-surface), 0.09);
 }
 
+/* Pinned cells keep a solid background so scrolled cells don't show through; tint it too so
+   the hover reaches across the whole row. */
+.v-data-table__tr:hover > .v-data-table-column--fixed {
+  background-image: linear-gradient(
+    rgba(var(--v-theme-on-surface), 0.09),
+    rgba(var(--v-theme-on-surface), 0.09)
+  );
+}
+
 .v-card-title .v-btn {
   font-size: 0.875rem;
 }
@@ -60,26 +69,6 @@ body,
 
 .rate-chip.rate-chip--rateOk {
   background-color: rgba(var(--v-theme-rateOk), 0.18);
-}
-
-.rate-swatch--rateLow {
-  color: rgb(var(--v-theme-rateLow));
-}
-
-.rate-swatch--rateWarn {
-  color: rgb(var(--v-theme-rateWarn));
-}
-
-.rate-swatch--rateOk {
-  color: rgb(var(--v-theme-rateOk));
-}
-
-.rate-swatch--rateGood {
-  color: rgb(var(--v-theme-rateGood));
-}
-
-.rate-swatch--rateTurbo {
-  color: rgb(var(--v-theme-rateTurbo));
 }
 
 .rate-threshold-slider .v-slider-track__background {
@@ -182,4 +171,18 @@ body,
   --hover-card-border: rgba(var(--v-theme-primary), 0.9);
   --hover-card-ink: rgb(var(--v-theme-on-primary));
   --hover-card-ink-soft: rgba(var(--v-theme-on-primary), 0.82);
+}
+
+/* Vuetify sizes v-container by the window width and ignores the side menu, so laptops
+   (1145-1544px windows) got a 1000px page with wide empty margins. Fill the content
+   area instead, up to a cap that keeps lines readable on big monitors. */
+.v-main .v-container:not(.v-container--fluid) {
+  max-width: 1600px;
+}
+
+/* Some views are one page-level card. In dark mode the card surface is lighter than the
+   app background, so a short page showed a seam where the card ended. Let the card
+   reach the bottom of the window. */
+.v-main > .v-card {
+  min-height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
 }

@@ -160,6 +160,7 @@ export const usePartStore = defineStore('parts', () => {
         department: operation.department || null,
         time: operation.noCycleTime ? 0 : Math.max(0, Number(operation.time) || 0),
         noCycleTime: Boolean(operation.noCycleTime),
+        partsPerCount: Math.max(1, Math.floor(Number(operation.partsPerCount) || 1)),
       })),
       additionalCosts: (part.additionalCosts || []).map((cost) => ({
         name: cost.name,

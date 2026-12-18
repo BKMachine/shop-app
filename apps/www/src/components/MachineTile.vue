@@ -6,7 +6,11 @@
     <div class="header">
       <div>
         <span class="machine-name">{{ data.name }}</span>
-        <span v-if="isOnline && data.source === 'focas' && rapid" class="rapid-chip">
+        <span
+          v-if="isOnline && data.source === 'focas' && rapid"
+          class="rapid-chip"
+          title="Rapid override"
+        >
           {{ rapid }}
         </span>
       </div>
@@ -46,13 +50,14 @@
                         { 'extra-jobs-chip--incomplete': anyJobHasIncompleteData },
                       ]"
                     >
-                      +{{ jobs.length }}
+                      {{ jobs.length }}
+                      jobs
                     </span>
                   </template>
                   <div class="other-jobs-menu">
                     <div class="other-jobs-menu__title">Jobs on this machine</div>
                     <div
-                      v-for="(job, index) in jobs"
+                      v-for="(job, index) in sortedJobs"
                       :key="job.jobId ?? `${props.data.id}-job-${index}`"
                       :class="['job-row', { 'job-row--incomplete': job.partHasIncompleteData }]"
                       :title="job.partHasIncompleteData ? 'Part needs more cost data' : undefined"
@@ -68,6 +73,11 @@
                         </RouterLink>
                         <span v-else class="job-row__value">---</span>
                       </span>
+                      <template v-if="job.op != null">
+                        <span class="job-row__separator">|</span>
+                        <span class="job-row__label">Op:</span>
+                        <span class="job-row__value">{{ job.op }}</span>
+                      </template>
                       <span class="job-row__separator">|</span>
                       <span class="job-row__label">Part:</span>
                       <RouterLink
@@ -137,7 +147,7 @@
                 :last-cycle="data.state.lastCycle"
                 :macro-timer="hasMacroTimer ? macroTimer : undefined"
               />
-              <div>{{ timerText }}</div>
+              <div title="Time since the tile last changed color">{{ timerText }}</div>
             </div>
             <!-- <div v-if="data.state.lastOperatorTime" :class="{ 'long-change': longChange }">
               Change Time: {{ lastOperatorIdle }}
@@ -242,6 +252,15 @@ function partText(job: Pick<MachineJobSummary, 'partNumber' | 'partSummary'>) {
 
 const jobs = computed(() => {
   return props.data.jobs ?? [];
+});
+
+/** The jobs menu lists by job number, then op, so ops of one job sit together in order. */
+const sortedJobs = computed(() => {
+  const order = (value: number | null | undefined) => value ?? Number.MAX_SAFE_INTEGER;
+  return [...jobs.value].sort(
+    (left, right) =>
+      order(left.jobNumber) - order(right.jobNumber) || order(left.op) - order(right.op),
+  );
 });
 
 const hasMultipleJobs = computed(() => {
@@ -356,8 +375,9 @@ const status = computed(() => {
 const rapid = computed(() => {
   if (props.data.source === 'focas') {
     switch (props.data.state.rapid) {
+      // Full rapid is the normal setting, so only a reduced rapid gets a chip.
       case 0:
-        return '100%';
+        return '';
       case 1:
         return '50%';
       case 2:

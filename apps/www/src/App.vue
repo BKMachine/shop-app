@@ -4,7 +4,8 @@
       <v-app-bar-nav-icon @click.stop="toggleDrawer" />
       <v-app-bar-title>
         <v-avatar class="pointer" size="48" @click="router.push({ name: 'home' })">
-          <v-img src="@/assets/img/bk_logo.png" />
+          <!-- No fade-in: in a background tab the fade never runs and the logo stays blank. -->
+          <v-img eager src="@/assets/img/bk_logo.png" :transition="false" />
         </v-avatar>
         BK Machine
       </v-app-bar-title>
@@ -75,6 +76,17 @@
               <v-list-item
                 v-if="isAdmin"
                 link
+                prepend-icon="mdi-clipboard-check-outline"
+                :to="{ name: 'review' }"
+              >
+                Review
+                <template v-if="openReviewCount" #append>
+                  <v-badge color="warning" :content="openReviewCount" inline />
+                </template>
+              </v-list-item>
+              <v-list-item
+                v-if="isAdmin"
+                link
                 prepend-icon="mdi-floor-plan"
                 :to="{ name: 'shopMap' }"
               >
@@ -95,7 +107,14 @@
             variant="text"
             @click="devOpen = !devOpen"
           >
-            <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
+            <v-badge
+              color="warning"
+              dot
+              :model-value="isAdmin && !devOpen && openReviewCount > 0"
+              title="Items waiting for review"
+            >
+              <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
+            </v-badge>
           </v-btn>
         </template>
         <v-list-item link prepend-icon="mdi-calculator" :to="{ name: 'calculator' }">
@@ -152,6 +171,7 @@ import {
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
 import { canViewReports, currentDeviceReady, deviceState } from '@/state/device';
+import { followReviewCount, openReviewCount } from '@/state/reviews';
 import { useJobScanDestination } from '@/state/scannerSettings';
 import { useCustomerStore } from '@/stores/customer_store';
 import { useMaterialsStore } from '@/stores/materials_store';
@@ -259,11 +279,11 @@ const themeToggleLabel = computed(() => {
 });
 
 const scanReadyColor = computed(() => {
-  return isAppScanReady.value ? 'success' : 'error';
+  return isAppScanReady.value ? 'success' : 'grey';
 });
 
 const scanReadyLabel = computed(() => {
-  return isAppScanReady.value ? 'Ready to scan' : 'Not ready to scan';
+  return isAppScanReady.value ? 'Ready to scan' : 'Not ready to scan: click in the app first';
 });
 
 function toggleTheme() {
@@ -372,6 +392,9 @@ const showDev = computed<boolean>(() => {
 const isLan = computed<boolean>(() => Boolean(deviceState.current?.isLan));
 
 const isAdmin = computed<boolean>(() => Boolean(deviceState.current?.isAdmin));
+
+// Only admins can see or act on the review queue.
+watch(isAdmin, (admin) => admin && followReviewCount(), { immediate: true });
 
 /** Pages such as wall displays that show without the app bar and menu. */
 const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.bare));

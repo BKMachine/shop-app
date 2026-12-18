@@ -51,6 +51,7 @@ export interface PartsRanRow {
   /** The machine's name and department when it last counted a part that day. */
   name: string;
   department: string;
+  /** The parts ran: the day's count, with counts that stand for several parts counted as those. */
   count: number;
   /** Dollars, from the tasks open as the parts ran. */
   value: number;
@@ -162,7 +163,7 @@ from(bucket: ${bucket})
  * those it knows it for. Each only goes up in a day, so what it went up by is what ran; a drop is
  * it starting over, after which all of it ran.
  */
-function buildPartsRanChangesQuery(start: Date, stop: Date): ParameterizedQuery {
+export function buildPartsRanChangesQuery(start: Date, stop: Date): ParameterizedQuery {
   const lookback = new Date(start.valueOf() - LOOKBACK_MS);
   return flux`import "timezone"
 
@@ -219,16 +220,21 @@ export async function getPartsRan(from: string, to: string): Promise<PartsRanRow
 
   const counted = countedParts(changes);
   const tasked = new Map<string, number>();
+  const extra = new Map<string, number>();
   for (const [entry, valued] of valueCountedParts(counted, spans)) {
-    const row = rows.get(`${localDay(entry.at)} ${entry.machineId}`);
+    const key = `${localDay(entry.at)} ${entry.machineId}`;
+    const row = rows.get(key);
     if (!row) continue;
     row.value += valued.value;
     mergeJobParts(row.jobs, valued.jobs);
-    tasked.set(`${row.day} ${row.id}`, (tasked.get(`${row.day} ${row.id}`) ?? 0) + valued.parts);
+    tasked.set(key, (tasked.get(key) ?? 0) + valued.parts);
+    extra.set(key, (extra.get(key) ?? 0) + valued.extraParts);
   }
 
   return [...rows.entries()].map(([key, row]) => ({
     ...row,
+    // Counts that stand for several parts each are counted as those parts.
+    count: row.count + (extra.get(key) ?? 0),
     value: toCents(row.value),
     // The day's count is what holds, as a change missed in between still shows in it.
     unmatched: Math.max(0, row.count - (tasked.get(key) ?? 0)),
@@ -241,7 +247,7 @@ export async function getPartsRan(from: string, to: string): Promise<PartsRanRow
 }
 
 /** The rows of the changes query as what ran in each 15 minutes, its fields put together. */
-function countedParts(changes: Record<string, unknown>[]): CountedParts[] {
+export function countedParts(changes: Record<string, unknown>[]): CountedParts[] {
   const byWindow = new Map<string, CountedParts>();
   for (const row of changes) {
     const at = Date.parse(String(row._time)) + VALUE_WINDOW_MS / 2;

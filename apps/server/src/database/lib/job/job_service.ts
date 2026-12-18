@@ -582,6 +582,7 @@ async function listMachineDashboard(): Promise<MachineJobDashboardResponse> {
           priority: activeEntry.job.priority ?? 'normal',
           taskId: activeEntry.task.id,
           taskStartedAt: currentRunStartedAt(activeEntry.task),
+          taskOp: activeEntry.task.op ?? null,
           jobId: activeEntry.job._id,
           jobNumber: activeEntry.job.jobNumber,
           qty: activeEntry.job.qty,

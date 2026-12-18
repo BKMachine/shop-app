@@ -12,6 +12,7 @@ import PhotoView from '@/views/PhotoView.vue';
 import PartsView from '@/views/parts/PartsView.vue';
 import PartView from '@/views/parts/PartView.vue';
 import ReportsView from '@/views/ReportsView.vue';
+import ReviewView from '@/views/ReviewView.vue';
 import ScheduleView from '@/views/ScheduleView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 import ShipmentArchiveView from '@/views/ShipmentArchiveView.vue';
@@ -162,6 +163,13 @@ const router = createRouter({
       name: 'reports',
       component: ReportsView,
       meta: { reportsOnly: true },
+    },
+    {
+      // Approves changes the app suggests to routings and the like, so only for admins.
+      path: '/review',
+      name: 'review',
+      component: ReviewView,
+      meta: { adminOnly: true },
     },
     {
       path: '/activity',

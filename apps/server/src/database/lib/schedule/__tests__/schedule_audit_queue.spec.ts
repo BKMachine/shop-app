@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { jest } from '@jest/globals';
 import { createScheduleAuditQueue, type QueuedScheduleChange } from '../schedule_audit_queue.js';
 
 type Booking = { _id: string; job: string; start: string; days: number };

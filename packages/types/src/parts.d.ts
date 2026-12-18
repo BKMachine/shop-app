@@ -63,6 +63,11 @@ declare global {
     time: number;
     /** Op that is not costed with a cycle time (inspection, deburr, outside process...). */
     noCycleTime?: boolean;
+    /**
+     * Parts each step of the machine's part counter stands for on this op, such as a program that
+     * counts once a cycle on a fixture holding several. 1 when unset.
+     */
+    partsPerCount?: number;
   }
 
   interface AdditionalCost {

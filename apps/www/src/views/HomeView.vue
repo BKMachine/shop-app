@@ -3,6 +3,16 @@
     <img alt="BK Machine logo" class="home-view__logo" :src="logo" />
 
     <div class="scan-stage-shell">
+      <!-- Scans only reach the app while its window has focus; clicking anywhere gives it focus back. -->
+      <button
+        v-if="!isAppScanReady"
+        class="scan-stage-shell__focus-prompt"
+        type="button"
+        @click="focusForScanning"
+      >
+        <v-icon icon="mdi-cursor-default-click-outline" size="18" />
+        Click here to scan
+      </button>
       <div
         :aria-label="isAppScanReady ? 'Ready to scan' : 'Not ready to scan'"
         class="scan-stage"
@@ -23,6 +33,72 @@
                 <h2 class="machine-section__title">Machines In Process</h2>
               </div>
               <div class="machine-section__header-actions">
+                <v-menu location="bottom end">
+                  <template #activator="{ props: legendProps }">
+                    <v-btn
+                      v-bind="legendProps"
+                      aria-label="What the card colors and icons mean"
+                      class="text-medium-emphasis"
+                      density="comfortable"
+                      icon
+                      size="small"
+                      title="What the card colors and icons mean"
+                      variant="text"
+                    >
+                      <v-icon icon="mdi-help-circle-outline" size="22" />
+                    </v-btn>
+                  </template>
+
+                  <v-card class="card-legend" max-width="340">
+                    <v-card-title class="card-legend__title">Card legend</v-card-title>
+                    <v-card-text class="card-legend__body">
+                      <p class="card-legend__heading">Border color: due date</p>
+                      <ul class="card-legend__list">
+                        <li v-for="entry in DUE_LEGEND" :key="entry.className">
+                          <span class="card-legend__swatch" :class="entry.className" />
+                          {{ entry.label }}
+                        </li>
+                      </ul>
+                      <p class="card-legend__heading">Markers</p>
+                      <ul class="card-legend__list">
+                        <li>
+                          <span class="card-legend__swatch card-legend__swatch--dashed" />
+                          Dashed border: the part is missing a price, cycle times or material
+                        </li>
+                        <li>
+                          <v-icon
+                            class="card-legend__icon card-legend__icon--stale"
+                            icon="mdi-calendar-clock-outline"
+                            size="18"
+                          />
+                          Stale due date: more than {{ STALE_DUE_DAYS }} days past while the job
+                          still runs, so it probably needs updating
+                        </li>
+                        <li>
+                          <v-icon class="card-legend__icon" icon="mdi-calendar-alert" size="18" />
+                          Running a different job than the schedule has on this machine today
+                        </li>
+                      </ul>
+                    </v-card-text>
+                  </v-card>
+                </v-menu>
+                <v-btn
+                  :aria-label="idleTimerLabel"
+                  :aria-pressed="idleHomeRedirectEnabled"
+                  :class="{ 'text-medium-emphasis': !idleHomeRedirectEnabled }"
+                  :color="idleHomeRedirectEnabled ? 'primary' : undefined"
+                  density="comfortable"
+                  icon
+                  size="small"
+                  :variant="idleHomeRedirectEnabled ? 'tonal' : 'text'"
+                  @click="idleHomeRedirectEnabled = !idleHomeRedirectEnabled"
+                >
+                  <v-icon
+                    :icon="idleHomeRedirectEnabled ? 'mdi-timer-outline' : 'mdi-timer-off-outline'"
+                    size="22"
+                  />
+                  <v-tooltip activator="parent" location="bottom">{{ idleTimerLabel }}</v-tooltip>
+                </v-btn>
                 <v-menu :close-on-content-click="false" location="bottom end">
                   <template #activator="{ props: activatorProps }">
                     <v-badge
@@ -93,18 +169,19 @@
                   label="Sort by"
                   variant="outlined"
                 />
-                <v-chip color="success" size="small" variant="flat">
+                <v-chip color="green-darken-3" size="small" variant="flat">
                   {{ runningSummaryText }}
                 </v-chip>
                 <button
                   v-if="!idlePanelOpen"
                   :aria-expanded="idlePanelOpen"
-                  :aria-label="'Show not in progress panel'"
                   class="idle-machine-strip__toggle idle-machine-strip__toggle--header"
+                  title="Show machines that aren't running a job"
                   type="button"
                   @click="idlePanelOpen = true"
                 >
-                  &lt;
+                  <v-icon icon="mdi-chevron-left" size="18" />
+                  Not In Process
                 </button>
               </div>
             </div>
@@ -169,6 +246,7 @@
                         class="machine-card__image"
                         contain
                         :src="partImages.resolve(item.machine.partId, item.machine.partImage)"
+                        :transition="false"
                       />
                     </div>
 
@@ -182,14 +260,11 @@
                         </div>
                         <div class="machine-card__meta-block machine-card__meta-block--due">
                           <span class="machine-card__meta-label">Due</span>
-                          <v-chip
+                          <JobDueChip
                             v-if="item.machine.dueDate"
-                            :color="dueDateColor(item.machine.dueDate)"
+                            :due-date="item.machine.dueDate"
                             size="small"
-                            variant="tonal"
-                          >
-                            {{ formatRelativeDate(item.machine.dueDate) }}
-                          </v-chip>
+                          />
                           <span
                             v-else
                             class="machine-card__meta-value machine-card__meta-value--empty"
@@ -243,10 +318,11 @@
               :aria-expanded="idlePanelOpen"
               :aria-label="'Hide not in progress panel'"
               class="idle-machine-strip__toggle"
+              title="Hide the Not In Process panel"
               type="button"
               @click="idlePanelOpen = false"
             >
-              &gt;
+              <v-icon icon="mdi-chevron-right" size="18" />
             </button>
             <div v-if="idlePanelOpen" class="idle-machine-strip__header">
               <h3 class="idle-machine-strip__title">Not In Process</h3>
@@ -259,7 +335,9 @@
             <div v-if="idlePanelOpen" class="idle-machine-strip__body">
               <div v-if="loading" class="idle-machine-strip__state">Loading machines...</div>
               <div v-else-if="!idleMachines.length" class="idle-machine-strip__state">
-                <v-chip color="success" size="small" variant="flat">All machines active</v-chip>
+                <v-chip color="green-darken-3" size="small" variant="flat"
+                  >All machines active</v-chip
+                >
               </div>
               <div v-else class="idle-machine-strip__chips">
                 <v-chip
@@ -277,14 +355,6 @@
         </div>
       </div>
 
-      <v-checkbox
-        v-model="idleHomeRedirectEnabled"
-        class="scan-stage-shell__checkbox scan-stage-shell__checkbox--idle"
-        color="primary"
-        hide-details
-        label="Idle Timer"
-      />
-
       <div v-if="loadFailed" class="scan-stage-shell__error">Unable to load machine dashboard.</div>
     </div>
   </div>
@@ -294,13 +364,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 import logo from '@/assets/img/bk_logo.png';
+import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
-import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
+import { dueDateColor, STALE_DUE_DAYS } from '@/lib/job_dates';
 import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
 import { isAppScanReady, useIdleHomeRedirectEnabled } from '@/state/app_focus';
+
+function focusForScanning() {
+  window.focus();
+}
+
 import { usePartImagesStore } from '@/stores/part_images_store';
 
 const partImages = usePartImagesStore();
@@ -326,6 +402,11 @@ type ActiveMachineListItem =
 const theme = useTheme();
 const isDarkTheme = computed(() => theme.global.current.value.dark);
 const idleHomeRedirectEnabled = useIdleHomeRedirectEnabled;
+const idleTimerLabel = computed(() =>
+  idleHomeRedirectEnabled.value
+    ? 'Idle timer on: returns to Home after 5 minutes without use'
+    : 'Idle timer off: stays on the current page',
+);
 const loading = ref(false);
 const loadFailed = ref(false);
 const hasLoadedDashboard = ref(false);
@@ -518,6 +599,18 @@ function normalizeMachineDueDate(value: string | Date | null | undefined) {
   const time = parsed.getTime();
   return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
 }
+
+// Matches machineCardDueDateClass and dueDateColor's thresholds.
+const DUE_LEGEND = [
+  { className: 'machine-card--due-success', label: 'Due in more than 14 days' },
+  { className: 'machine-card--due-warning', label: 'Due within 14 days' },
+  { className: 'machine-card--due-error', label: 'Overdue' },
+  { className: 'machine-card--due-severe', label: `Overdue by 14 to ${STALE_DUE_DAYS - 1} days` },
+  {
+    className: 'machine-card--due-default',
+    label: `No due date, or one more than ${STALE_DUE_DAYS} days past`,
+  },
+];
 
 function machineCardDueDateClass(value: string | Date | null | undefined) {
   const color = dueDateColor(value);
@@ -753,22 +846,6 @@ watch(includedDepartmentKeys, (value) => {
   overflow: hidden;
 }
 
-.scan-stage-shell__checkbox {
-  position: absolute;
-  top: 24px;
-  right: 28px;
-  z-index: 3;
-  /* background: rgba(255, 255, 255, 0.74); */
-  padding: 2px 10px;
-  border-radius: 999px;
-  /* backdrop-filter: blur(4px); */
-}
-
-.scan-stage-shell__checkbox--idle {
-  top: auto;
-  bottom: 22px;
-}
-
 .scan-stage-shell__error {
   position: absolute;
   right: 28px;
@@ -940,6 +1017,56 @@ watch(includedDepartmentKeys, (value) => {
   --machine-card-accent: rgba(67, 160, 71, 0.95);
 }
 
+.card-legend__title {
+  font-size: 1rem;
+  padding-bottom: 0;
+}
+
+.card-legend__heading {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.card-legend__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.card-legend__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-legend__swatch {
+  flex: none;
+  width: 26px;
+  height: 18px;
+  border: 2px solid var(--machine-card-accent, rgba(117, 117, 117, 0.85));
+  border-radius: 5px;
+}
+
+.card-legend__icon--stale {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.card-legend__swatch--dashed {
+  border-color: rgba(156, 163, 175, 0.95);
+  border-style: dashed;
+}
+
+.card-legend__icon {
+  flex: none;
+  width: 26px;
+  color: rgb(var(--v-theme-warning));
+}
+
 .machine-card--incomplete {
   --machine-card-border: rgba(156, 163, 175, 0.95);
   border-style: dashed;
@@ -998,7 +1125,8 @@ watch(includedDepartmentKeys, (value) => {
   height: 40px;
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.72);
+  /* Part photos have white backgrounds, so a white tile makes them look whole. */
+  background: #fff;
   border: 1px solid var(--home-thumb-border);
   cursor: zoom-in;
   transition:
@@ -1013,10 +1141,15 @@ watch(includedDepartmentKeys, (value) => {
   height: 100%;
 }
 
+.v-theme--dark .machine-card__image-wrap {
+  filter: brightness(0.85);
+}
+
 .machine-card__image-wrap:hover {
   z-index: 2;
   transform: scale(4.25);
-  background: rgba(255, 255, 255, 0.98);
+  filter: none;
+  background: #fff;
   box-shadow: 0 16px 28px rgba(0, 0, 0, 0.2);
   border-color: var(--home-thumb-border-hover);
 }
@@ -1145,6 +1278,12 @@ watch(includedDepartmentKeys, (value) => {
 
 .idle-machine-strip__toggle--header {
   flex: 0 0 auto;
+  gap: 2px;
+  width: auto;
+  padding: 0 12px 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .idle-machine-strip__toggle:focus-visible {
@@ -1222,7 +1361,9 @@ watch(includedDepartmentKeys, (value) => {
   min-width: 64px;
   height: 10%;
   min-height: 46px;
-  border-color: inherit;
+  /* The frame color goes only to the corners. As a text color on .scan-stage it leaked into every
+     card chip that inherits its color. */
+  border-color: var(--scan-stage-color);
   border-style: solid;
   border-width: 0;
   pointer-events: none;
@@ -1261,27 +1402,58 @@ watch(includedDepartmentKeys, (value) => {
 }
 
 .scan-stage--ready {
-  color: rgb(46, 160, 67);
+  --scan-stage-color: rgb(46, 160, 67);
   box-shadow:
     0 0 0 6px rgba(46, 160, 67, 0.16),
     0 18px 48px var(--home-stage-shadow),
     inset 0 0 0 1px var(--home-stage-highlight);
 }
 
+/* Grey, not red: being out of focus isn't an alarm, and red stays free for real ones. */
 .scan-stage--not-ready {
-  color: rgb(198, 40, 40);
+  --scan-stage-color: rgb(140, 140, 140);
   box-shadow:
-    0 0 0 6px rgba(198, 40, 40, 0.14),
+    0 0 0 6px rgba(140, 140, 140, 0.14),
     0 18px 48px var(--home-stage-shadow),
     inset 0 0 0 1px var(--home-stage-highlight);
 }
 
 .v-theme--dark .scan-stage--ready {
-  color: #81c784;
+  --scan-stage-color: #81c784;
 }
 
 .v-theme--dark .scan-stage--not-ready {
-  color: #ef9a9a;
+  --scan-stage-color: #9e9e9e;
+}
+
+/* Sits on the top edge of the frame, like a label on it. */
+.scan-stage-shell__focus-prompt {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.24);
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.scan-stage-shell__focus-prompt:hover {
+  border-color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.scan-stage-shell__focus-prompt:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 
 @media (max-width: 900px) {
@@ -1310,13 +1482,15 @@ watch(includedDepartmentKeys, (value) => {
     border-bottom-right-radius: 10px;
   }
 
+  /* minmax(0, 1fr), not 1fr: a plain 1fr column grows to its widest content (the header
+     controls), which pushed the cards off the right edge on phones. */
   .scan-stage__content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     min-height: calc(100dvh - 84px);
   }
 
   .scan-stage__content--idle-collapsed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .machine-section {
@@ -1324,7 +1498,12 @@ watch(includedDepartmentKeys, (value) => {
   }
 
   .machine-cards-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .machine-section__header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .machine-card__body {
@@ -1370,16 +1549,6 @@ watch(includedDepartmentKeys, (value) => {
   .machine-section__header {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .scan-stage-shell__checkbox {
-    top: 18px;
-    right: 18px;
-  }
-
-  .scan-stage-shell__checkbox--preview {
-    top: auto;
-    bottom: 18px;
   }
 
   .scan-stage__corner {

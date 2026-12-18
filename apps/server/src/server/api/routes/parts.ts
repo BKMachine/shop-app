@@ -22,6 +22,7 @@ const PartRoutingOperationSchema = z.strictObject({
   department: z.union([mongoObjectId, z.literal(ROUTING_OTHER_DEPARTMENT)]).nullable(),
   time: z.number().nonnegative(),
   noCycleTime: z.boolean().optional(),
+  partsPerCount: z.number().int().min(1).optional(),
 });
 
 const PartAdditionalCostSchema = z.strictObject({

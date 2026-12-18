@@ -1,0 +1,295 @@
+import logger from '../../../logger.js';
+import HttpError from '../../../server/middleware/httpError.js';
+import { emit } from '../../../server/sockets.js';
+import Part from '../part/part_model.js';
+import PartService from '../part/part_service.js';
+import {
+  cycleTimeData,
+  cycleTimeKey,
+  cycleTimeTitle,
+  type OpCycleTimes,
+  planCycleTimeReview,
+} from './review_cycle_times.js';
+import Review, { type ReviewDoc } from './review_model.js';
+
+/** The days of machine time a cycle time review is judged from. */
+const CYCLE_TIME_DAYS = 14;
+const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+/** After the server starts, so a restart loop doesn't hammer the status app. */
+const FIRST_REFRESH_MS = 60 * 1000;
+const STATUS_TIMEOUT_MS = 60 * 1000;
+
+let refreshTimer: NodeJS.Timeout | undefined;
+let firstTimer: NodeJS.Timeout | undefined;
+
+interface ResolvingDevice {
+  deviceId: string;
+  displayName: string;
+}
+
+function toItem(doc: ReviewDoc): ReviewItem {
+  const object = doc.toObject();
+  return {
+    _id: doc._id.toString(),
+    key: object.key,
+    kind: object.kind,
+    status: object.status,
+    source: object.source,
+    title: object.title,
+    data: object.data as CycleTimeReviewData,
+    resolution: (object.resolution as CycleTimeResolution | null) ?? null,
+    createdAt: object.createdAt.toISOString(),
+    updatedAt: object.updatedAt.toISOString(),
+    seenAt: object.seenAt.toISOString(),
+    resolvedAt: object.resolvedAt?.toISOString() ?? null,
+    resolvedByDisplayName: object.resolvedByDisplayName ?? null,
+  };
+}
+
+/** Tells open pages the queue changed, so they reload it and the menu's count. */
+function announce(): void {
+  emit('reviews');
+}
+
+/** The id of the part a review is about, if it is about one. */
+function partIdOf(item: ReviewItem): string | null {
+  const partId = (item.data as { partId?: unknown }).partId;
+  return typeof partId === 'string' && partId ? partId : null;
+}
+
+/** Adds the part each review is about, so the page can show it beside the review. */
+async function withParts(items: ReviewItem[]): Promise<ReviewItem[]> {
+  const ids = [...new Set(items.map(partIdOf).filter((id): id is string => !!id))];
+  if (!ids.length) return items;
+  const parts = await Part.find(
+    { _id: { $in: ids } },
+    { part: 1, revision: 1, description: 1, customer: 1, img: 1, price: 1, derived: 1 },
+  )
+    .populate<{ customer: { name?: string } | null }>('customer', 'name')
+    .lean();
+  const byId = new Map(
+    parts.map((part): [string, ReviewPart] => [
+      part._id.toString(),
+      {
+        _id: part._id.toString(),
+        part: part.part,
+        revision: part.revision ?? '',
+        description: part.description ?? '',
+        customer: part.customer?.name ?? '',
+        img: part.img ?? '',
+        price: Number(part.price) || 0,
+        shopRate: Number(part.derived?.shopRate) || 0,
+      },
+    ]),
+  );
+  return items.map((item) => {
+    const partId = partIdOf(item);
+    return partId ? { ...item, part: byId.get(partId) ?? null } : item;
+  });
+}
+
+/** Open reviews, most counts first, or the closed ones, latest first. */
+async function list(status: 'open' | 'closed'): Promise<ReviewItem[]> {
+  if (status === 'open') {
+    const docs = await Review.find({ status: 'open' }).sort({ 'data.counts': -1, updatedAt: -1 });
+    return withParts(docs.map(toItem));
+  }
+  const docs = await Review.find({ status: { $ne: 'open' } })
+    .sort({ resolvedAt: -1, updatedAt: -1 })
+    .limit(100);
+  return withParts(docs.map(toItem));
+}
+
+function countOpen(): Promise<number> {
+  return Review.countDocuments({ status: 'open' });
+}
+
+async function findOpen(id: string): Promise<ReviewDoc> {
+  const doc = await Review.findById(id);
+  if (!doc) throw new HttpError(404, 'Review not found.');
+  if (doc.status !== 'open') throw new HttpError(409, 'This review has already been closed.');
+  return doc;
+}
+
+function close(
+  doc: ReviewDoc,
+  status: Exclude<ReviewStatus, 'open'>,
+  device: ResolvingDevice | null,
+  resolution: unknown = null,
+): void {
+  doc.status = status;
+  doc.resolvedAt = new Date();
+  doc.resolvedByDeviceId = device?.deviceId ?? null;
+  doc.resolvedByDisplayName = device?.displayName ?? null;
+  doc.resolution = resolution;
+  const data = doc.data as Partial<CycleTimeReviewData>;
+  doc.resolvedAtValue = data.minutesPerCount ?? null;
+}
+
+/**
+ * Puts a cycle time review into its part's routing: the op's minutes a part, how many parts each
+ * count stands for, or both. The part is saved as any edit is, so its costs follow and it is
+ * audited.
+ */
+async function applyCycleTime(
+  id: string,
+  change: CycleTimeResolution,
+  device: ResolvingDevice,
+): Promise<ReviewItem> {
+  if (change.minutes === undefined && change.partsPerCount === undefined) {
+    throw new HttpError(400, 'Give the minutes, the parts a count, or both.');
+  }
+  const doc = await findOpen(id);
+  const data = doc.data as CycleTimeReviewData;
+  const part = await PartService.findById(data.partId);
+  if (!part) throw new HttpError(404, 'The part is gone.');
+  const routing = part.routing ?? [];
+  const index = routing.findIndex((operation) => String(operation._id) === data.routingId);
+  if (index < 0) throw new HttpError(409, 'The op is no longer on the part’s routing.');
+
+  const operation = { ...routing[index] } as RoutingOperation;
+  if (change.minutes !== undefined) {
+    operation.time = change.minutes;
+    operation.noCycleTime = false;
+  }
+  if (change.partsPerCount !== undefined) operation.partsPerCount = change.partsPerCount;
+  const nextRouting = routing.map((entry, at) => (at === index ? operation : entry));
+  await PartService.update({ ...part, routing: nextRouting }, device.deviceId, {
+    preserveManagedMediaFields: true,
+  });
+
+  close(doc, 'applied', device, change);
+  await doc.save();
+  announce();
+  return toItem(doc);
+}
+
+async function dismiss(id: string, device: ResolvingDevice): Promise<ReviewItem> {
+  const doc = await findOpen(id);
+  close(doc, 'dismissed', device);
+  await doc.save();
+  announce();
+  return toItem(doc);
+}
+
+/** Opens a closed review again, such as one dismissed by mistake. */
+async function reopen(id: string): Promise<ReviewItem> {
+  const doc = await Review.findById(id);
+  if (!doc) throw new HttpError(404, 'Review not found.');
+  doc.status = 'open';
+  doc.resolvedAt = null;
+  doc.resolvedByDeviceId = null;
+  doc.resolvedByDisplayName = null;
+  doc.resolution = null;
+  doc.resolvedAtValue = null;
+  await doc.save();
+  announce();
+  return toItem(doc);
+}
+
+async function fetchCycleTimes(baseUrl: string): Promise<OpCycleTimes[]> {
+  const url = new URL('api/stats/cycle-times', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
+  url.searchParams.set('days', String(CYCLE_TIME_DAYS));
+  const response = await fetch(url, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`the status app answered ${response.status}`);
+  const body = (await response.json()) as { ops?: OpCycleTimes[] };
+  return Array.isArray(body.ops) ? body.ops : [];
+}
+
+/** Brings the cycle time reviews up to date with what the machines have taken lately. */
+async function refreshCycleTimes(): Promise<ReviewRefreshResult> {
+  const baseUrl = process.env.STATUS_API_URL;
+  if (!baseUrl)
+    throw new HttpError(503, 'STATUS_API_URL is not set, so cycle times can’t be read.');
+  const ops = await fetchCycleTimes(baseUrl);
+  const result: ReviewRefreshResult = { created: 0, updated: 0, reopened: 0, resolved: 0 };
+  const now = new Date();
+
+  const existing = await Review.find({ key: { $in: ops.map(cycleTimeKey) } });
+  const byKey = new Map(existing.map((doc) => [doc.key, doc]));
+  for (const op of ops) {
+    const key = cycleTimeKey(op);
+    const doc = byKey.get(key) ?? null;
+    const plan = planCycleTimeReview(doc, op);
+    if (plan === 'none') continue;
+
+    if (plan === 'create') {
+      await Review.create({
+        key,
+        kind: 'cycle-time',
+        source: 'machine-status',
+        title: cycleTimeTitle(op),
+        data: cycleTimeData(op),
+        seenAt: now,
+      });
+      result.created++;
+      continue;
+    }
+    if (!doc) continue;
+
+    if (plan === 'resolve') {
+      close(doc, 'resolved', null);
+      doc.data = { ...(doc.data as CycleTimeReviewData), ...cycleTimeData(op) };
+      result.resolved++;
+    } else {
+      if (plan === 'reopen') {
+        doc.status = 'open';
+        doc.resolvedAt = null;
+        doc.resolvedByDeviceId = null;
+        doc.resolvedByDisplayName = null;
+        doc.resolution = null;
+        doc.resolvedAtValue = null;
+        result.reopened++;
+      } else {
+        result.updated++;
+      }
+      doc.title = cycleTimeTitle(op);
+      doc.data = cycleTimeData(op);
+    }
+    doc.seenAt = now;
+    doc.markModified('data');
+    await doc.save();
+  }
+
+  if (result.created || result.reopened || result.resolved) announce();
+  return result;
+}
+
+async function refreshQuietly(): Promise<void> {
+  try {
+    const result = await refreshCycleTimes();
+    if (result.created || result.reopened || result.resolved) {
+      logger.info(
+        `Cycle time reviews: ${result.created} new, ${result.reopened} reopened, ${result.resolved} resolved.`,
+      );
+    }
+  } catch (error) {
+    logger.warn(`Could not refresh the cycle time reviews: ${(error as Error).message}`);
+  }
+}
+
+/** Refreshes the cycle time reviews now and then, if the status app's address is set. */
+function startRefreshing(): void {
+  if (!process.env.STATUS_API_URL) {
+    logger.info('STATUS_API_URL is not set, so cycle time reviews are not raised.');
+    return;
+  }
+  firstTimer = setTimeout(() => void refreshQuietly(), FIRST_REFRESH_MS);
+  refreshTimer = setInterval(() => void refreshQuietly(), REFRESH_INTERVAL_MS);
+}
+
+function stopRefreshing(): void {
+  clearTimeout(firstTimer);
+  clearInterval(refreshTimer);
+}
+
+export default {
+  list,
+  countOpen,
+  applyCycleTime,
+  dismiss,
+  reopen,
+  refreshCycleTimes,
+  startRefreshing,
+  stopRefreshing,
+};

@@ -18,6 +18,8 @@ const routingOperationSchema = new Schema<RoutingOperation>(
     department: { type: String, default: null },
     time: { type: Number, default: 0 },
     noCycleTime: { type: Boolean, default: false },
+    // Parts each step of the machine's part counter stands for on this op.
+    partsPerCount: { type: Number, default: 1, min: 1 },
   },
   // Each op keeps an `_id` through reorders, so schedule bookings can point at it.
   { _id: true },

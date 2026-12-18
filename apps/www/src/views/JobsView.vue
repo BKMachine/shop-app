@@ -12,6 +12,32 @@
         </div>
       </div>
       <div class="header-actions">
+        <v-menu :close-on-content-click="false" location="bottom end">
+          <template #activator="{ props: activatorProps }">
+            <v-btn
+              v-bind="activatorProps"
+              aria-label="Show or hide columns"
+              class="mr-2 text-medium-emphasis"
+              icon="mdi-view-column-outline"
+              title="Show or hide columns"
+              variant="text"
+            />
+          </template>
+
+          <v-list density="compact">
+            <v-list-subheader>Visible Columns</v-list-subheader>
+            <v-list-item v-for="column in toggleableHeaders" :key="column.key" density="compact">
+              <template #prepend>
+                <v-checkbox-btn
+                  :model-value="!hiddenHeaderKeys.includes(column.key)"
+                  @update:model-value="toggleHeader(column.key, $event)"
+                />
+              </template>
+              <v-list-item-title>{{ column.title }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+
         <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
           Create Job
         </v-btn>
@@ -115,7 +141,7 @@
         <template #['item.customerName']="{ item }"> {{ displayCustomerName(item) }} </template>
 
         <template #['item.partNumber']="{ item }">
-          <div class="part-cell">
+          <div class="part-cell" :title="displayPartDescription(item)">
             <span class="part-cell__number">{{ displayPartNumber(item) }}</span>
             <span class="part-cell__description">{{ displayPartDescription(item) }}</span>
           </div>
@@ -126,26 +152,33 @@
         </template>
 
         <template #['item.status']="{ item }">
-          <v-chip :color="statusColor(item.status)" size="small">
-            {{ statusLabel(item.status) }}
-          </v-chip>
+          <div class="status-cell">
+            <v-chip :color="statusColor(item.status)" size="small">
+              {{ statusLabel(item.status) }}
+            </v-chip>
+            <JobIdleChip :job="item" size="small" />
+          </div>
         </template>
 
         <template #['item.priority']="{ item }">
-          <v-chip :color="priorityColor(item.priority)" size="small" variant="tonal">
-            {{ item.priority || 'normal' }}
+          <!-- Only rush and low are shown; normal is the default and was on every row. -->
+          <v-chip
+            v-if="item.priority && item.priority !== 'normal'"
+            :color="priorityColor(item.priority)"
+            size="small"
+            variant="tonal"
+          >
+            {{ item.priority }}
           </v-chip>
         </template>
 
         <template #['item.dueDate']="{ item }">
-          <v-chip
+          <JobDueChip
             v-if="item.dueDate"
-            :color="dueDateColor(item.dueDate)"
+            :closed="item.status === 'closed'"
+            :due-date="item.dueDate"
             size="small"
-            variant="tonal"
-          >
-            {{ formatRelativeDate(item.dueDate) }}
-          </v-chip>
+          />
         </template>
       </InfiniteScrollDataTable>
     </v-card-text>
@@ -165,10 +198,12 @@ import { type LocationQueryValue, useRoute } from 'vue-router';
 import CustomerSelect from '@/components/CustomerSelect.vue';
 import HoverImagePreview from '@/components/HoverImagePreview.vue';
 import InfiniteScrollDataTable from '@/components/InfiniteScrollDataTable.vue';
+import JobDueChip from '@/components/jobs/JobDueChip.vue';
+import JobIdleChip from '@/components/jobs/JobIdleChip.vue';
 import MaterialSwatch from '@/components/jobs/MaterialSwatch.vue';
 import MissingImage from '@/components/MissingImage.vue';
 import { useDebouncedCallback } from '@/lib/debounce';
-import { dueDateColor, formatRelativeDate } from '@/lib/job_dates';
+import { formatRelativeDate } from '@/lib/job_dates';
 import router from '@/router';
 import { isAdmin } from '@/state/device';
 import { useJobsStore } from '@/stores/jobs_store';
@@ -246,19 +281,81 @@ const filters = reactive<{
   status: 'not_closed',
 });
 
-const headers = [
-  { title: 'Job#', key: 'jobNumber', width: 110 },
+// Job# stays pinned while the table scrolls sideways on narrow screens.
+const allHeaders = computed(() => [
+  {
+    title: 'Job#',
+    key: 'jobNumber',
+    width: 60,
+    minWidth: 60,
+    fixed: true,
+    headerProps: { class: 'job-number-th' },
+  },
   { title: '', key: 'img', width: 124, sortable: false },
   { title: 'Part', key: 'partNumber' },
   { title: 'Customer', key: 'customerName' },
   { title: 'Qty', key: 'qty', width: 90 },
-  { title: 'Material', key: 'material', width: 110, sortable: false, align: 'center' },
-  { title: 'Status', key: 'status', width: 110, align: 'center' },
-  { title: 'Priority', key: 'priority', width: 110, align: 'center' },
-  { title: 'Due', key: 'dueDate', width: 130, format: formatRelativeDate, align: 'center' },
-  { title: 'Completed', key: 'completedOn', width: 130, format: formatRelativeDate },
+  { title: 'Material', key: 'material', width: 110, sortable: false, align: 'center' as const },
+  { title: 'Status', key: 'status', width: 110, align: 'center' as const },
+  { title: 'Priority', key: 'priority', width: 110, align: 'center' as const },
+  {
+    title: 'Due',
+    key: 'dueDate',
+    width: 130,
+    format: formatRelativeDate,
+    align: 'center' as const,
+  },
+  // Only closed jobs have a completed date, so the column is empty unless they can show.
+  ...(showsClosedJobs.value
+    ? [{ title: 'Completed', key: 'completedOn', width: 130, format: formatRelativeDate }]
+    : []),
   { title: 'PO', key: 'customerPo' },
-];
+]);
+
+// The column chooser saves the columns someone hid, so a column added later shows by default.
+const HIDDEN_COLUMNS_STORAGE_KEY = 'jobs-table-hidden-columns';
+// Job# and the picture always show.
+const ALWAYS_VISIBLE_COLUMNS = ['jobNumber', 'img'];
+
+const hiddenHeaderKeys = ref<string[]>(readHiddenHeaderKeys());
+
+const toggleableHeaders = computed(() =>
+  allHeaders.value.filter((header) => !ALWAYS_VISIBLE_COLUMNS.includes(header.key)),
+);
+
+const headers = computed(() =>
+  allHeaders.value.filter((header) => !hiddenHeaderKeys.value.includes(header.key)),
+);
+
+function readHiddenHeaderKeys() {
+  const storedValue = window.localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
+  if (!storedValue) return [];
+  try {
+    const parsedValue: unknown = JSON.parse(storedValue);
+    return Array.isArray(parsedValue)
+      ? parsedValue.filter((value): value is string => typeof value === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function toggleHeader(key: string, visible: boolean | null) {
+  hiddenHeaderKeys.value = visible
+    ? hiddenHeaderKeys.value.filter((hiddenKey) => hiddenKey !== key)
+    : [...new Set([...hiddenHeaderKeys.value, key])];
+  window.localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify(hiddenHeaderKeys.value));
+}
+
+const showsClosedJobs = computed(
+  () =>
+    filters.status === 'all' || filters.status === 'closed' || Boolean(filters.jobNumber.trim()),
+);
+
+// Re-measure the table when a column is shown or hidden.
+watch(headers, async () => {
+  await tableRef.value?.refreshLayout?.();
+});
 
 const statusFilterOptions = [
   { title: 'All', value: 'all' },
@@ -606,10 +703,31 @@ function statusLabel(status: JobStatus) {
   font-size: 18px;
 }
 
+.status-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
 .part-cell {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 16rem;
+}
+
+/* Job# is sized for four digits. The sort arrow floats over the header edge instead of
+   reserving 21px of width it only uses when sorted or hovered. */
+.jobs-view-card__body :deep(.job-number-th .v-data-table-header__sort-icon) {
+  position: absolute;
+  inset-inline-end: -4px;
+}
+
+/* Ten columns at 16px a side left the table wider than a laptop screen. */
+.jobs-view-card__body :deep(.v-table__wrapper > table > thead > tr > th),
+.jobs-view-card__body :deep(.v-table__wrapper > table > tbody > tr > td) {
+  padding-inline: 8px;
 }
 
 .part-cell__number {

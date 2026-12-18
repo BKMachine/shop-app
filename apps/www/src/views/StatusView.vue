@@ -48,113 +48,126 @@
       </template>
     </draggable>
 
-    <v-menu location="top end">
-      <template #activator="{ props }">
-        <v-badge
-          class="settings-button"
-          color="error"
-          dot
-          location="top end"
-          :model-value="hasMachineMissingDepartment"
-          offset-x="2"
-          offset-y="2"
-          size="small"
-        >
-          <v-btn v-bind="props" color="surface" elevation="8" icon="mdi-cog-outline" />
-        </v-badge>
-      </template>
-
-      <v-list density="comfortable" min-width="220">
-        <v-menu :close-on-content-click="false" location="start center">
-          <template #activator="{ props }">
-            <v-list-item
-              v-bind="props"
-              append-icon="mdi-menu-left"
-              prepend-icon="mdi-domain-switch"
-              title="Departments"
-            />
-          </template>
-
-          <v-list density="compact" min-width="260">
-            <v-list-subheader>Included Departments</v-list-subheader>
-            <v-list-item v-if="departmentOptions.length" density="compact">
-              <template #prepend>
-                <v-checkbox-btn
-                  :indeterminate="hasDepartmentFilter"
-                  :model-value="areAllDepartmentsIncluded"
-                  @update:model-value="toggleAllDepartments($event)"
-                />
-              </template>
-              <v-list-item-title>All Departments</v-list-item-title>
-            </v-list-item>
-            <v-list-item
-              v-for="department in departmentOptions"
-              :key="department"
-              density="compact"
-            >
-              <template #prepend>
-                <v-checkbox-btn
-                  :model-value="includedDepartmentKeys.includes(department)"
-                  @update:model-value="toggleDepartment(department, $event)"
-                />
-              </template>
-              <v-list-item-title>{{ department }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="!departmentOptions.length" density="compact">
-              <v-list-item-title>No departments available</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-list-item
-          :prepend-icon="showOfflineCycleTimes ? 'mdi-timer-off-outline' : 'mdi-timer-outline'"
-          :title="showOfflineCycleTimes ? 'Hide Offline Cycle Times' : 'Show Offline Cycle Times'"
-          @click="showOfflineCycleTimes = !showOfflineCycleTimes"
-        />
-        <v-list-item
-          prepend-icon="mdi-plus-box-outline"
-          title="Add Blank Tile"
-          @click="addBlankTile"
-        />
-        <v-list-item
-          prepend-icon="mdi-refresh"
-          title="Reset Order"
-          @click="openResetOrderConfirm"
-        />
-        <v-list-item prepend-icon="mdi-cog-outline" title="Machines" @click="openSettings" />
-      </v-list>
-    </v-menu>
-
-    <div v-if="displayDepartmentPerformance.length" class="department-performance" role="status">
-      <div
-        v-for="entry in displayDepartmentPerformance"
-        :key="entry.department"
-        :class="[
-          'department-performance__item',
-          { 'department-performance__item--total': isTotalDepartmentPerformance(entry) },
-        ]"
-      >
+    <!-- Its own row under the tiles, so the boxes and the cog never cover a tile. -->
+    <footer class="status-footer">
+      <div v-if="displayDepartmentPerformance.length" class="department-performance" role="status">
         <div
+          v-for="entry in displayDepartmentPerformance"
+          :key="entry.department"
           :class="[
-            'department-performance__box',
-            `department-performance__box--${getDepartmentPerformanceTone(entry.greenPercent)}`,
+            'department-performance__item',
+            { 'department-performance__item--total': isTotalDepartmentPerformance(entry) },
           ]"
-          :title="`${entry.department}: ${formatDepartmentPercent(entry.greenPercent)}`"
         >
-          <div class="department-performance__label">{{ entry.department }}</div>
-          <div class="department-performance__value-row">
-            <div class="department-performance__value">
-              {{ formatDepartmentPercent(entry.greenPercent) }}
-            </div>
-            <div class="department-performance__trend" :class="trendClass(entry.trend)">
-              <span class="department-performance__trend-glyph">
-                {{ entry.trend === 'up' ? '▲' : entry.trend === 'down' ? '▼' : '•' }}
-              </span>
+          <div
+            :class="[
+              'department-performance__box',
+              `department-performance__box--${getDepartmentPerformanceTone(entry.greenPercent)}`,
+            ]"
+            :title="`${entry.department}: ${formatDepartmentPercent(entry.greenPercent)}`"
+          >
+            <div class="department-performance__label">{{ entry.department }}</div>
+            <div class="department-performance__value-row">
+              <div class="department-performance__value">
+                {{ formatDepartmentPercent(entry.greenPercent) }}
+              </div>
+              <div class="department-performance__trend" :class="trendClass(entry.trend)">
+                <span class="department-performance__trend-glyph">
+                  {{ entry.trend === 'up' ? '▲' : entry.trend === 'down' ? '▼' : '•' }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+      <v-menu location="top end">
+        <template #activator="{ props }">
+          <v-badge
+            class="settings-button"
+            color="error"
+            dot
+            location="top end"
+            :model-value="hasMachineMissingDepartment"
+            offset-x="2"
+            offset-y="2"
+            size="small"
+          >
+            <v-btn v-bind="props" color="surface" elevation="8" icon="mdi-cog-outline" />
+          </v-badge>
+        </template>
 
+        <v-list density="comfortable" min-width="220">
+          <v-menu location="start center">
+            <template #activator="{ props }">
+              <v-list-item
+                v-bind="props"
+                append-icon="mdi-menu-left"
+                prepend-icon="mdi-help-circle-outline"
+                title="What the colors mean"
+              />
+            </template>
+
+            <StatusLegend />
+          </v-menu>
+          <v-menu :close-on-content-click="false" location="start center">
+            <template #activator="{ props }">
+              <v-list-item
+                v-bind="props"
+                append-icon="mdi-menu-left"
+                prepend-icon="mdi-domain-switch"
+                title="Departments"
+              />
+            </template>
+
+            <v-list density="compact" min-width="260">
+              <v-list-subheader>Included Departments</v-list-subheader>
+              <v-list-item v-if="departmentOptions.length" density="compact">
+                <template #prepend>
+                  <v-checkbox-btn
+                    :indeterminate="hasDepartmentFilter"
+                    :model-value="areAllDepartmentsIncluded"
+                    @update:model-value="toggleAllDepartments($event)"
+                  />
+                </template>
+                <v-list-item-title>All Departments</v-list-item-title>
+              </v-list-item>
+              <v-list-item
+                v-for="department in departmentOptions"
+                :key="department"
+                density="compact"
+              >
+                <template #prepend>
+                  <v-checkbox-btn
+                    :model-value="includedDepartmentKeys.includes(department)"
+                    @update:model-value="toggleDepartment(department, $event)"
+                  />
+                </template>
+                <v-list-item-title>{{ department }}</v-list-item-title>
+              </v-list-item>
+              <v-list-item v-if="!departmentOptions.length" density="compact">
+                <v-list-item-title>No departments available</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+          <v-list-item
+            :prepend-icon="showOfflineCycleTimes ? 'mdi-timer-off-outline' : 'mdi-timer-outline'"
+            :title="showOfflineCycleTimes ? 'Hide Offline Cycle Times' : 'Show Offline Cycle Times'"
+            @click="showOfflineCycleTimes = !showOfflineCycleTimes"
+          />
+          <v-list-item
+            prepend-icon="mdi-plus-box-outline"
+            title="Add Blank Tile"
+            @click="addBlankTile"
+          />
+          <v-list-item
+            prepend-icon="mdi-refresh"
+            title="Reset Order"
+            @click="openResetOrderConfirm"
+          />
+          <v-list-item prepend-icon="mdi-cog-outline" title="Machines" @click="openSettings" />
+        </v-list>
+      </v-menu>
+    </footer>
     <ConfirmDialog
       v-model="resetOrderConfirmVisible"
       confirm-text="Reset Order"
@@ -172,7 +185,9 @@ import { useRouter } from 'vue-router';
 import draggable from 'vuedraggable';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MachineTile from '@/components/MachineTile.vue';
+import StatusLegend from '@/components/status/StatusLegend.vue';
 import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
+import { spindleTone } from '@/lib/spindle_tone';
 import api, { statusApi } from '@/plugins/axios';
 import { socket as appSocket } from '@/plugins/socket';
 import { isAdmin } from '@/state/device';
@@ -418,6 +433,7 @@ async function fetchMachineDashboardMetadata() {
       const job: MachineJobSummary = {
         jobId: machine.jobId ?? null,
         jobNumber: machine.jobNumber ?? null,
+        op: machine.taskOp ?? null,
         partId: machine.partId ?? null,
         partNumber: machine.partNumber ?? null,
         partSummary: machine.partSummary,
@@ -668,20 +684,8 @@ function formatHourlyRate(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-function getDepartmentPerformanceTone(value: number): 'blue' | 'green' | 'yellow' | 'red' {
-  if (value >= 60) {
-    return 'blue';
-  }
-
-  if (value >= 30) {
-    return 'green';
-  }
-
-  if (value >= 15) {
-    return 'yellow';
-  }
-
-  return 'red';
+function getDepartmentPerformanceTone(value: number) {
+  return spindleTone(value);
 }
 
 function getDepartmentPerformanceTrend(
@@ -713,9 +717,12 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 </script>
 
 <style scoped>
+/* Fills the window: tiles take the space above the footer and scroll there if they don't fit. */
 .container {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
   padding: 20px;
 }
 
@@ -755,8 +762,20 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 .inner-container {
   align-content: flex-start;
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.status-footer {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 12px;
 }
 
 .machine {
@@ -855,29 +874,29 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 }
 
 .settings-button {
-  bottom: 20px;
-  position: fixed;
-  right: 20px;
-  z-index: 10;
+  flex: none;
 }
 
+/* One row at any width: the boxes shrink instead of wrapping. */
 .department-performance {
-  bottom: 20px;
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   gap: 8px;
   justify-content: flex-end;
-  left: 20px;
-  position: fixed;
-  right: 84px;
-  z-index: 10;
+  min-width: 0;
 }
 
 .department-performance__item {
   align-items: center;
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 88px;
   gap: 8px;
+  min-width: 0;
+}
+
+.department-performance__item--total {
+  flex-basis: 95px;
 }
 
 .department-performance__item--total {
@@ -905,7 +924,8 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   font-weight: 700;
   gap: 4px;
   letter-spacing: 0.02em;
-  width: 88px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 6px 10px 8px;
   text-align: center;
 }
@@ -948,7 +968,7 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   font-weight: 600;
   letter-spacing: 0.05em;
   line-height: 1;
-  max-width: 72px;
+  max-width: 100%;
   opacity: 0.9;
   overflow: hidden;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -981,5 +1001,35 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 .department-performance__box--red {
   background: #f2495c;
   border-color: rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 700px) {
+  .status-footer,
+  .department-performance {
+    gap: 4px;
+  }
+
+  .department-performance__item--total {
+    gap: 4px;
+  }
+
+  .department-performance__box {
+    padding: 4px 3px 5px;
+  }
+
+  .department-performance__label {
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  .department-performance__value {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .department-performance__trend {
+    display: none;
+  }
 }
 </style>
