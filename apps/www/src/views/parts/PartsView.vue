@@ -244,7 +244,7 @@ const headers = [
   {
     title: '$/hr',
     key: 'shopRate',
-    width: 80,
+    width: 96,
   },
   {
     title: 'Price',
@@ -422,14 +422,15 @@ function getRateStructure(item: PartsListRow) {
   return null;
 }
 
+/** Hover text for what the pill can't say; the rate itself is already on the pill. */
 function getRateSwatchTitle(item: PartsListRow) {
-  if (!item.price) return 'No rate';
+  if (!item.price) return 'No price';
   if (item.hasSubComponents && item.derived?.hasIncompleteSubComponentCosts)
     return 'Assembly has nested subcomponents with missing cost inputs';
-  if (item.hasSubComponents)
-    return item.derived?.shopRate ? `$${item.derived.shopRate.toFixed(2)}` : 'No rate';
   if (hasIncompletePartCostData(item)) return 'Price set with missing cost inputs';
-  return item.derived?.shopRate ? `$${item.derived.shopRate.toFixed(2)}` : 'No rate';
+  if (item.hasSubComponents) return 'Assembly';
+  if (item.isSubComponent) return 'Subcomponent';
+  return undefined;
 }
 
 function openPart(event: unknown, { item }: { item: PartsListRow }) {
@@ -655,6 +656,7 @@ function areFilterQueriesEqual(
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .rate-header__help {

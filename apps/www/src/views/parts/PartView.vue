@@ -849,7 +849,7 @@ const headerRateState = computed(() => {
 const headerRateTitle = computed(() => {
   if (hasNoProductPrice.value) return 'No price: open the Cost tab';
   if (hasIncompleteRateData.value) return 'Price set with missing cost inputs: open the Cost tab';
-  return `${currentRateDisplay.value}: open the Cost tab`;
+  return 'Open the Cost tab';
 });
 
 const currentRateDisplay = computed(() => {

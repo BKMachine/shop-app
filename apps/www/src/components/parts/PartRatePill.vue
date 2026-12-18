@@ -60,6 +60,13 @@ const text = computed(() => {
   color: rgb(var(--v-theme-on-surface));
 }
 
+/* One width down a list column, so the pills line up whatever they hold. */
+.rate-pill:not(.rate-pill--large) {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 74px;
+}
+
 .rate-pill--large {
   gap: 7px;
   height: 30px;
