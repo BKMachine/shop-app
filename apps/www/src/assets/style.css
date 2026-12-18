@@ -183,3 +183,10 @@ body,
   --hover-card-ink: rgb(var(--v-theme-on-primary));
   --hover-card-ink-soft: rgba(var(--v-theme-on-primary), 0.82);
 }
+
+/* Vuetify sizes v-container by the window width and ignores the side menu, so laptops
+   (1145-1544px windows) got a 1000px page with wide empty margins. Fill the content
+   area instead, up to a cap that keeps lines readable on big monitors. */
+.v-main .v-container:not(.v-container--fluid) {
+  max-width: 1600px;
+}
