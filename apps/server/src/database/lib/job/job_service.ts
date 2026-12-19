@@ -753,8 +753,17 @@ async function remove(id: string, deviceId: string): Promise<boolean> {
   return true;
 }
 
+/** Every job's part id, by job id. */
+async function listPartIds(): Promise<Record<string, string>> {
+  const jobs = await Job.find({}, { part: 1 }).lean();
+  return Object.fromEntries(
+    jobs.filter((job) => job.part).map((job) => [String(job._id), String(job.part)]),
+  );
+}
+
 export default {
   list,
+  listPartIds,
   listHistoryByPart,
   listMachineDashboard,
   findById,

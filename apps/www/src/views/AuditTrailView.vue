@@ -266,13 +266,13 @@ import {
   sameValue,
 } from '@/lib/audit_diff';
 import { getDeviceIcon, getDeviceName, getDeviceType } from '@/lib/device';
+import { useRecordImages } from '@/lib/recordImages';
 import { uiIcons } from '@/lib/uiIcons';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import useNowStore from '@/stores/now';
-import { usePartImagesStore } from '@/stores/part_images_store';
 
-const partImages = usePartImagesStore();
+const images = useRecordImages();
 
 type AuditChange = {
   key: string;
@@ -547,27 +547,40 @@ function getAuditSubject(audit: Audit) {
   return name || getEntityLabel(audit.type);
 }
 
+/** A picture for every kind of record, so the list reads at a glance; '' when there is none. */
 function getAuditImageUrl(audit: Audit) {
-  const newValue = normalizeRecord(audit.new);
-  const oldValue = normalizeRecord(audit.old);
-  const relPathCandidate =
-    getStringField(newValue, 'relPath') || getStringField(oldValue, 'relPath');
-  const candidates = [
-    audit.type === 'image' && relPathCandidate ? `/images/${relPathCandidate}` : '',
-    getStringField(newValue, 'img'),
-    getStringField(oldValue, 'img'),
-    getStringField(newValue, 'logo'),
-    getStringField(oldValue, 'logo'),
-    getStringField(newValue, 'image'),
-    getStringField(oldValue, 'image'),
-    getStringField(newValue, 'photo'),
-    getStringField(oldValue, 'photo'),
-    audit.type === 'part'
-      ? partImages.resolve(getStringField(newValue, '_id') || getStringField(oldValue, '_id'), '')
-      : '',
-  ];
+  for (const value of [audit.new, audit.old]) {
+    const record = normalizeRecord(value);
+    const field = (key: string) => getStringField(record, key);
+    const image = auditRecordImage(audit.type, field);
+    if (image) return image;
+  }
+  return '';
+}
 
-  return candidates.find((value) => value.length > 0) ?? '';
+function auditRecordImage(type: Audit['type'], field: (key: string) => string): string {
+  switch (type) {
+    case 'image':
+      return field('relPath') ? `/images/${field('relPath')}` : '';
+    case 'document':
+      return field('entityType') === 'part' ? images.part(field('entityId')) : '';
+    case 'part':
+      return images.part(field('_id'), field('img'));
+    case 'part_note':
+      return images.part(field('partId'));
+    case 'job':
+      return images.part(field('part'));
+    case 'schedule':
+      return images.job(field('job'));
+    case 'tool':
+      return images.tool(field('img'), field('vendor'));
+    case 'material':
+      return images.supplier(field('supplier'));
+    case 'shipment':
+      return images.customer(field('customer'));
+    default:
+      return field('logo') || field('img');
+  }
 }
 
 function getAuditRoute(audit: Audit): RouteLocationRaw | undefined {

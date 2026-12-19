@@ -137,6 +137,15 @@ router.get('/jobs', async (req, res, next) => {
   }
 });
 
+// Every job's part id, by job id (pictures schedule bookings in the audit trail)
+router.get('/jobs/part-ids', async (_req, res, next) => {
+  try {
+    res.status(200).json(await Jobs.listPartIds());
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.get('/jobs/machine-dashboard', async (_req, res, next) => {
   try {
     const data = await Jobs.listMachineDashboard();

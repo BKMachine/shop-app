@@ -127,6 +127,15 @@ router.get('/parts/assembly-images', async (_req, res, next) => {
   }
 });
 
+// The image to show for each part, by id: its own, else its nearest pictured assembly's
+router.get('/parts/images', async (_req, res, next) => {
+  try {
+    res.status(200).json(await Parts.listPartImages());
+  } catch (e) {
+    next(e);
+  }
+});
+
 // Get distinct part locations for dropdowns and autocomplete
 router.get('/parts/locations', async (_req, res, next) => {
   try {

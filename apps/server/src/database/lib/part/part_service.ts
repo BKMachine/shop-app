@@ -548,6 +548,20 @@ async function listAssemblyImages(): Promise<PartAssemblyImages> {
   return images;
 }
 
+/** The image to show for every pictured part, by part id: its own, else its nearest assembly's. */
+async function listPartImages(): Promise<PartAssemblyImages> {
+  const [assemblyImages, pictured] = await Promise.all([
+    listAssemblyImages(),
+    Part.find({ img: { $nin: [null, ''] } }, { img: 1 }).lean(),
+  ]);
+  const images: PartAssemblyImages = { ...assemblyImages };
+  for (const part of pictured) {
+    const img = part.img?.trim();
+    if (img) images[String(part._id)] = img;
+  }
+  return images;
+}
+
 async function listRelations(id: string): Promise<PartRelationsResponse> {
   const [subComponents, parents] = await Promise.all([
     listSubComponents(id),
@@ -922,6 +936,7 @@ export default {
   listSubComponents,
   listParentAssemblies,
   listAssemblyImages,
+  listPartImages,
   listRelations,
   create,
   update,
