@@ -70,6 +70,18 @@
         </v-menu>
 
         <v-btn
+          aria-label="Tool locations"
+          class="mr-2 text-medium-emphasis"
+          density="compact"
+          icon
+          title="Tool locations"
+          :to="{ name: 'locations', query: { source: 'tools' } }"
+          variant="text"
+        >
+          <v-icon icon="mdi-map-marker-outline" size="24" />
+        </v-btn>
+
+        <v-btn
           v-if="category !== 'all'"
           color="primary"
           link

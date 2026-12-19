@@ -46,6 +46,18 @@
           </v-list>
         </v-menu>
 
+        <v-btn
+          aria-label="Part locations"
+          class="mr-2 text-medium-emphasis"
+          density="compact"
+          icon
+          title="Part locations"
+          :to="{ name: 'locations', query: { source: 'parts' } }"
+          variant="text"
+        >
+          <v-icon icon="mdi-map-marker-outline" size="24" />
+        </v-btn>
+
         <v-btn color="primary" link prepend-icon="mdi-plus" :to="{ name: 'createPart' }">
           Create New Part
         </v-btn>

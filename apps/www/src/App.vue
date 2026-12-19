@@ -45,9 +45,6 @@
         <v-list-item link :prepend-icon="uiIcons.part" :to="{ name: 'parts' }"> Parts </v-list-item>
 
         <v-list-item link :prepend-icon="uiIcons.tool" :to="{ name: 'tools' }"> Tools </v-list-item>
-        <v-list-item link prepend-icon="mdi-map-marker" :to="{ name: 'locations' }">
-          Locations
-        </v-list-item>
         <v-list-item link :prepend-icon="uiIcons.material" :to="{ name: 'materials' }">
           Materials
         </v-list-item>
