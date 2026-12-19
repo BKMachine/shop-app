@@ -8,14 +8,22 @@
       variant="outlined"
       @click:clear="search = ''"
     />
-    <div class="d-flex mb-2 align-center" style="gap: 8px;">
-      <v-btn-toggle v-model="typeFilter" dense mandatory>
+    <!-- One labelled row per filter, so neither group needs its own scrollbar in the narrow column. -->
+    <div class="material-filters mb-2">
+      <span class="material-filters__label">Shape</span>
+      <v-btn-toggle v-model="typeFilter" class="material-filters__group" mandatory>
         <v-btn size="small" value="All">All</v-btn>
         <v-btn size="small" value="Flat">Flat</v-btn>
         <v-btn size="small" value="Round">Round</v-btn>
         <v-btn size="small" value="Piece">Piece</v-btn>
       </v-btn-toggle>
-      <v-btn-toggle v-model="tubingFilter" dense :disabled="typeFilter === 'Piece'" mandatory>
+      <span class="material-filters__label">Form</span>
+      <v-btn-toggle
+        v-model="tubingFilter"
+        class="material-filters__group"
+        :disabled="typeFilter === 'Piece'"
+        mandatory
+      >
         <v-btn size="small" value="All">All</v-btn>
         <v-btn size="small" value="Tubing">Tubing</v-btn>
         <v-btn size="small" value="Bar">Bar</v-btn>
@@ -197,6 +205,30 @@ function getSortDimensions(material: Material): number[] {
 </script>
 
 <style scoped>
+.material-filters {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.material-filters__label {
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.material-filters__group {
+  width: 100%;
+  height: 28px;
+}
+
+.material-filters__group .v-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  font-size: 0.75rem;
+}
+
 .materials-list {
   max-height: calc(100vh - 180px);
   overflow-y: auto;

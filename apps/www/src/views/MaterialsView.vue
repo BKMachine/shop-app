@@ -227,7 +227,7 @@
                     v-model="costPerPoundInput"
                     :disabled="!weight"
                     hide-details
-                    label="Cost per Pound (lbs)"
+                    label="Cost / lb"
                     :rules="[requiredRule, numberRequiredRule]"
                   />
                 </v-col>
@@ -236,7 +236,7 @@
                     v-model="costPerFootInput"
                     :disabled="!weight"
                     hide-details
-                    label="Cost per Foot (ft)"
+                    label="Cost / ft"
                     :rules="[requiredRule, numberRequiredRule]"
                   />
                 </v-col>
@@ -245,7 +245,7 @@
                     v-model="costPerBarInput"
                     :disabled="!weight"
                     hide-details
-                    label="Cost per Bar (ea)"
+                    label="Cost / bar"
                     :rules="[requiredRule, numberRequiredRule]"
                   />
                 </v-col>
@@ -254,7 +254,7 @@
                     class="readonly-field"
                     hide-details
                     hint="Auto Generated"
-                    label="Estimated Weight (lbs)"
+                    label="Est. weight (lb)"
                     :model-value="formatWeight(weight)"
                     readonly
                   />
