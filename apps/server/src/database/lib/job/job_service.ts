@@ -784,6 +784,21 @@ async function update(data: JobUpdate, deviceId: string): Promise<JobDoc> {
   if (!updatedJob) throw new Error(`Unable to update job document id: ${data._id}`);
 
   await AuditService.addJobAudit(oldJob, updatedJob, deviceId);
+  emit('job', updatedJob);
+  return updatedJob;
+}
+
+async function remove(id: string, deviceId: string): Promise<boolean> {
+  const oldJob = await findById(id);
+  const result = await Job.findByIdAndDelete(id);
+  if (!result) return false;
+
+  await AuditService.addJobAudit(oldJob, null, deviceId);
+  await ScheduleService.removeByJob(id, deviceId);
+  emit('jobDeleted', { id });
+  return true;
+}
+
 /**
  * Sets how many parts each machine count stands for on one of a job's tasks, as a cycle time
  * review does. Audited as any edit to the job is. False when the job or task is gone.
@@ -845,26 +860,8 @@ async function seedTaskPartsPerCount(): Promise<number> {
   return given;
 }
 
-  emit('job', updatedJob);
-  return updatedJob;
-}
-
-async function remove(id: string, deviceId: string): Promise<boolean> {
-  const oldJob = await findById(id);
-  const result = await Job.findByIdAndDelete(id);
-  if (!result) return false;
-
-  await AuditService.addJobAudit(oldJob, null, deviceId);
-  await ScheduleService.removeByJob(id, deviceId);
-  emit('jobDeleted', { id });
-  return true;
-}
-
 /** Every job's part id, by job id. */
 async function listPartIds(): Promise<Record<string, string>> {
-  lastPartsPerCount,
-  setTaskPartsPerCount,
-  seedTaskPartsPerCount,
   const jobs = await Job.find({}, { part: 1 }).lean();
   return Object.fromEntries(
     jobs.filter((job) => job.part).map((job) => [String(job._id), String(job.part)]),
@@ -880,4 +877,7 @@ export default {
   create,
   update,
   remove,
+  lastPartsPerCount,
+  setTaskPartsPerCount,
+  seedTaskPartsPerCount,
 };
