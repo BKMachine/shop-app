@@ -1,17 +1,16 @@
 <template>
   <div class="tools-view">
-    <v-tabs
-      v-model="tab"
-      class="tools-view__tabs tab-bar"
-      color="primary"
-      @update:model-value="onTabChange"
-    >
-      <v-tab class="milling" value="milling"> Mill </v-tab>
-      <v-tab class="turning" value="turning"> Lathe </v-tab>
-      <v-tab class="swiss" value="swiss"> Swiss </v-tab>
-      <v-tab class="other" value="other"> Misc </v-tab>
-      <v-tab class="all" value="all"> All </v-tab>
-    </v-tabs>
+    <!-- The panel is a wrapper, as on the job/part/tool pages: .tab-bar on v-tabs itself overrides
+         its flex layout, and Firefox then clips the selected-tab underline. -->
+    <div class="tools-view__tabs tab-bar">
+      <v-tabs v-model="tab" class="tab-bar__tabs" color="primary" @update:model-value="onTabChange">
+        <v-tab class="milling" value="milling"> Mill </v-tab>
+        <v-tab class="turning" value="turning"> Lathe </v-tab>
+        <v-tab class="swiss" value="swiss"> Swiss </v-tab>
+        <v-tab class="other" value="other"> Misc </v-tab>
+        <v-tab class="all" value="all"> All </v-tab>
+      </v-tabs>
+    </div>
 
     <ToolsTable
       :category="tab"
