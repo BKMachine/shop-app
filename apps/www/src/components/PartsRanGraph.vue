@@ -123,8 +123,7 @@
           ]"
           size="small"
           variant="outlined"
-          @click="toggleDepartment(department)"
-          @dblclick="showOnly(department)"
+          @click="onChipClick(department, $event)"
         >
           <span class="parts-ran__swatch" :style="{ background: colorOf(department) }" />
           {{ department }}
@@ -520,10 +519,26 @@ function toggleDepartment(department: string) {
   hiddenDepartments.value = hidden;
 }
 
+/** How long a click waits to see whether a second makes it a double click. */
+const DOUBLE_CLICK_MS = 250;
+let pendingToggle: ReturnType<typeof setTimeout> | undefined;
+
 /**
- * Shows just the one department, or all of them again if it already is the only one. The two
- * clicks of a double click toggle it off and back on before this runs.
+ * A click shows or hides a department once no second click follows; a double click shows only it,
+ * without the single click's toggle first. A key press (Enter or Space) toggles straight away.
  */
+function onChipClick(department: string, event: MouseEvent | KeyboardEvent) {
+  clearTimeout(pendingToggle);
+  pendingToggle = undefined;
+  if (event instanceof KeyboardEvent || event.detail === 0) return toggleDepartment(department);
+  if (event.detail >= 2) return showOnly(department);
+  pendingToggle = setTimeout(() => {
+    pendingToggle = undefined;
+    toggleDepartment(department);
+  }, DOUBLE_CLICK_MS);
+}
+
+/** Shows just the one department, or all of them again if it already is the only one. */
 function showOnly(department: string) {
   const others = departments.value.filter((name) => name !== department);
   const alone = others.every((name) => !isShown(name));
@@ -1035,7 +1050,10 @@ onMounted(() => {
   refreshTimer = setInterval(refresh, REFRESH_MS);
 });
 
-onBeforeUnmount(() => clearInterval(refreshTimer));
+onBeforeUnmount(() => {
+  clearInterval(refreshTimer);
+  clearTimeout(pendingToggle);
+});
 </script>
 
 <style scoped>
