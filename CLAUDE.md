@@ -29,8 +29,10 @@ Check mocks and design changes in headless Chrome and Firefox only when asked to
 Firefox matters because it renders some controls differently from the Chromium browser pane:
 it draws the date-input calendar button in the text color, for one.
 
-On the dev PC this is `python C:\Applications\Claude\tools\browsercheck.py firefox|chrome <url>`
-(stdlib Python, outside this repo):
+Run `scripts/browsercheck.py` with Windows Python on the dev PC (stdlib only):
+`python \\wsl.localhost\Ubuntu\home\dave\shop-app\scripts\browsercheck.py firefox|chrome <url>`.
+geckodriver isn't in the repo; the script finds it through `GECKODRIVER`, PATH, or
+`C:\Applications\Claude\tools\geckodriver\`.
 
 - `firefox` drives the installed Firefox through geckodriver in a fresh temporary profile. It can
   run JS before the shot (`--js` to scroll, focus or click, `--eval` to print a value), take a
