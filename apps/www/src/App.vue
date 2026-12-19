@@ -10,6 +10,18 @@
         BK Machine
       </v-app-bar-title>
       <div class="app-bar__actions">
+        <v-chip
+          v-if="awaitingApproval"
+          class="app-bar__approval"
+          color="warning"
+          label
+          prepend-icon="mdi-account-clock-outline"
+          size="small"
+          title="An admin approves new devices. Until then this one can look around but can't save anything. It changes by itself once approved."
+          variant="tonal"
+        >
+          <span class="app-bar__approval-text">Waiting for approval</span>
+        </v-chip>
         <DepartmentFilterMenu />
         <v-btn
           v-if="canReview"
@@ -427,6 +439,8 @@ const showDev = computed<boolean>(() => {
 const isLan = computed<boolean>(() => Boolean(deviceState.current?.isLan));
 
 const isAdmin = computed<boolean>(() => Boolean(deviceState.current?.isAdmin));
+/** Registered but not approved yet: it can read, not change anything. */
+const awaitingApproval = computed(() => deviceState.current?.approved === false);
 
 // Only admins and devices flagged to review can see or act on the review queue.
 watch(canReview, (reviewer) => reviewer && followReviewCount(), { immediate: true });
@@ -442,6 +456,13 @@ const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.ba
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* On a phone the chip keeps only its clock icon; its title still says why. */
+@media (max-width: 599px) {
+  .app-bar__approval-text {
+    display: none;
+  }
 }
 
 .app-bar__scan-indicator {

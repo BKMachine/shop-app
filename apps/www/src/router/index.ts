@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { watch } from 'vue';
+import { createRouter, createWebHistory, type RouteMeta } from 'vue-router';
 import { currentDeviceReady, deviceState } from '@/state/device';
 import ActivityView from '@/views/ActivityView.vue';
 import AuditTrailView from '@/views/AuditTrailView.vue';
@@ -204,17 +205,32 @@ const router = createRouter({
   ],
 });
 
+/** Whether the device may open a route; null means it isn't loaded (or isn't allowed in). */
+function deviceMayOpen(meta: RouteMeta, device: Device | null) {
+  if (meta.lanOnly && !device?.isLan) return false;
+  if (meta.adminOnly && !device?.isAdmin) return false;
+  if (meta.reportsOnly && !device?.isAdmin && !device?.canViewReports) return false;
+  if (meta.reviewOnly && !device?.isAdmin && !device?.canReview) return false;
+  return true;
+}
+
 router.beforeEach(async (to) => {
   if (!to.meta.lanOnly && !to.meta.adminOnly && !to.meta.reportsOnly && !to.meta.reviewOnly) {
     return true;
   }
   await currentDeviceReady();
-  const device = deviceState.current;
-  if (to.meta.lanOnly && !device?.isLan) return { name: 'home' };
-  if (to.meta.adminOnly && !device?.isAdmin) return { name: 'home' };
-  if (to.meta.reportsOnly && !device?.isAdmin && !device?.canViewReports) return { name: 'home' };
-  if (to.meta.reviewOnly && !device?.isAdmin && !device?.canReview) return { name: 'home' };
-  return true;
+  return deviceMayOpen(to.meta, deviceState.current) || { name: 'home' };
 });
+
+// An admin can take a permission away while its page is open; leave the page when that happens.
+watch(
+  () => deviceState.current,
+  (device) => {
+    const route = router.currentRoute.value;
+    if (deviceState.loaded && !deviceMayOpen(route.meta, device)) {
+      void router.replace({ name: 'home' });
+    }
+  },
+);
 
 export default router;

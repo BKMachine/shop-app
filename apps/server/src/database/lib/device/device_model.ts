@@ -11,7 +11,8 @@ const deviceSchema = new Schema<DeviceFields>(
     canViewReports: { type: Boolean, default: false },
     /** Can work the review queue (approve or dismiss what the app noticed); admins always can. */
     canReview: { type: Boolean, default: false },
-    approved: { type: Boolean, default: true },
+    /** New devices wait for an admin to approve them. */
+    approved: { type: Boolean, default: false },
     blocked: { type: Boolean, default: false },
 
     firstSeenAt: { type: Date, default: Date.now },

@@ -22,7 +22,7 @@ type ReviewDocumentFields = Omit<
 const schema = new Schema<ReviewDocumentFields>(
   {
     key: { type: String, required: true, unique: true },
-    kind: { type: String, required: true, enum: ['cycle-time'] },
+    kind: { type: String, required: true, enum: ['cycle-time', 'device'] },
     status: {
       type: String,
       required: true,

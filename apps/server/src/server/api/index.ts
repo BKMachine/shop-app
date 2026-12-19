@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import SMTPService from '../../services/smtp_service.js';
+import { SERVER_VERSION } from '../../version.js';
 import AuditRoutes from './routes/audits.js';
 import CustomerRoutes from './routes/customers.js';
 import DepartmentRoutes from './routes/departments.js';
@@ -30,15 +30,15 @@ import ToolRoutes from './routes/tools.js';
 import VendorRoutes from './routes/vendors.js';
 
 const router: Router = Router();
-const uuid = uuidv4();
 
 router.get('/', (_req, res, _next) => {
   res.status(200).json({ message: 'Welcome to the API' });
 });
 
+// Pages now get the version over the websocket; this stays for pages loaded before that.
 router.get('/version', (_req, res, next) => {
   try {
-    res.status(200).send(uuid);
+    res.status(200).send(SERVER_VERSION);
   } catch (e) {
     next(e);
   }

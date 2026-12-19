@@ -36,8 +36,9 @@ function storedDevice() {
   };
 }
 
-function request(): Request {
+function request(method = 'GET'): Request {
   return {
+    method,
     ip: '10.20.1.50',
     socket: {},
     headers: { 'user-agent': 'new agent' },
@@ -69,5 +70,26 @@ describe('requireKnownDevice', () => {
     expect(update.$set.lastIp).toBe('10.20.1.50');
     expect(update.$set.lastUserAgent).toBe('new agent');
     expect((update.$set.lastSeenAt as Date).getTime()).toBeGreaterThan(REGISTERED_AT.getTime());
+  });
+
+  it('lets a device waiting for approval read, but not change anything', async () => {
+    findOne.mockReturnValue({ exec: async () => ({ ...storedDevice(), approved: false }) });
+    const json = jest.fn();
+    const response = { status: jest.fn(() => ({ json })) } as unknown as Response;
+
+    for (const method of ['GET', 'HEAD']) {
+      const next = jest.fn() as unknown as NextFunction;
+      await requireKnownDevice(request(method), response, next);
+      expect(next).toHaveBeenCalledWith();
+    }
+
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const next = jest.fn() as unknown as NextFunction;
+      await requireKnownDevice(request(method), response, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(json).toHaveBeenLastCalledWith(
+        expect.objectContaining({ error: 'device_not_approved' }),
+      );
+    }
   });
 });

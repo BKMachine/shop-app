@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import axios from '@/plugins/axios';
+import { socket } from '@/plugins/socket';
 import App from './App.vue';
 import { registerPlugins } from './plugins';
 import '@fontsource/roboto-mono/400.css';
@@ -14,17 +14,10 @@ const app = createApp(App);
 registerPlugins(app);
 app.mount('#app');
 
-// Poll the backend server for version UUID
-// and refresh the page on new build
-let version: string;
-async function getVersion() {
-  axios.get('/version').then(({ data }) => {
-    if (!version) version = data;
-    else if (data !== version) {
-      location.reload();
-    }
-  });
-}
-
-getVersion();
-setInterval(getVersion, 1000 * 60 * 5);
+// The server sends its version on every connect. A different one after a reconnect means it was
+// updated, so reload into the new build.
+let version: string | undefined;
+socket.on('version', (next: string) => {
+  if (!version) version = next;
+  else if (next !== version) location.reload();
+});

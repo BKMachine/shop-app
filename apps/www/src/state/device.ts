@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue';
 import api from '@/plugins/axios';
+import { socket } from '@/plugins/socket';
 
 type DeviceState = {
   current: Device | null;
@@ -55,3 +56,13 @@ export function setCurrentDevice(device: Device) {
   deviceState.current = device;
   deviceState.loaded = true;
 }
+
+/**
+ * An admin changed this device's settings: load them again and let the page follow. Going from
+ * blocked to allowed (or back) changes what could load at all, so that reloads the page instead.
+ */
+socket.on('deviceChanged', async () => {
+  const wasAllowed = Boolean(deviceState.current);
+  await fetchCurrentDevice();
+  if (wasAllowed !== Boolean(deviceState.current)) location.reload();
+});

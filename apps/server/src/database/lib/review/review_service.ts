@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import logger from '../../../logger.js';
 import HttpError from '../../../server/middleware/httpError.js';
 import { emit } from '../../../server/sockets.js';
+import type { DeviceDoc } from '../device/device_model.js';
 import Job from '../job/job_model.js';
 import JobService from '../job/job_service.js';
 import Machine from '../machine/machine_model.js';
@@ -48,14 +49,14 @@ function toItem(doc: ReviewDoc): ReviewItem {
     status: object.status,
     source: object.source,
     title: object.title,
-    data: object.data as CycleTimeReviewData,
-    resolution: (object.resolution as CycleTimeResolution | null) ?? null,
+    data: object.data,
+    resolution: object.resolution ?? null,
     createdAt: object.createdAt.toISOString(),
     updatedAt: object.updatedAt.toISOString(),
     seenAt: object.seenAt.toISOString(),
     resolvedAt: object.resolvedAt?.toISOString() ?? null,
     resolvedByDisplayName: object.resolvedByDisplayName ?? null,
-  };
+  } as ReviewItem;
 }
 
 /** Tells open pages the queue changed, so they reload it and the menu's count. */
@@ -67,6 +68,14 @@ function announce(): void {
 function partIdOf(item: ReviewItem): string | null {
   const partId = (item.data as { partId?: unknown }).partId;
   return typeof partId === 'string' && partId ? partId : null;
+}
+
+/** New devices first, as someone is waiting on them; then the most counts, then the latest. */
+function compareOpen(left: ReviewItem, right: ReviewItem): number {
+  if (left.kind !== right.kind) return left.kind === 'device' ? -1 : 1;
+  const leftCounts = left.kind === 'cycle-time' ? left.data.counts : 0;
+  const rightCounts = right.kind === 'cycle-time' ? right.data.counts : 0;
+  return rightCounts - leftCounts || right.updatedAt.localeCompare(left.updatedAt);
 }
 
 /** Adds the part each review is about, so the page can show it beside the review. */
@@ -100,13 +109,22 @@ async function withParts(items: ReviewItem[]): Promise<ReviewItem[]> {
   });
 }
 
-/** Open reviews, most counts first, or the closed ones, latest first. */
-async function list(status: 'open' | 'closed'): Promise<ReviewItem[]> {
+/** Device reviews are an admin's call, so other reviewers neither see nor count them. */
+function visibleKinds(isAdmin: boolean): { kind?: { $ne: ReviewKind } } {
+  return isAdmin ? {} : { kind: { $ne: 'device' } };
+}
+
+/**
+ * Open reviews, new devices first and then most counts, or the closed ones, latest first. Only
+ * admins get device reviews.
+ */
+async function list(status: 'open' | 'closed', isAdmin: boolean): Promise<ReviewItem[]> {
   if (status === 'open') {
-    const docs = await Review.find({ status: 'open' }).sort({ 'data.counts': -1, updatedAt: -1 });
-    return withParts(docs.map(toItem));
+    const docs = await Review.find({ status: 'open', ...visibleKinds(isAdmin) });
+    const items = docs.map(toItem).sort(compareOpen);
+    return withParts(items);
   }
-  const docs = await Review.find({ status: { $ne: 'open' } })
+  const docs = await Review.find({ status: { $ne: 'open' }, ...visibleKinds(isAdmin) })
     .sort({ resolvedAt: -1, updatedAt: -1 })
     .limit(100);
   return withParts(docs.map(toItem));
@@ -116,10 +134,10 @@ async function list(status: 'open' | 'closed'): Promise<ReviewItem[]> {
  * Reviews waiting for an answer, and warnings from the last check: with `departments`, only those
  * on machines in them, as the app bar's department filter shows them.
  */
-async function counts(departments?: string[]): Promise<ReviewCounts> {
+async function counts(departments: string[] | undefined, isAdmin: boolean): Promise<ReviewCounts> {
   const shown = departments && new Set(departments);
   return {
-    open: await Review.countDocuments({ status: 'open' }),
+    open: await Review.countDocuments({ status: 'open', ...visibleKinds(isAdmin) }),
     warnings: shown
       ? warnings.filter((each) => each.departmentId && shown.has(each.departmentId)).length
       : warnings.length,
@@ -194,6 +212,8 @@ async function withWarningDetails(found: CycleTimeWarningBase[]): Promise<CycleT
 async function findOpen(id: string): Promise<ReviewDoc> {
   const doc = await Review.findById(id);
   if (!doc) throw new HttpError(404, 'Review not found.');
+  // A device is approved or blocked from its own card, through the device's settings.
+  if (doc.kind === 'device') throw new HttpError(409, 'Approve or block the device instead.');
   if (doc.status !== 'open') throw new HttpError(409, 'This review has already been closed.');
   return doc;
 }
@@ -282,6 +302,9 @@ async function dismiss(
 async function reopen(id: string): Promise<ReviewItem> {
   const doc = await Review.findById(id);
   if (!doc) throw new HttpError(404, 'Review not found.');
+  if (doc.kind === 'device') {
+    throw new HttpError(409, 'Change the device in Settings, Devices instead.');
+  }
   doc.status = 'open';
   doc.resolvedAt = null;
   doc.resolvedByDeviceId = null;
@@ -291,6 +314,60 @@ async function reopen(id: string): Promise<ReviewItem> {
   await doc.save();
   announce();
   return toItem(doc);
+}
+
+function deviceReviewKey(deviceDbId: string) {
+  return `device:${deviceDbId}`;
+}
+
+/** Raises a newly registered device for an admin to approve. */
+async function raiseDeviceReview(device: DeviceDoc): Promise<void> {
+  const id = device._id.toString();
+  const data: DeviceReviewData = {
+    deviceId: id,
+    displayName: device.displayName,
+    deviceType: device.deviceType,
+    ip: device.lastIp ?? null,
+    userAgent: device.lastUserAgent ?? null,
+  };
+  await Review.updateOne(
+    { key: deviceReviewKey(id) },
+    {
+      $set: {
+        status: 'open',
+        title: `New device: ${device.displayName}`,
+        data,
+        seenAt: new Date(),
+      },
+      $setOnInsert: { kind: 'device', source: 'registration' },
+    },
+    { upsert: true },
+  );
+  announce();
+}
+
+/**
+ * Closes a device's review once an admin approves it (applied) or blocks it (dismissed), from
+ * the review card or from Settings, with the name it was approved under. Nothing happens if it
+ * has none open.
+ */
+async function closeDeviceReview(
+  deviceDbId: string,
+  approved: boolean,
+  device: ResolvingDevice,
+  displayName?: string,
+): Promise<void> {
+  const doc = await Review.findOne({ key: deviceReviewKey(deviceDbId), status: 'open' });
+  if (!doc) return;
+  // The review keeps the name it registered with; a new one given on approval is kept beside it.
+  const registeredAs = (doc.data as DeviceReviewData).displayName;
+  const renamed = approved && displayName && displayName !== registeredAs;
+  close(doc, approved ? 'applied' : 'dismissed', device, {
+    approved,
+    ...(renamed ? { displayName } : {}),
+  } satisfies DeviceReviewResolution);
+  await doc.save();
+  announce();
 }
 
 /**
@@ -438,6 +515,8 @@ export default {
   applyCycleTime,
   dismiss,
   reopen,
+  raiseDeviceReview,
+  closeDeviceReview,
   refreshCycleTimes,
   startRefreshing,
   stopRefreshing,

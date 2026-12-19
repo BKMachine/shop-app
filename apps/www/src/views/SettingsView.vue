@@ -25,6 +25,14 @@
         <v-expansion-panel-text> <SettingsDepartments /> </v-expansion-panel-text>
       </v-expansion-panel>
 
+      <v-expansion-panel v-if="isAdmin">
+        <v-expansion-panel-title>
+          <v-icon class="mr-2" icon="mdi-devices" />
+          Devices
+        </v-expansion-panel-title>
+        <v-expansion-panel-text> <SettingsDevices /> </v-expansion-panel-text>
+      </v-expansion-panel>
+
       <v-expansion-panel>
         <v-expansion-panel-title>
           <v-icon class="mr-2" :icon="uiIcons.report" />
@@ -104,6 +112,7 @@
 <script setup lang="ts">
 import CustomerSettings from '@/components/settings/SettingsCustomer.vue';
 import SettingsDepartments from '@/components/settings/SettingsDepartments.vue';
+import SettingsDevices from '@/components/settings/SettingsDevices.vue';
 import SettingsExtras from '@/components/settings/SettingsExtras.vue';
 import SettingsLabelLayout from '@/components/settings/SettingsLabelLayout.vue';
 import SettingsPrinters from '@/components/settings/SettingsPrinters.vue';
@@ -115,5 +124,5 @@ import SupplierSettings from '@/components/settings/SettingsSupplier.vue';
 import ToolCategorySettings from '@/components/settings/SettingsToolCategories.vue';
 import VendorSettings from '@/components/settings/SettingsVendor.vue';
 import { uiIcons } from '@/lib/uiIcons';
-import { isLan } from '@/state/device';
+import { isAdmin, isLan } from '@/state/device';
 </script>

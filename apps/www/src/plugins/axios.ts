@@ -10,7 +10,8 @@ type RetryableConfig = InternalAxiosRequestConfig & { retriedAfterRegistration?:
 
 const DEVICE_MESSAGES: Record<string, string> = {
   device_blocked: 'This device is blocked. Ask an admin to unblock it.',
-  device_not_approved: 'This device is waiting for admin approval.',
+  device_not_approved:
+    "This device is waiting for an admin's approval. Until then it can look, but not save.",
 };
 
 const api = axios.create({

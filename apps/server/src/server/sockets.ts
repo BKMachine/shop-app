@@ -7,6 +7,7 @@ import {
   normalizeSocketDeviceDisplayName,
   webSocketConnectionsTotal,
 } from '../metrics.js';
+import { SERVER_VERSION } from '../version.js';
 
 let io: Server;
 
@@ -43,6 +44,15 @@ export default function (server: http.Server) {
   io.on('connection', (socket) => {
     activeWebSocketConnections.inc();
     const ip = getClientIp(socket);
+    const auth = socket.handshake.auth as { deviceId?: unknown } | undefined;
+    const deviceId =
+      typeof auth?.deviceId === 'string' && auth.deviceId.trim() ? auth.deviceId.trim() : null;
+
+    // Sent on every connect and reconnect: a page that sees a new id reloads into the new build.
+    socket.emit('version', SERVER_VERSION);
+    // Its own room, for the pings that say its settings changed. They carry no data, so a page
+    // that claims another device's id learns nothing.
+    if (deviceId) void socket.join(deviceRoom(deviceId));
     let displayName = ip;
     let finalized = false;
 
@@ -59,7 +69,8 @@ export default function (server: http.Server) {
     socket.once('disconnect', finalizeDisconnect);
     socket.once('disconnecting', finalizeDisconnect);
 
-    DeviceService.findByIp(ip)
+    (deviceId ? DeviceService.findDeviceById(deviceId) : Promise.resolve(null))
+      .then((device) => device ?? DeviceService.findByIp(ip))
       .then((device) => {
         displayName = device ? device.displayName : ip;
       })
@@ -73,4 +84,13 @@ export default function (server: http.Server) {
 
 export function emit(event: string, data?: unknown): void {
   if (io) io.emit(event, data);
+}
+
+function deviceRoom(deviceId: string) {
+  return `device:${deviceId}`;
+}
+
+/** Tells the pages open on one device (by its own deviceId) that an admin changed its settings. */
+export function emitDeviceChanged(deviceId: string): void {
+  if (io) io.to(deviceRoom(deviceId)).emit('deviceChanged');
 }

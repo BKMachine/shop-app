@@ -41,10 +41,11 @@ const ApplyCycleTime = z
 const Dismiss = z.strictObject({ reason: z.enum(['wrong-job', 'one-off']).optional() });
 
 router.get('/reviews', async (req, res, next) => {
+  narrowKnownDevice(req);
   const { success, data } = ListQuery.safeParse(req.query);
   if (!success) return next(new HttpError(400, 'status is open or closed.'));
   try {
-    res.status(200).json(await ReviewService.list(data.status));
+    res.status(200).json(await ReviewService.list(data.status, req.device.isAdmin));
   } catch (err) {
     next(err);
   }
@@ -62,10 +63,11 @@ const CountQuery = z.object({
 });
 
 router.get('/reviews/count', async (req, res, next) => {
+  narrowKnownDevice(req);
   const { success, data } = CountQuery.safeParse(req.query);
   if (!success) return next(new HttpError(400, 'departments is a list of department ids.'));
   try {
-    res.status(200).json(await ReviewService.counts(data.departments));
+    res.status(200).json(await ReviewService.counts(data.departments, req.device.isAdmin));
   } catch (err) {
     next(err);
   }

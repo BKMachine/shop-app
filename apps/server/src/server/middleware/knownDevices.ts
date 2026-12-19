@@ -5,6 +5,8 @@ import { normalizeIp } from '../../utilities/ip.js';
 import HttpError from './httpError.js';
 
 const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
+/** What a device still waiting for approval may do: read, not change. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 type DeviceDoc = HydratedDocument<DeviceFields>;
 
@@ -58,7 +60,8 @@ export async function requireKnownDevice(req: Request, res: Response, next: Next
       });
     }
 
-    if (!device.approved) {
+    // A device waiting for approval can look but not change anything.
+    if (!device.approved && !READ_METHODS.has(req.method)) {
       return res.status(403).json({
         error: 'device_not_approved',
         message: 'This device is not approved.',

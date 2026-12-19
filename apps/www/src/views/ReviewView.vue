@@ -38,6 +38,15 @@
       </v-alert>
 
       <div v-if="tab === 'open'" class="review__list">
+        <template v-if="deviceItems.length">
+          <h2 class="review__section">New devices waiting for approval</h2>
+          <ReviewDeviceCard
+            v-for="item in deviceItems"
+            :key="item._id"
+            :item="item"
+            @closed="onClosed"
+          />
+        </template>
         <ReviewWarnings
           v-if="shownWarnings.length"
           :warnings="shownWarnings"
@@ -48,12 +57,14 @@
           {{ hiddenWarningCount }} warning{{ hiddenWarningCount === 1 ? '' : 's' }} on machines in
           other departments, hidden by the department filter ({{ departmentFilterLabel }}).
         </div>
-        <h2 v-if="warnings.length" class="review__section">Needs an answer (from ended tasks)</h2>
-        <div v-if="!loading && !items.length" class="review__empty text-medium-emphasis">
+        <h2 v-if="warnings.length || deviceItems.length" class="review__section">
+          Needs an answer (from ended tasks)
+        </h2>
+        <div v-if="!loading && !cycleTimeItems.length" class="review__empty text-medium-emphasis">
           {{ emptyText }}
         </div>
         <ReviewCycleTimeCard
-          v-for="item in items"
+          v-for="item in cycleTimeItems"
           :key="item._id"
           :item="item"
           @closed="onClosed"
@@ -76,7 +87,8 @@
           </tr>
           <tr v-for="item in items" :key="item._id">
             <td>
-              <router-link :to="{ name: 'viewPart', params: { id: item.data.partId } }">
+              <span v-if="item.kind === 'device'">{{ item.title }}</span>
+              <router-link v-else :to="{ name: 'viewPart', params: { id: item.data.partId } }">
                 {{ item.title }}
               </router-link>
               <div v-if="item.part?.description" class="text-body-small text-medium-emphasis">
@@ -92,7 +104,15 @@
             <td>{{ item.resolvedByDisplayName || '—' }}</td>
             <td>{{ item.resolvedAt ? formatWhen(item.resolvedAt) : '—' }}</td>
             <td class="text-right">
-              <v-btn size="small" variant="text" @click="reopen(item)">Reopen</v-btn>
+              <!-- A device is changed in Settings, Devices rather than reopened. -->
+              <v-btn
+                v-if="item.kind !== 'device'"
+                size="small"
+                variant="text"
+                @click="reopen(item)"
+              >
+                Reopen
+              </v-btn>
             </td>
           </tr>
         </tbody>
@@ -105,6 +125,7 @@
 import { DateTime } from 'luxon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ReviewCycleTimeCard from '@/components/reviews/ReviewCycleTimeCard.vue';
+import ReviewDeviceCard from '@/components/reviews/ReviewDeviceCard.vue';
 import ReviewWarnings from '@/components/reviews/ReviewWarnings.vue';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
@@ -128,6 +149,13 @@ const STATUS_COLORS: Record<ReviewStatus, string> = {
 
 const tab = ref<'open' | 'closed'>('open');
 const items = ref<ReviewItem[]>([]);
+/** New devices waiting for approval; the server only sends them to admins. */
+const deviceItems = computed(() =>
+  items.value.filter((item): item is DeviceReviewItem => item.kind === 'device'),
+);
+const cycleTimeItems = computed(() =>
+  items.value.filter((item): item is CycleTimeReviewItem => item.kind === 'cycle-time'),
+);
 const warnings = ref<CycleTimeWarning[]>([]);
 /** The warnings on machines the app bar's department filter shows. */
 const shownWarnings = computed(() =>
@@ -217,6 +245,11 @@ const DISMISS_REASONS: Record<ReviewDismissReason, string> = {
 
 /** What was done with a closed review, in a few words. */
 function outcome(item: ReviewItem): string {
+  if (item.kind === 'device') {
+    const { approved, displayName } = item.resolution ?? {};
+    if (!approved) return 'blocked';
+    return displayName ? `approved as ${displayName}` : 'approved';
+  }
   if (item.status === 'resolved') return 'the routing fits now';
   const { minutes, partsPerCount, reason } = item.resolution ?? {};
   if (item.status === 'dismissed') return reason ? DISMISS_REASONS[reason] : '';

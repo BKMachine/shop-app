@@ -2,7 +2,7 @@
 
 declare global {
   /** What a review is about. More kinds (such as material costs from email) slot in here. */
-  type ReviewKind = 'cycle-time';
+  type ReviewKind = 'cycle-time' | 'device';
 
   /**
    * Open: waiting. Applied: approved and put into the database. Dismissed: left as it was.
@@ -177,7 +177,31 @@ declare global {
     resolution?: CycleTimeResolution | null;
   }
 
-  type ReviewItem = CycleTimeReviewItem;
+  /** A newly registered device waiting for an admin to let it in. */
+  interface DeviceReviewData {
+    /** The device's database id. */
+    deviceId: string;
+    displayName: string;
+    deviceType: string;
+    ip: string | null;
+    userAgent: string | null;
+  }
+
+  /** Whether the device was let in (approved) or turned away (blocked). */
+  interface DeviceReviewResolution {
+    approved: boolean;
+    /** The name it was approved under, when the admin gave it a new one. */
+    displayName?: string;
+  }
+
+  /** Only admins see these: letting a device in is an admin's call. */
+  interface DeviceReviewItem extends ReviewItemBase {
+    kind: 'device';
+    data: DeviceReviewData;
+    resolution?: DeviceReviewResolution | null;
+  }
+
+  type ReviewItem = CycleTimeReviewItem | DeviceReviewItem;
 
   interface ReviewRefreshResult {
     created: number;

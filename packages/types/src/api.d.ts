@@ -550,6 +550,7 @@ declare global {
     canViewReports?: boolean;
     /** Can work the review queue (approve or dismiss what the app noticed); admins always can. */
     canReview?: boolean;
+    /** New devices wait for an admin to approve them before they can use the app. */
     approved: boolean;
     blocked: boolean;
     firstSeenAt: Date;
@@ -565,6 +566,20 @@ declare global {
   }
 
   interface DeviceCreate extends DeviceFields {}
+
+  /** A device as the admin's device list shows it. */
+  interface AdminDevice extends Device {
+    /** Its last request came from outside the shop network, as an allowed corporate IP does. */
+    offSite: boolean;
+  }
+
+  /** What an admin may change on a device in Settings. Admin itself is set in the database only. */
+  type DeviceSettingsUpdate = Partial<
+    Pick<
+      DeviceFields,
+      'displayName' | 'isLan' | 'canViewReports' | 'canReview' | 'approved' | 'blocked'
+    >
+  >;
 
   interface DeviceUpdate extends DeviceFields {
     _id: string;
