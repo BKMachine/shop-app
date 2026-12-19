@@ -22,3 +22,22 @@ in the same change:
   back loaded in full in audits, add that collection's list endpoint to
   `loadLookupNames()` in `apps/www/src/views/AuditTrailView.vue`, so it shows by
   name instead of "Record …".
+
+## Headless browser checks (only when asked)
+
+Check mocks and design changes in headless Chrome and Firefox only when asked to, not by default.
+Firefox matters because it renders some controls differently from the Chromium browser pane:
+it draws the date-input calendar button in the text color, for one.
+
+On the dev PC this is `python C:\Applications\Claude\tools\browsercheck.py firefox|chrome <url>`
+(stdlib Python, outside this repo):
+
+- `firefox` drives the installed Firefox through geckodriver in a fresh temporary profile. It can
+  run JS before the shot (`--js` to scroll, focus or click, `--eval` to print a value), take a
+  full-page shot (`--full`) and set the theme (`--theme light|dark`). It can't go narrower than
+  about 500px, so use the browser pane for phone widths.
+- `chrome` takes a screenshot of one page load and nothing more.
+- Flags: `--size 1440x900`, `--out shot.png`, `--wait 3` (seconds to let data load).
+
+The dev www (127.0.0.1:8080) reads and writes the production database, so a check may read,
+scroll and focus, but must never save, delete or submit anything.
