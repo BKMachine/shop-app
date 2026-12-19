@@ -44,7 +44,7 @@
       </div>
 
       <div v-if="shipmentStore.loading && !shipmentStore.shipments.length" class="loading-block">
-        <v-progress-circular indeterminate />
+        <BkLogoSpinner :size="64" />
       </div>
 
       <v-alert
@@ -323,8 +323,8 @@
             </aside>
 
             <main class="details-gallery">
-              <div v-if="loadingShipmentImages" class="loading-block">
-                <v-progress-circular indeterminate />
+              <div v-if="loadingShipmentImages && !selectedImages.length" class="loading-block">
+                <BkLogoSpinner :size="64" />
               </div>
               <v-alert v-else-if="!selectedImages.length" type="info" variant="tonal">
                 No images are attached to this shipment.
@@ -466,6 +466,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CustomerSelect from '@/components/CustomerSelect.vue';
 import ImageManagerDialog from '@/components/ImageManagerDialog.vue';

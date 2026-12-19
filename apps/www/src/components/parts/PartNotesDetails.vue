@@ -43,8 +43,8 @@
           </v-chip>
         </div>
 
-        <div v-if="loading" class="d-flex justify-center my-6">
-          <v-progress-circular indeterminate />
+        <div v-if="loading && !notes.length" class="d-flex justify-center my-6">
+          <BkLogoSpinner :size="64" />
         </div>
 
         <div v-else-if="error" class="text-error">{{ error }}</div>
@@ -202,6 +202,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
 import { usePartStore } from '@/stores/parts_store';

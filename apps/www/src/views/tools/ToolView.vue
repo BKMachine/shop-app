@@ -1,6 +1,6 @@
 <template>
   <div v-if="loading" class="d-flex justify-center align-center loading">
-    <v-progress-circular color="primary" indeterminate size="150" />
+    <BkLogoSpinner :size="120" />
   </div>
   <v-container v-else class="container">
     <div class="title text-center">
@@ -487,6 +487,7 @@ import isEqual from 'lodash/isEqual';
 import { DateTime } from 'luxon';
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CurrencyInput from '@/components/CurrencyInput.vue';
 import ImageManagerDialog from '@/components/ImageManagerDialog.vue';

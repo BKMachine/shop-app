@@ -24,7 +24,7 @@
 
     <main class="photo-main">
       <div v-if="preparing" class="photo-empty">
-        <v-progress-circular color="primary" indeterminate size="48" />
+        <BkLogoSpinner :size="64" />
       </div>
 
       <button
@@ -171,6 +171,7 @@
 <script setup lang="ts">
 import axios from 'axios';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import { type PreparedPhoto, preparePhoto } from '@/lib/photoPrint';
 import api from '@/plugins/axios';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';

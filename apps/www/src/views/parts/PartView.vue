@@ -1,6 +1,6 @@
 <template>
   <div v-if="loading" class="d-flex justify-center align-center loading">
-    <v-progress-circular color="primary" indeterminate size="150" />
+    <BkLogoSpinner :size="120" />
   </div>
   <v-container v-else class="container">
     <ConfirmDialog
@@ -486,8 +486,11 @@
                 <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
                   Save this part first to view related jobs.
                 </div>
-                <div v-else-if="partJobsLoading" class="d-flex justify-center py-6">
-                  <v-progress-circular color="primary" indeterminate />
+                <div
+                  v-else-if="partJobsLoading && !partJobs.length"
+                  class="d-flex justify-center py-6"
+                >
+                  <BkLogoSpinner :size="64" />
                 </div>
                 <div v-else-if="partJobsError" class="text-body-medium text-error">
                   {{ partJobsError }}
@@ -550,6 +553,7 @@ import isEqual from 'lodash/isEqual';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import draggable from 'vuedraggable';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CustomerSelect from '@/components/CustomerSelect.vue';
 import ImageManagerDialog from '@/components/ImageManagerDialog.vue';

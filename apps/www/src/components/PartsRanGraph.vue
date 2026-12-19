@@ -64,7 +64,7 @@
 
     <!-- Everything under the toolbar, so the range can still be changed while it loads. -->
     <div class="parts-ran__body">
-      <div v-if="loading" class="parts-ran__loading">
+      <div v-if="loading && !loadedOnce" class="parts-ran__loading">
         <BkLogoSpinner />
       </div>
 
@@ -382,6 +382,8 @@ const customTo = ref(today.value);
 const rows = ref<PartsRanRow[]>([]);
 const machines = ref<MachineInfo[]>([]);
 const loading = ref(false);
+/** Whether counts have come back yet: until then the page is empty and shows the big gear. */
+const loadedOnce = ref(false);
 const loadError = ref('');
 const hiddenDepartments = ref<Set<string>>(new Set());
 const selectedDay = ref<string | null>(null);
@@ -976,6 +978,7 @@ async function load() {
     machines.value = machineList;
     if (loadedRange.value.from !== from || loadedRange.value.to !== to) selectedDay.value = null;
     loadedRange.value = { from, to };
+    loadedOnce.value = true;
   } catch (error) {
     if (id !== requestId) return;
     console.warn('Unable to load the parts ran.', error);

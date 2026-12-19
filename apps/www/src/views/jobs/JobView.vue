@@ -1,6 +1,6 @@
 <template>
   <div v-if="loading" class="d-flex justify-center align-center job-loading">
-    <v-progress-circular color="primary" indeterminate size="120" />
+    <BkLogoSpinner :size="120" />
   </div>
 
   <v-container v-else class="job-container">
@@ -996,6 +996,7 @@ import { calculateTaskBusinessDurationMs } from '@repo/utilities/time';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import JobFormFields, {
   type JobDraft,

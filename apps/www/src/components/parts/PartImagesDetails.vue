@@ -22,8 +22,8 @@
           Images stay staged while you are creating the part. Saving the part will attach them.
         </v-alert>
 
-        <div v-if="part._id && loading" class="d-flex justify-center my-6">
-          <v-progress-circular indeterminate />
+        <div v-if="part._id && loading && !sortedImages.length" class="d-flex justify-center my-6">
+          <BkLogoSpinner :size="64" />
         </div>
 
         <div v-else-if="part._id && error" class="text-error">{{ error }}</div>
@@ -169,6 +169,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ImageManagerDialog from '@/components/ImageManagerDialog.vue';
 import api from '@/plugins/axios';

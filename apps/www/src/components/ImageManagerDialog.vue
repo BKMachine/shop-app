@@ -131,8 +131,8 @@
           <!-- Gallery Tab -->
           <v-window-item value="gallery">
             <v-card-text>
-              <div v-if="loadingGallery" class="d-flex justify-center my-6">
-                <v-progress-circular indeterminate />
+              <div v-if="loadingGallery && !tempImages.length" class="d-flex justify-center my-6">
+                <BkLogoSpinner :size="64" />
               </div>
 
               <div v-else-if="galleryError" class="text-error">{{ galleryError }}</div>
@@ -454,8 +454,11 @@
 
           <v-window-item v-if="showItemGalleryTab" value="item">
             <v-card-text>
-              <div v-if="loadingItemGallery" class="d-flex justify-center my-6">
-                <v-progress-circular indeterminate />
+              <div
+                v-if="loadingItemGallery && !itemImages.length"
+                class="d-flex justify-center my-6"
+              >
+                <BkLogoSpinner :size="64" />
               </div>
 
               <div v-else-if="itemGalleryError" class="text-error">{{ itemGalleryError }}</div>
@@ -518,7 +521,7 @@
         </v-window>
       </template>
       <v-card-text v-else class="d-flex justify-center my-8">
-        <v-progress-circular indeterminate />
+        <BkLogoSpinner :size="64" />
       </v-card-text>
     </v-card>
   </v-dialog>
@@ -545,6 +548,7 @@
 <script setup lang="ts">
 import type { AxiosProgressEvent } from 'axios';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { getErrorMessage } from '@/lib/errors';
 import api from '@/plugins/axios';
