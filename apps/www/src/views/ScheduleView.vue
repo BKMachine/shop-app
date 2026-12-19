@@ -1577,11 +1577,40 @@ function onPointerUp(event: PointerEvent) {
     commitDrag(state);
   } else if (state.entryId) {
     const entry = scheduleStore.entries.find((candidate) => candidate._id === state.entryId);
-    if (entry) openEntryDialog(entry);
+    if (entry) {
+      swallowTapFollowUp(state.pointerType);
+      openEntryDialog(entry);
+    }
   } else if (state.bookable) {
+    swallowTapFollowUp(state.pointerType);
     openNewBookingDialog(state.bookable);
   }
   endDrag();
+}
+
+/** How long after a tap the browser's follow-up mouse events can still arrive. */
+const TAP_FOLLOW_UP_MS = 600;
+
+/**
+ * After a finger or pen lifts, the browser sends mousedown, mouseup and click at the same spot.
+ * A tap opens its dialog on pointerup, so those land on the dialog's scrim and Vuetify closes it
+ * again as a click outside: the dialog flashes open and shut. Swallow them once, briefly. A mouse
+ * click isn't affected: its click goes to where the press started, not to the new scrim.
+ */
+function swallowTapFollowUp(pointerType: string) {
+  if (pointerType === 'mouse') return;
+  const events = ['mousedown', 'mouseup', 'click'] as const;
+  const swallow = (event: Event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.type === 'click') stop();
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    for (const type of events) window.removeEventListener(type, swallow, true);
+  };
+  for (const type of events) window.addEventListener(type, swallow, true);
+  const timer = setTimeout(stop, TAP_FOLLOW_UP_MS);
 }
 
 function onPointerCancel(event: PointerEvent) {
