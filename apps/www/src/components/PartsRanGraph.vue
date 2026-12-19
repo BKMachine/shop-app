@@ -62,207 +62,222 @@
       />
     </div>
 
-    <v-alert v-if="loadError" class="mx-4 mb-2" density="compact" type="warning" variant="tonal">
-      {{ loadError }}
-    </v-alert>
-
-    <div class="parts-ran__tiles">
-      <div v-for="tile in tiles" :key="tile.label" class="parts-ran__tile">
-        <div class="parts-ran__tile-label">{{ tile.label }}</div>
-        <div class="parts-ran__tile-value">{{ tile.value }}</div>
-        <div class="parts-ran__tile-note">{{ tile.note }}</div>
+    <!-- Everything under the toolbar, so the range can still be changed while it loads. -->
+    <div class="parts-ran__body">
+      <div v-if="loading" class="parts-ran__loading">
+        <BkLogoSpinner :spin="spinnerStyle" />
       </div>
-    </div>
 
-    <div v-if="metric === 'value' && notices.length" class="parts-ran__notices">
-      <!-- The warnings can be folded away; the count stays so they aren't forgotten. -->
-      <div class="parts-ran__notices-bar">
-        <v-icon color="warning" icon="mdi-alert-outline" size="18" />
-        <span class="text-body-medium">
-          {{ notices.length }} {{ notices.length === 1 ? 'warning' : 'warnings' }}
-          {{ noticesHidden ? ' hidden' : '' }}
-        </span>
-        <v-btn
-          :prepend-icon="noticesHidden ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-          size="small"
-          variant="text"
-          @click="noticesHidden = !noticesHidden"
-        >
-          {{ noticesHidden ? 'Show' : 'Hide' }}
-        </v-btn>
-      </div>
-      <v-alert
-        v-for="notice in noticesHidden ? [] : notices"
-        :key="notice.key"
-        density="compact"
-        :icon="notice.icon"
-        type="warning"
-        variant="tonal"
-      >
-        <div class="font-weight-medium">{{ notice.title }}</div>
-        <div class="text-body-medium">{{ notice.text }}</div>
+      <v-alert v-if="loadError" class="mx-4 mb-2" density="compact" type="warning" variant="tonal">
+        {{ loadError }}
       </v-alert>
-    </div>
 
-    <!-- The departments' colors, which the charts' marks follow, and a filter on them: a click
-      shows or hides one, a double click shows only it. -->
-    <div class="parts-ran__legend">
-      <v-chip
-        v-for="department in departments"
-        :key="department"
-        :aria-pressed="isShown(department)"
-        :class="[
-          'parts-ran__legend-chip',
-          { 'parts-ran__legend-chip--off': !isShown(department) },
-        ]"
-        size="small"
-        variant="outlined"
-        @click="toggleDepartment(department)"
-        @dblclick="showOnly(department)"
-      >
-        <span class="parts-ran__swatch" :style="{ background: colorOf(department) }" />
-        {{ department }}
-      </v-chip>
-    </div>
-
-    <div v-if="!loading && !hasParts" class="parts-ran__empty text-medium-emphasis">
-      No parts were recorded for these days.
-    </div>
-
-    <template v-else>
-      <section v-if="isRange" class="parts-ran__section">
-        <div class="parts-ran__section-title">
-          Per day
-          <span class="text-body-small text-medium-emphasis">Click a day to see its machines</span>
+      <div class="parts-ran__tiles">
+        <div v-for="tile in tiles" :key="tile.label" class="parts-ran__tile">
+          <div class="parts-ran__tile-label">{{ tile.label }}</div>
+          <div class="parts-ran__tile-value">{{ tile.value }}</div>
+          <div class="parts-ran__tile-note">{{ tile.note }}</div>
         </div>
-        <div class="parts-ran__days">
-          <Bar :key="`days-${chartTheme}`" :data="dayChartData" :options="dayChartOptions" />
-        </div>
-      </section>
+      </div>
 
-      <section class="parts-ran__section">
-        <div class="parts-ran__section-title">
-          By machine
-          <v-chip
-            v-if="selectedDay"
-            closable
+      <div v-if="metric === 'value' && notices.length" class="parts-ran__notices">
+        <!-- The warnings can be folded away; the count stays so they aren't forgotten. -->
+        <div class="parts-ran__notices-bar">
+          <v-icon color="warning" icon="mdi-alert-outline" size="18" />
+          <span class="text-body-medium">
+            {{ notices.length }} {{ notices.length === 1 ? 'warning' : 'warnings' }}
+            {{ noticesHidden ? ' hidden' : '' }}
+          </span>
+          <v-btn
+            :prepend-icon="noticesHidden ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
             size="small"
-            variant="tonal"
-            @click:close="selectedDay = null"
+            variant="text"
+            @click="noticesHidden = !noticesHidden"
           >
-            {{ formatDay(selectedDay, 'cccc, LLL d') }}
-          </v-chip>
-          <span v-else class="text-body-small text-medium-emphasis">{{ rangeLabel }}</span>
-          <v-spacer />
-          <v-btn-toggle
-            v-model="machineView"
-            color="primary"
-            density="compact"
-            mandatory
-            rounded="lg"
-            variant="outlined"
-          >
-            <v-btn aria-label="Show as a chart" size="small" title="Chart" value="chart">
-              <v-icon icon="mdi-chart-bar" size="18" />
-            </v-btn>
-            <v-btn aria-label="Show as a table" size="small" title="Table" value="table">
-              <v-icon icon="mdi-table" size="18" />
-            </v-btn>
-          </v-btn-toggle>
+            {{ noticesHidden ? 'Show' : 'Hide' }}
+          </v-btn>
         </div>
-
-        <div
-          v-if="machineView === 'chart'"
-          class="parts-ran__machines"
-          :style="{ height: `${machineChartHeight}px` }"
-        >
-          <Bar
-            :key="`machines-${chartTheme}`"
-            :data="machineChartData"
-            :options="machineChartOptions"
-            :plugins="[barEndLabels]"
-          />
-        </div>
-
-        <v-data-table
-          v-else
-          class="parts-ran__table"
+        <v-alert
+          v-for="notice in noticesHidden ? [] : notices"
+          :key="notice.key"
           density="compact"
-          :headers="tableHeaders"
-          item-value="id"
-          :items="machineTotals"
-          :items-per-page="-1"
-          show-expand
-          :sort-by="[{ key: metric === 'value' ? 'value' : 'count', order: 'desc' }]"
+          :icon="notice.icon"
+          type="warning"
+          variant="tonal"
         >
-          <template #[`item.value`]="{ item }">{{ formatMoney(item.value) }}</template>
-          <template #[`item.perPart`]="{ item }">
-            {{ item.perPart === null ? '—' : formatMoney(item.perPart, 2) }}
-          </template>
-          <template #[`item.unmatched`]="{ item }">
-            <span :class="{ 'text-warning': item.unmatched }">
-              {{ item.unmatched ? formatNumber(item.unmatched) : '—' }}
-            </span>
-          </template>
-          <template #[`item.data-table-expand`]="{ item, internalItem, isExpanded, toggleExpand }">
-            <v-btn
-              v-if="item.jobs.length"
-              :aria-label="isExpanded(internalItem) ? 'Hide jobs' : 'Show jobs'"
-              :icon="isExpanded(internalItem) ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+          <div class="font-weight-medium">{{ notice.title }}</div>
+          <div class="text-body-medium">{{ notice.text }}</div>
+        </v-alert>
+      </div>
+
+      <!-- The departments' colors, which the charts' marks follow, and a filter on them: a click
+        shows or hides one, a double click shows only it. -->
+      <div class="parts-ran__legend">
+        <v-chip
+          v-for="department in departments"
+          :key="department"
+          :aria-pressed="isShown(department)"
+          :class="[
+            'parts-ran__legend-chip',
+            { 'parts-ran__legend-chip--off': !isShown(department) },
+          ]"
+          size="small"
+          variant="outlined"
+          @click="toggleDepartment(department)"
+          @dblclick="showOnly(department)"
+        >
+          <span class="parts-ran__swatch" :style="{ background: colorOf(department) }" />
+          {{ department }}
+        </v-chip>
+      </div>
+
+      <div v-if="!loading && !hasParts" class="parts-ran__empty text-medium-emphasis">
+        No parts were recorded for these days.
+      </div>
+
+      <template v-else>
+        <section v-if="isRange" class="parts-ran__section">
+          <div class="parts-ran__section-title">
+            Per day
+            <span class="text-body-small text-medium-emphasis"
+              >Click a day to see its machines</span
+            >
+          </div>
+          <div class="parts-ran__days">
+            <Bar :key="`days-${chartTheme}`" :data="dayChartData" :options="dayChartOptions" />
+          </div>
+        </section>
+
+        <section class="parts-ran__section">
+          <div class="parts-ran__section-title">
+            By machine
+            <v-chip
+              v-if="selectedDay"
+              closable
               size="small"
-              variant="text"
-              @click="toggleExpand(internalItem)"
+              variant="tonal"
+              @click:close="selectedDay = null"
+            >
+              {{ formatDay(selectedDay, 'cccc, LLL d') }}
+            </v-chip>
+            <span v-else class="text-body-small text-medium-emphasis">{{ rangeLabel }}</span>
+            <v-spacer />
+            <v-btn-toggle
+              v-model="machineView"
+              color="primary"
+              density="compact"
+              mandatory
+              rounded="lg"
+              variant="outlined"
+            >
+              <v-btn aria-label="Show as a chart" size="small" title="Chart" value="chart">
+                <v-icon icon="mdi-chart-bar" size="18" />
+              </v-btn>
+              <v-btn aria-label="Show as a table" size="small" title="Table" value="table">
+                <v-icon icon="mdi-table" size="18" />
+              </v-btn>
+            </v-btn-toggle>
+          </div>
+
+          <div
+            v-if="machineView === 'chart'"
+            class="parts-ran__machines"
+            :style="{ height: `${machineChartHeight}px` }"
+          >
+            <Bar
+              :key="`machines-${chartTheme}`"
+              :data="machineChartData"
+              :options="machineChartOptions"
+              :plugins="[barEndLabels]"
             />
-          </template>
-          <template #expanded-row="{ columns, item }">
-            <tr>
-              <td class="parts-ran__jobs" :colspan="columns.length">
-                <div v-for="job in item.jobs" :key="`${job.job}-${job.op}`" class="parts-ran__job">
-                  <span class="font-weight-medium">#{{ job.job }}</span>
-                  <span>{{ jobLabel(job) }}</span>
-                  <v-spacer />
-                  <span>{{ formatNumber(job.parts) }} ×</span>
-                  <span class="parts-ran__job-unit">
-                    {{ job.unitValue === null ? 'no price' : formatMoney(job.unitValue, 2) }}
-                  </span>
-                  <span class="parts-ran__job-value">{{ formatMoney(job.value) }}</span>
-                  <v-icon
-                    v-if="job.shared"
-                    color="warning"
-                    icon="mdi-call-split"
-                    size="small"
-                    title="Counted while another task was open on the machine too"
-                  />
-                  <v-icon
-                    v-if="job.mismatched"
-                    color="warning"
-                    icon="mdi-timer-alert-outline"
-                    size="small"
-                    :title="`${formatNumber(job.mismatched)} parts ran at a time that doesn't fit the routing`"
-                  />
-                </div>
-              </td>
-            </tr>
-          </template>
-          <template #[`item.name`]="{ item }">
-            <span class="parts-ran__swatch" :style="{ background: colorOf(item.department) }" />
-            {{ item.name }}
-            <span class="text-medium-emphasis">{{ item.displayName }}</span>
-          </template>
-          <template #[`item.average`]="{ item }">
-            {{ item.average === null ? '—' : formatMetric(item.average, 1) }}
-          </template>
-          <template #[`item.bestDay`]="{ item }">
-            <template v-if="item.bestDay">
-              {{ formatMetric(item.bestAmount) }}
-              <span class="text-medium-emphasis">on {{ formatDay(item.bestDay, 'LLL d') }}</span>
+          </div>
+
+          <v-data-table
+            v-else
+            class="parts-ran__table"
+            density="compact"
+            :headers="tableHeaders"
+            item-value="id"
+            :items="machineTotals"
+            :items-per-page="-1"
+            show-expand
+            :sort-by="[{ key: metric === 'value' ? 'value' : 'count', order: 'desc' }]"
+          >
+            <template #[`item.value`]="{ item }">{{ formatMoney(item.value) }}</template>
+            <template #[`item.perPart`]="{ item }">
+              {{ item.perPart === null ? '—' : formatMoney(item.perPart, 2) }}
             </template>
-            <template v-else>—</template>
-          </template>
-          <template #bottom />
-        </v-data-table>
-      </section>
-    </template>
+            <template #[`item.unmatched`]="{ item }">
+              <span :class="{ 'text-warning': item.unmatched }">
+                {{ item.unmatched ? formatNumber(item.unmatched) : '—' }}
+              </span>
+            </template>
+            <template
+              #[`item.data-table-expand`]="{ item, internalItem, isExpanded, toggleExpand }"
+            >
+              <v-btn
+                v-if="item.jobs.length"
+                :aria-label="isExpanded(internalItem) ? 'Hide jobs' : 'Show jobs'"
+                :icon="isExpanded(internalItem) ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                size="small"
+                variant="text"
+                @click="toggleExpand(internalItem)"
+              />
+            </template>
+            <template #expanded-row="{ columns, item }">
+              <tr>
+                <td class="parts-ran__jobs" :colspan="columns.length">
+                  <div
+                    v-for="job in item.jobs"
+                    :key="`${job.job}-${job.op}`"
+                    class="parts-ran__job"
+                  >
+                    <span class="font-weight-medium">#{{ job.job }}</span>
+                    <span>{{ jobLabel(job) }}</span>
+                    <v-spacer />
+                    <span>{{ formatNumber(job.parts) }} ×</span>
+                    <span class="parts-ran__job-unit">
+                      {{ job.unitValue === null ? 'no price' : formatMoney(job.unitValue, 2) }}
+                    </span>
+                    <span class="parts-ran__job-value">{{ formatMoney(job.value) }}</span>
+                    <v-icon
+                      v-if="job.shared"
+                      color="warning"
+                      icon="mdi-call-split"
+                      size="small"
+                      title="Counted while another task was open on the machine too"
+                    />
+                    <v-icon
+                      v-if="job.mismatched"
+                      color="warning"
+                      icon="mdi-timer-alert-outline"
+                      size="small"
+                      :title="`${formatNumber(job.mismatched)} parts ran at a time that doesn't fit the routing`"
+                    />
+                  </div>
+                </td>
+              </tr>
+            </template>
+            <template #[`item.name`]="{ item }">
+              <span class="parts-ran__swatch" :style="{ background: colorOf(item.department) }" />
+              {{ item.name }}
+              <span class="text-medium-emphasis">{{ item.displayName }}</span>
+            </template>
+            <template #[`item.average`]="{ item }">
+              {{ item.average === null ? '—' : formatMetric(item.average, 1) }}
+            </template>
+            <template #[`item.bestDay`]="{ item }">
+              <template v-if="item.bestDay">
+                {{ formatMetric(item.bestAmount) }}
+                <span class="text-medium-emphasis">on {{ formatDay(item.bestDay, 'LLL d') }}</span>
+              </template>
+              <template v-else>—</template>
+            </template>
+            <template #bottom />
+          </v-data-table>
+        </section>
+      </template>
+    </div>
   </v-card>
 </template>
 
@@ -279,7 +294,9 @@ import {
 import { DateTime } from 'luxon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bar } from 'vue-chartjs';
+import { useRoute } from 'vue-router';
 import { useTheme } from 'vuetify';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import { themedColor } from '@/lib/colors';
 import { useChartTheme } from '@/lib/useChartTheme';
 import api, { statusApi } from '@/plugins/axios';
@@ -366,6 +383,9 @@ const customTo = ref(today.value);
 const rows = ref<PartsRanRow[]>([]);
 const machines = ref<MachineInfo[]>([]);
 const loading = ref(false);
+// Trying out two spinners: the whole logo turning, or ?spinner=cog for only the gear.
+const route = useRoute();
+const spinnerStyle = computed(() => (route.query.spinner === 'cog' ? 'cog' : 'all'));
 const loadError = ref('');
 const hiddenDepartments = ref<Set<string>>(new Set());
 const selectedDay = ref<string | null>(null);
@@ -998,6 +1018,23 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   align-items: center;
   gap: 12px;
   padding: 16px 16px 8px;
+}
+
+.parts-ran__body {
+  position: relative;
+  min-height: 280px;
+}
+
+/* Dims what's there while new numbers load; the spinner sits near the top so it's in view. */
+.parts-ran__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 72px;
+  background: rgba(var(--v-theme-surface), 0.7);
 }
 
 .parts-ran__date {
