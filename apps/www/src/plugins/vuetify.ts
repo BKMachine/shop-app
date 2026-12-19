@@ -33,6 +33,8 @@ export default createVuetify({
           // Darker than the Vuetify default so warning text on the cream background meets the
           // 4.5:1 contrast minimum (4.9:1).
           warning: '#b45309',
+          // In Process job status: golden yellow, not the darker warning orange.
+          inProcess: '#ca8a04',
           rateLow: '#d44d4d',
           rateWarn: '#FB8C00',
           rateOk: '#4CAF50',
@@ -52,6 +54,7 @@ export default createVuetify({
           secondary: '#4f6d7a',
           accent: '#ce93d8',
           success: '#4caf50',
+          inProcess: '#facc15',
           rateLow: '#ef9a9a',
           rateWarn: '#ffb74d',
           rateOk: '#81c784',

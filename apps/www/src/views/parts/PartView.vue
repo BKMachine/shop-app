@@ -1048,7 +1048,7 @@ function jobStatusLabel(status: JobStatus) {
 
 function jobStatusColor(status: JobStatus) {
   if (status === 'machining_complete') return 'info';
-  if (status === 'in_process') return 'warning';
+  if (status === 'in_process') return 'inProcess';
   if (status === 'closed') return 'success';
   return 'info';
 }

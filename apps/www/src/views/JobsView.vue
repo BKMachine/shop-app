@@ -654,7 +654,7 @@ function priorityColor(priority: JobPriority | undefined) {
 function statusColor(status: JobStatus) {
   if (status === 'closed') return 'grey';
   if (status === 'machining_complete') return 'info';
-  if (status === 'in_process') return 'warning';
+  if (status === 'in_process') return 'inProcess';
   return 'success';
 }
 
