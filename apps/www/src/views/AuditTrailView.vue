@@ -1014,6 +1014,11 @@ function getJsonLineClass(line: AuditJsonLine) {
   --audit-theme-soft: rgba(239, 108, 0, 0.12);
 }
 
+.audit-theme-job {
+  --audit-theme-color: #ad1457;
+  --audit-theme-soft: rgba(173, 20, 87, 0.12);
+}
+
 .audit-theme-schedule {
   --audit-theme-color: #3949ab;
   --audit-theme-soft: rgba(57, 73, 171, 0.12);
@@ -1031,6 +1036,7 @@ function getJsonLineClass(line: AuditJsonLine) {
 .audit-card.audit-theme-vendor,
 .audit-card.audit-theme-report,
 .audit-card.audit-theme-part_note,
+.audit-card.audit-theme-job,
 .audit-card.audit-theme-schedule {
   background-image: linear-gradient(180deg, var(--audit-theme-soft) 0%, transparent 56px);
 }
@@ -1047,6 +1053,7 @@ function getJsonLineClass(line: AuditJsonLine) {
 .audit-icon.audit-theme-vendor,
 .audit-icon.audit-theme-report,
 .audit-icon.audit-theme-part_note,
+.audit-icon.audit-theme-job,
 .audit-icon.audit-theme-schedule {
   background: var(--audit-theme-color);
   box-shadow: inset 0 -8px 16px rgba(15, 23, 32, 0.18);
