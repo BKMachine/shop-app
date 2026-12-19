@@ -114,7 +114,20 @@
         @update:sort-by="updateSortBy"
       >
         <template #['item.jobNumber']="{ item }">
-          <span class="job-number">#{{ item.jobNumber }}</span>
+          <!-- Rush shows here so the Priority column, blank on most rows, can stay hidden. -->
+          <div class="job-number-cell">
+            <span class="job-number">#{{ item.jobNumber }}</span>
+            <v-chip
+              v-if="item.priority === 'rush'"
+              class="job-number-cell__rush"
+              color="error"
+              label
+              size="x-small"
+              variant="flat"
+            >
+              Rush
+            </v-chip>
+          </div>
         </template>
 
         <template #['item.img']="{ item }">
@@ -313,7 +326,11 @@ const allHeaders = computed(() => [
 ]);
 
 // The column chooser saves the columns someone hid, so a column added later shows by default.
-const HIDDEN_COLUMNS_STORAGE_KEY = 'jobs-table-hidden-columns';
+// v2 added Priority to the default hidden set (rush now shows by the job number); an older saved
+// list carries over with Priority added.
+const HIDDEN_COLUMNS_STORAGE_KEY = 'jobs-table-hidden-columns-v2';
+const LEGACY_HIDDEN_COLUMNS_STORAGE_KEY = 'jobs-table-hidden-columns';
+const DEFAULT_HIDDEN_COLUMNS = ['priority'];
 // Job# and the picture always show.
 const ALWAYS_VISIBLE_COLUMNS = ['jobNumber', 'img'];
 
@@ -329,6 +346,14 @@ const headers = computed(() =>
 
 function readHiddenHeaderKeys() {
   const storedValue = window.localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
+  if (storedValue == null) {
+    const legacyValue = window.localStorage.getItem(LEGACY_HIDDEN_COLUMNS_STORAGE_KEY);
+    return [...new Set([...parseHiddenHeaderKeys(legacyValue), ...DEFAULT_HIDDEN_COLUMNS])];
+  }
+  return parseHiddenHeaderKeys(storedValue);
+}
+
+function parseHiddenHeaderKeys(storedValue: string | null) {
   if (!storedValue) return [];
   try {
     const parsedValue: unknown = JSON.parse(storedValue);
@@ -695,6 +720,18 @@ function statusLabel(status: JobStatus) {
   font-weight: 700;
 }
 
+.job-number-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.job-number-cell__rush {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 .part-img {
   cursor: zoom-in;
 }
@@ -734,7 +771,11 @@ function statusLabel(status: JobStatus) {
   font-weight: 600;
 }
 
+/* Zero min-content, so the description gives way (with "…") instead of pushing the table wider than
+   the screen; the part number still sets the column's minimum. */
 .part-cell__description {
+  width: 0;
+  min-width: 100%;
   font-size: 0.85rem;
   color: rgba(var(--v-theme-on-surface), 0.6);
   overflow: hidden;
