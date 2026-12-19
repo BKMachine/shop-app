@@ -532,20 +532,19 @@ function getHeadline(audit: Audit) {
   return `${subject} was updated`;
 }
 
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
+
 function getAuditSubject(audit: Audit) {
-  const candidate = audit.new ?? audit.old ?? {};
-  const record = normalizeRecord(candidate);
-  return (
-    record.originalName ||
-    record.filename ||
-    record.description ||
-    record.name ||
-    record.email ||
-    record.part ||
-    record.text ||
-    record._id ||
-    getEntityLabel(audit.type)
-  );
+  const record = normalizeRecord(audit.new ?? audit.old);
+  // A job's `part` is the part's id, so a job is named by its number.
+  const jobNumber = record.jobNumber;
+  if (audit.type === 'job' && (typeof jobNumber === 'number' || typeof jobNumber === 'string')) {
+    return `Job #${jobNumber}`;
+  }
+  const name = ['originalName', 'filename', 'description', 'name', 'email', 'part', 'text']
+    .map((key) => getStringField(record, key))
+    .find((value) => value && !OBJECT_ID.test(value));
+  return name || getEntityLabel(audit.type);
 }
 
 function getAuditImageUrl(audit: Audit) {
