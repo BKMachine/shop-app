@@ -38,7 +38,7 @@
         </div>
         <div class="review-warnings__why">{{ why(warning) }}</div>
         <div v-if="partsChange(warning)" class="review-warnings__why">
-          At {{ partsChange(warning) }} a cycle:
+          At {{ partsChange(warning) }} parts per cycle:
           {{ formatCycle(currentCycle(warning) / partsChange(warning)) }} a part<template
             v-if="warning.minutes"
             >,
@@ -51,24 +51,24 @@
 
       <div class="review-warnings__actions">
         <div class="review-warnings__parts">
-          <v-text-field
-            v-model.number="partsInputs[warning.key]"
-            :aria-label="`Parts a cycle on job #${warning.job}, ${warning.machine}`"
+          <v-number-input
+            v-model="partsInputs[warning.key]"
+            :aria-label="`Parts per cycle on job #${warning.job}, ${warning.machine}`"
             class="review-warnings__parts-input"
+            control-variant="split"
             density="compact"
             hide-details
-            max="1000"
-            min="1"
-            type="number"
+            :max="1000"
+            :min="1"
             variant="outlined"
             @keydown.enter="partsChange(warning) && setPartsPerCount(warning)"
           />
-          <span>parts a cycle</span>
+          <span>parts per cycle</span>
           <v-btn
             :disabled="!partsChange(warning)"
             :loading="busyKey === warning.key"
             size="small"
-            :title="`Set the parts a cycle on job #${warning.job}'s task on ${warning.machine}`"
+            :title="`Set the parts per cycle on job #${warning.job}'s task on ${warning.machine}`"
             variant="tonal"
             @click="setPartsPerCount(warning)"
           >
@@ -103,8 +103,8 @@ const partImages = usePartImagesStore();
 const missingImages = reactive(new Set<string>());
 const busyKey = ref('');
 
-/** The parts a cycle typed for each warning, by its key: the likely one to start with. */
-const partsInputs = reactive<Record<string, number | string>>({});
+/** The parts per cycle typed for each warning, by its key: the likely one to start with. */
+const partsInputs = reactive<Record<string, number | null>>({});
 
 watch(
   () => props.warnings,
@@ -117,7 +117,7 @@ watch(
   { immediate: true },
 );
 
-/** The parts a cycle typed for a warning, when it is a whole number that changes the task's. */
+/** The parts per cycle typed for a warning, when it is a whole number that changes the task's. */
 function partsChange(warning: CycleTimeWarning): number {
   const parts = Number(partsInputs[warning.key]);
   return Number.isInteger(parts) && parts >= 1 && parts <= 1000 && parts !== warning.partsPerCount
@@ -125,7 +125,7 @@ function partsChange(warning: CycleTimeWarning): number {
     : 0;
 }
 
-/** Whether the time a part at the typed parts a cycle fits the routing. */
+/** Whether the time a part at the typed parts per cycle fits the routing. */
 function partsFit(warning: CycleTimeWarning): boolean {
   const parts = partsChange(warning);
   if (!parts || !warning.minutes) return false;
@@ -146,7 +146,7 @@ function currentCycle(warning: CycleTimeWarning): number {
   return warning.jump?.after ?? warning.minutesPerCount;
 }
 
-/** The routing's time for one count, at the task's parts a cycle. */
+/** The routing's time for one count, at the task's parts per cycle. */
 function routingCycle(warning: CycleTimeWarning): number | null {
   return warning.minutes ? warning.minutes * warning.partsPerCount : null;
 }
@@ -182,7 +182,7 @@ function why(warning: CycleTimeWarning): string {
   const times = cycle ? (warning.minutesPerCount / cycle).toFixed(1) : '';
   const since = `Running ${times}× the routing since ${day(warning.firstAt)}.`;
   return warning.suggestedPartsPerCount > 1
-    ? `${since} ${moved} It looks like ${warning.suggestedPartsPerCount} parts a cycle.`
+    ? `${since} ${moved} It looks like ${warning.suggestedPartsPerCount} parts per cycle.`
     : `${since} ${moved}`;
 }
 
@@ -201,12 +201,12 @@ async function setPartsPerCount(warning: CycleTimeWarning) {
       key: warning.key,
       partsPerCount: parts,
     });
-    toastSuccess(`Job #${warning.job} on ${warning.machine}: ${parts} parts a cycle`);
+    toastSuccess(`Job #${warning.job} on ${warning.machine}: ${parts} parts per cycle`);
     emit('changed', data);
   } catch (error) {
     const body = (error as { response?: { data?: { error?: string; message?: string } } }).response
       ?.data;
-    toastError(body?.error ?? body?.message ?? 'Could not set the parts a cycle.');
+    toastError(body?.error ?? body?.message ?? 'Could not set the parts per cycle.');
   } finally {
     busyKey.value = '';
   }
@@ -296,10 +296,13 @@ async function setPartsPerCount(warning: CycleTimeWarning) {
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
+  white-space: nowrap;
 }
 
+/* A set width, not a flex basis, so Firefox sizes the actions column around it. */
 .review-warnings__parts-input {
-  flex: 0 0 64px;
+  flex: none;
+  width: 140px;
 }
 
 .review-warnings__parts-input :deep(.v-field) {
@@ -311,8 +314,9 @@ async function setPartsPerCount(warning: CycleTimeWarning) {
     grid-template-columns: 52px minmax(0, 1fr);
   }
 
+  /* The full row's width, so the field, its words and Set fit beside each other. */
   .review-warnings__actions {
-    grid-column: 2;
+    grid-column: 1 / -1;
     justify-content: flex-start;
   }
 }

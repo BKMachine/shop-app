@@ -225,16 +225,16 @@
                           <div class="production-entry__value">{{ formatTaskDuration(task) }}</div>
                         </div>
                         <div>
-                          <div class="production-entry__label">Parts a cycle</div>
+                          <div class="production-entry__label">Parts per cycle</div>
                           <div class="production-entry__value production-entry__parts">
                             {{ task.partsPerCount ?? 1 }}
                             <v-btn
-                              :aria-label="`Change parts a cycle for task ${index + 1}`"
+                              :aria-label="`Change parts per cycle for task ${index + 1}`"
                               density="comfortable"
                               :disabled="productionTaskLoading"
                               icon="mdi-pencil-outline"
                               size="small"
-                              title="Change parts a cycle"
+                              title="Change parts per cycle"
                               variant="text"
                               @click="requestPartsPerCount(task.id)"
                             />
@@ -822,17 +822,17 @@
             </template>
           </v-select>
 
-          <v-text-field
+          <v-number-input
             v-if="selectedStartTaskMachine"
             v-model="startTaskPartsPerCount"
             class="mt-4 production-dialog__parts"
+            control-variant="split"
             :hint="startTaskPartsHint"
-            inputmode="numeric"
-            label="Parts a cycle"
-            min="1"
+            label="Parts per cycle"
+            :max="1000"
+            :min="1"
             persistent-hint
             :rules="[partsPerCountRule]"
-            type="number"
           />
         </v-card-text>
         <v-card-actions>
@@ -856,21 +856,21 @@
       @update:model-value="!$event && closePartsDialog()"
     >
       <v-card>
-        <v-card-title>Parts a cycle</v-card-title>
+        <v-card-title>Parts per cycle</v-card-title>
         <v-card-text>
           <div v-if="pendingPartsTask" class="production-dialog__details mb-4">
             {{ taskSummary(pendingPartsTask) }}
           </div>
-          <v-text-field
+          <v-number-input
             v-model="partsInput"
             class="production-dialog__parts"
+            control-variant="split"
             hint="Each count this task's machine makes is counted as this many parts, the ones already made too."
-            inputmode="numeric"
-            label="Parts a cycle"
-            min="1"
+            label="Parts per cycle"
+            :max="1000"
+            :min="1"
             persistent-hint
             :rules="[partsPerCountRule]"
-            type="number"
             @keydown.enter.prevent="confirmPartsPerCount"
           />
           <div v-if="draftIsAltered" class="text-medium-emphasis mt-3">
@@ -1041,11 +1041,11 @@ const endTaskConfirmTaskId = ref<string | null>(null);
 const endTaskFinalForJob = ref(false);
 const endTaskActualProductionQty = ref('');
 const reopenTaskConfirmTaskId = ref<string | null>(null);
-const startTaskPartsPerCount = ref<string | number>(1);
+const startTaskPartsPerCount = ref<number | null>(1);
 // What the part's last task for the chosen op was set to, which the field starts at.
 const startTaskPartsFromLast = ref(1);
 const partsTaskId = ref<string | null>(null);
-const partsInput = ref<string | number>(1);
+const partsInput = ref<number | null>(1);
 const job = ref<Job | null>(null);
 const draft = ref(createEmptyDraft());
 const createRouteHydrationKey = ref<string | null>(null);
@@ -1262,7 +1262,7 @@ const canConfirmStartTask = computed(
 );
 const startTaskPartsHint = computed(() =>
   startTaskPartsFromLast.value > 1
-    ? `This op's last task made ${startTaskPartsFromLast.value} a cycle.`
+    ? `This op's last task made ${startTaskPartsFromLast.value} parts per cycle.`
     : 'Parts each machine cycle makes, such as 2 on a 2-up fixture.',
 );
 const selectedStartTaskOp = ref<number | null>(null);
@@ -2293,13 +2293,13 @@ function closeStartTaskDialog() {
   startTaskPartsFromLast.value = 1;
 }
 
-/** A whole number of parts a cycle from 1, or null when the field doesn't hold one. */
+/** A whole number of parts per cycle from 1, or null when the field doesn't hold one. */
 function partsPerCountValue(value: string | number | null | undefined): number | null {
   const parts = Number(value);
   return Number.isInteger(parts) && parts >= 1 && parts <= 1000 ? parts : null;
 }
 
-function partsPerCountRule(value: string | number) {
+function partsPerCountRule(value: string | number | null) {
   return partsPerCountValue(value) !== null || 'A whole number from 1.';
 }
 
@@ -3047,9 +3047,9 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   margin-block: -8px;
 }
 
-/* A narrow box for a small number; its hint keeps the dialog width. */
+/* A box sized for − and + either side of a small number; its hint keeps the dialog width. */
 .production-dialog__parts :deep(.v-input__control) {
-  max-width: 220px;
+  max-width: 200px;
 }
 
 .production-entry__runs {

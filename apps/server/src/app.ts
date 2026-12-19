@@ -28,7 +28,8 @@ export async function start(): Promise<void> {
   const departmentsColored = await DepartmentService.seedColors();
   if (departmentsColored) logger.info(`Gave ${departmentsColored} departments a colour.`);
   const tasksGivenParts = await JobService.seedTaskPartsPerCount();
-  if (tasksGivenParts) logger.info(`Gave ${tasksGivenParts} tasks their routing's parts a count.`);
+  if (tasksGivenParts)
+    logger.info(`Gave ${tasksGivenParts} tasks their routing's parts per cycle.`);
   server.start();
   ReviewService.startRefreshing();
 }

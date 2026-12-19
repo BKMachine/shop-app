@@ -100,16 +100,18 @@
               <span class="review-card__answer-body">
                 <b>The routing time is wrong.</b>
                 <span>Set {{ opShort }} to</span>
-                <v-text-field
-                  v-model="minutesInput"
-                  aria-label="Routing time a part"
-                  class="review-card__input"
-                  density="compact"
-                  hide-details
-                  placeholder="m:ss"
-                  variant="outlined"
-                />
-                <span>a part</span>
+                <span class="review-card__pair">
+                  <v-text-field
+                    v-model="minutesInput"
+                    aria-label="Routing time a part"
+                    class="review-card__input"
+                    density="compact"
+                    hide-details
+                    placeholder="m:ss"
+                    variant="outlined"
+                  />
+                  <span>a part</span>
+                </span>
                 <span v-if="likely === 'routing'" class="review-card__likely">Likely</span>
               </span>
             </template>
@@ -125,17 +127,21 @@
               <span class="review-card__answer-body">
                 <b>Each cycle makes more than one part.</b>
                 <span>{{ jobsRan }}</span>
-                <v-text-field
-                  v-model.number="partsInput"
-                  aria-label="Parts a cycle"
-                  class="review-card__input review-card__input--parts"
-                  density="compact"
-                  hide-details
-                  min="2"
-                  type="number"
-                  variant="outlined"
-                />
-                <span>parts a cycle, {{ formatCycle(perPartAtParts) }} a part</span>
+                <span class="review-card__pair">
+                  <v-number-input
+                    v-model="partsInput"
+                    aria-label="Parts per cycle"
+                    class="review-card__stepper"
+                    control-variant="split"
+                    density="compact"
+                    hide-details
+                    :max="1000"
+                    :min="2"
+                    variant="outlined"
+                  />
+                  <span>parts per cycle,</span>
+                </span>
+                <span>{{ formatCycle(perPartAtParts) }} a part</span>
                 <span v-if="data.minutes" :class="partsFit ? 'text-success' : 'text-warning'">
                   {{ partsFit ? 'fits the routing' : 'still off the routing' }}
                 </span>
@@ -316,7 +322,7 @@ const verdict = computed(() =>
     : `Takes ${ratio.value.toFixed(1)}× the routing`,
 );
 
-/** The app's guess: a whole number of routing parts a cycle points at parts, otherwise the time. */
+/** The app's guess: a whole number of routing parts per cycle points at parts, otherwise the time. */
 const likely = computed<Answer>(() =>
   data.value.suggestedPartsPerCount > 1 ? 'parts' : 'routing',
 );
@@ -324,7 +330,7 @@ const likely = computed<Answer>(() =>
 const answer = ref<Answer>('routing');
 /** The routing's new time a part, as typed. */
 const minutesInput = ref('');
-const partsInput = ref(2);
+const partsInput = ref<number | null>(2);
 const alsoSetMinutes = ref(false);
 
 watch(
@@ -400,7 +406,7 @@ const canSubmit = computed(() => {
 const submitLabel = computed(() => {
   if (answer.value === 'routing') return `Set routing to ${formatCycle(minutesValue.value)}`;
   if (answer.value === 'parts') {
-    const parts = `Save ${partsValue.value} parts a cycle`;
+    const parts = `Save ${partsValue.value} parts per cycle`;
     return partsSetsMinutes.value
       ? `${parts} and ${formatCycle(perPartAtParts.value)} a part`
       : parts;
@@ -420,7 +426,7 @@ const jobsRan = computed(() => {
   const many = new Set(tasks.length ? tasks.map((task) => task.job) : data.value.jobs).size > 1;
   return `${many ? 'Jobs' : 'Job'} ${jobsText.value} ran`;
 });
-/** The tasks a parts a cycle answer changes, as the note under the button names them. */
+/** The tasks a parts per cycle answer changes, as the note under the button names them. */
 const tasksChanged = computed(() => {
   const tasks = data.value.tasks ?? [];
   const [task] = tasks;
@@ -476,7 +482,7 @@ function submit() {
         partsPerCount,
         ...(minutes ? { minutes } : {}),
       });
-      toastSuccess(`${title}: ${partsPerCount} parts a cycle on ${jobsText.value}`);
+      toastSuccess(`${title}: ${partsPerCount} parts per cycle on ${jobsText.value}`);
       return item;
     });
     return;
@@ -729,8 +735,19 @@ function submit() {
   flex: 0 0 84px;
 }
 
-.review-card__input--parts {
-  flex-basis: 64px;
+/* A field and the words after it, kept together when the answer wraps. */
+.review-card__pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* − and + either side, each a full-height button to tap. A set width rather than a flex basis:
+   Firefox sizes the pair around it by its content otherwise, and the words after it overflow. */
+.review-card__stepper {
+  flex: none;
+  width: 140px;
 }
 
 .review-card__likely {

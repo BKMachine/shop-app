@@ -66,7 +66,7 @@ function normalizeProductionTasks(
   fallbackTasks: JobProductionTask[] = [],
 ): JobProductionTask[] {
   const sourceTasks = Array.isArray(tasks) ? tasks : fallbackTasks;
-  // A save that leaves a task's parts a cycle out, such as from a page loaded before it was kept,
+  // A save that leaves a task's parts per cycle out, such as from a page loaded before it was kept,
   // keeps the one it had.
   const keptPartsPerCount = new Map(fallbackTasks.map((task) => [task.id, task.partsPerCount]));
 
@@ -233,7 +233,7 @@ function hasOpenProductionTasks(tasks: JobProductionTask[]) {
   return tasks.some((task) => !task.endedAt);
 }
 
-/** The parts a cycle the part's latest task for an op was set to, or 1 if none was. */
+/** The parts per cycle the part's latest task for an op was set to, or 1 if none was. */
 async function lastPartsPerCount(partId: string, op: number | null): Promise<number> {
   if (!isValidObjectId(partId)) return 1;
   const jobs = await Job.find(
@@ -256,7 +256,7 @@ async function lastPartsPerCount(partId: string, op: number | null): Promise<num
 }
 
 /**
- * Gives each task just started that doesn't say its parts a cycle the one the part's last task for
+ * Gives each task just started that doesn't say its parts per cycle the one the part's last task for
  * the same op used, as a setup is usually used again; 1 when there is none.
  */
 async function withStartingPartsPerCount(

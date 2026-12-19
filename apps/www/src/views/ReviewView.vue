@@ -207,7 +207,7 @@ function outcome(item: ReviewItem): string {
   if (item.status === 'dismissed') return reason ? DISMISS_REASONS[reason] : '';
   return [
     minutes !== undefined ? `routing ${formatCycle(minutes)} a part` : '',
-    partsPerCount !== undefined ? `${partsPerCount} parts a cycle` : '',
+    partsPerCount !== undefined ? `${partsPerCount} parts per cycle` : '',
   ]
     .filter(Boolean)
     .join(', ');

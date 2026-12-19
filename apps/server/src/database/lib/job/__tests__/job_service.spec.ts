@@ -808,7 +808,7 @@ const millTask = (fields: Partial<JobProductionTask>): JobProductionTask => ({
   ...fields,
 });
 
-test("a task just started takes the parts a cycle of the part's last task for that op", async () => {
+test("a task just started takes the parts per cycle of the part's last task for that op", async () => {
   customerStore.set(CUSTOMER_ID_1, buildCustomer());
   partStore.set(PART_ID_1, buildPart());
   jobStore.set(
@@ -840,7 +840,7 @@ test("a task just started takes the parts a cycle of the part's last task for th
   ]);
 });
 
-test("a save that leaves a task's parts a cycle out keeps the one it had", async () => {
+test("a save that leaves a task's parts per cycle out keeps the one it had", async () => {
   customerStore.set(CUSTOMER_ID_1, buildCustomer());
   partStore.set(PART_ID_1, buildPart());
   jobStore.set('job-1', taskJob('job-1', 1001, [millTask({ id: 'running', partsPerCount: 3 })]));

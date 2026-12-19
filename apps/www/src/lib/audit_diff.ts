@@ -67,7 +67,7 @@ const LABELS: Record<string, string> = {
   orderedOn: 'Ordered on',
   partFilesPath: 'Files path',
   partNumber: 'Part #',
-  partsPerCount: 'Parts a cycle',
+  partsPerCount: 'Parts per cycle',
   po: 'PO',
   productionTasks: 'Production tasks',
   productLink: 'Product link',

@@ -152,7 +152,7 @@ const PartsPerCountQuery = z.object({
   op: z.coerce.number().int().positive().optional(),
 });
 
-// The parts a cycle the part's latest task for an op was set to, which a new one starts at
+// The parts per cycle the part's latest task for an op was set to, which a new one starts at
 router.get('/jobs/parts-per-count', async (req, res, next) => {
   const { success, data } = PartsPerCountQuery.safeParse(req.query);
   if (!success) return next(new HttpError(400, 'Give the part id, and the op if there is one.'));

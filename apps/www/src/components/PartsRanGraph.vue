@@ -691,7 +691,7 @@ const notices = computed(() => {
         // A count taking a whole number of routing cycles looks like one count a cycle.
         const hint =
           times >= 2 && Math.abs(ran / routing - times) <= 0.2 * times
-            ? `, about ${times} parts a count`
+            ? `, about ${times} parts per cycle`
             : '';
         return `${machine.name} #${job.job}${job.op ? ` op ${job.op}` : ''} ran ${formatMinutes(ran)} a part, routing ${formatMinutes(routing)}${hint}`;
       })

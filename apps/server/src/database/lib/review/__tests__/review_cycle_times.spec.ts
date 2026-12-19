@@ -120,7 +120,7 @@ describe('running task warnings', () => {
     expect(cycleTimeWarning(task({ jump }))).toMatchObject({ kind: 'jump', key: '155:t1', jump });
   });
 
-  it('are given for a steady run off the routing, with the parts a count it looks to make', () => {
+  it('are given for a steady run off the routing, with the parts per cycle it looks to make', () => {
     const warning = cycleTimeWarning(
       task({ fit: 'mismatch', minutesPerCount: 6, low: 5.95, high: 6.05 }),
     );

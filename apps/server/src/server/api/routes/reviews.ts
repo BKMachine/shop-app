@@ -35,7 +35,7 @@ const ApplyCycleTime = z
     partsPerCount: z.number().int().min(1).max(1000).optional(),
   })
   .refine((change) => change.minutes !== undefined || change.partsPerCount !== undefined, {
-    message: 'Give the minutes, the parts a count, or both.',
+    message: 'Give the minutes, the parts per cycle, or both.',
   });
 
 const Dismiss = z.strictObject({ reason: z.enum(['wrong-job', 'one-off']).optional() });
@@ -68,11 +68,11 @@ const WarningPartsPerCount = z.strictObject({
   partsPerCount: z.number().int().min(1).max(1000),
 });
 
-// Sets a warned-about running task's parts a cycle
+// Sets a warned-about running task's parts per cycle
 router.post('/reviews/warnings/parts-a-cycle', async (req, res, next) => {
   narrowKnownDevice(req);
   const { success, data } = WarningPartsPerCount.safeParse(req.body);
-  if (!success) return next(new HttpError(400, "Give the warning's key and the parts a cycle."));
+  if (!success) return next(new HttpError(400, "Give the warning's key and the parts per cycle."));
   try {
     res
       .status(200)

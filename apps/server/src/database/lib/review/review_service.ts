@@ -120,7 +120,7 @@ function listWarnings(): ReviewWarnings {
 }
 
 /**
- * Sets the parts a cycle on a warning's running task, and drops the warning as put right. The
+ * Sets the parts per cycle on a warning's running task, and drops the warning as put right. The
  * next check raises it again if the task's time still doesn't fit.
  */
 async function setWarningPartsPerCount(
@@ -195,7 +195,7 @@ async function applyCycleTime(
   device: ResolvingDevice,
 ): Promise<ReviewItem> {
   if (change.minutes === undefined && change.partsPerCount === undefined) {
-    throw new HttpError(400, 'Give the minutes, the parts a count, or both.');
+    throw new HttpError(400, 'Give the minutes, the parts per cycle, or both.');
   }
   const doc = await findOpen(id);
   const data = doc.data as CycleTimeReviewData;
