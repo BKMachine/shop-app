@@ -2,10 +2,8 @@
   <div class="tools-view">
     <v-tabs
       v-model="tab"
-      align-tabs="center"
-      bg-color="primary"
-      class="tools-view__tabs"
-      grow
+      class="tools-view__tabs tab-bar"
+      color="primary"
       @update:model-value="onTabChange"
     >
       <v-tab class="milling" value="milling"> Mill </v-tab>
