@@ -434,14 +434,6 @@
                             : `Take ${-plannedShipmentQtyGap} off row ${draft.shipmentSchedule.length}`
                         }}
                       </v-btn>
-                      <v-btn
-                        v-if="plannedShipmentTotalQty > 0"
-                        size="small"
-                        variant="text"
-                        @click="setJobQtyToPlannedTotal"
-                      >
-                        Make the job qty {{ plannedShipmentTotalQty }}
-                      </v-btn>
                     </div>
                   </div>
                 </v-alert>
@@ -1843,14 +1835,6 @@ function fixPlannedQtyOnLastRow() {
   updateShipmentScheduleEntry(lastIndex, {
     qty: String(plannedShipmentQtyAt(lastIndex) + plannedShipmentQtyGap.value),
   });
-}
-
-function setJobQtyToPlannedTotal() {
-  if (plannedShipmentTotalQty.value < 1) return;
-  draft.value = {
-    ...draft.value,
-    qty: String(plannedShipmentTotalQty.value),
-  };
 }
 
 function addShipmentRecord(
