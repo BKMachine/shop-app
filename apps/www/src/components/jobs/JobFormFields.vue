@@ -156,6 +156,7 @@ export type JobShipmentScheduleDraftEntry = {
   shipDate: string;
   qty: string;
   po: string;
+  lineId: string;
 };
 
 export type JobShipmentRecordDraftEntry = {
@@ -163,6 +164,7 @@ export type JobShipmentRecordDraftEntry = {
   shippedAt: string;
   qty: string;
   po: string;
+  lineId: string;
 };
 
 export type JobDraft = {

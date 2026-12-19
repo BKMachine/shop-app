@@ -25,6 +25,7 @@ declare global {
     shipDate: string;
     qty: string;
     po?: string;
+    lineId?: string;
   }
 
   interface PrintJobTravelerRoutingOp {

@@ -54,12 +54,14 @@ const shipmentScheduleEntrySchema = z.strictObject({
   shipDate: z.preprocess(coerceJobDate, z.coerce.date()),
   qty: z.coerce.number().int().positive(),
   po: z.string().optional(),
+  lineId: z.string().optional(),
 });
 const shipmentRecordSchema = z.strictObject({
   id: z.string().trim().min(1),
   shippedAt: z.preprocess(coerceJobDate, z.coerce.date()),
   qty: z.coerce.number().int().positive(),
   po: z.string().optional(),
+  lineId: z.string().optional(),
 });
 
 const JobFieldsSchema = z.strictObject({

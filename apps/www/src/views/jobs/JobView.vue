@@ -265,198 +265,296 @@
                 </v-card>
               </div>
 
-              <div class="shipment-sections-grid">
-                <div class="shipment-section shipment-plan">
-                  <div class="shipment-plan__header">
-                    <div class="shipment-plan__header-copy">
-                      <div class="shipment-plan__header-title">
-                        <div class="text-h6">Planned Shipments</div>
-                        <v-chip color="primary" size="small" variant="tonal">
-                          {{ plannedShipmentCount }}
-                        </v-chip>
-                      </div>
-                      <div class="shipment-plan__header-hint text-body-2 text-medium-emphasis">
-                        Final shipment auto-fills the remaining planned quantity.
-                      </div>
+              <section class="shipment-section">
+                <div class="shipment-section__header">
+                  <div>
+                    <div class="text-title-large">Planned Shipments</div>
+                    <div class="text-body-2 text-medium-emphasis">
+                      One row per PO line. Ship copies a row into Recorded Shipments.
                     </div>
                   </div>
-
-                  <div class="shipment-plan__rows">
-                    <v-card
-                      v-for="(entry, index) in draft.shipmentSchedule"
-                      :key="index"
-                      class="shipment-plan__row"
-                      variant="outlined"
-                    >
-                      <v-card-text class="shipment-row-card__content">
-                        <div class="shipment-plan__row-header mb-2">
-                          <div class="text-subtitle-1 font-weight-medium">
-                            Planned Shipment {{ index + 1 }}
-                          </div>
-                          <div class="shipment-plan__row-meta">
-                            <v-chip
-                              :color="plannedShipmentStatusColor(index)"
-                              size="small"
-                              variant="tonal"
-                            >
-                              {{ plannedShipmentStatusLabel(index) }}
-                            </v-chip>
-                            <div class="shipment-plan__row-buttons">
-                              <v-btn
-                                class="shipment-plan__ship-button"
-                                :disabled="!canRecordPlannedShipment(index)"
-                                prepend-icon="mdi-truck-fast-outline"
-                                size="small"
-                                variant="text"
-                                @click="recordPlannedShipment(index)"
-                              >
-                                Ship
-                              </v-btn>
-                              <v-btn
-                                class="shipment-plan__delete-button"
-                                :disabled="draft.shipmentSchedule.length === 1"
-                                icon="mdi-delete-outline"
-                                size="small"
-                                variant="text"
-                                @click="removeShipmentScheduleEntry(index)"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <v-row dense>
-                          <v-col cols="12" sm="5">
-                            <v-text-field
-                              :error-messages="shipmentScheduleDateError(index)"
-                              label="Shipment Date"
-                              :max="draft.shipmentSchedule[index + 1]?.shipDate || MAX_SHIPMENT_DATE"
-                              :min="draft.shipmentSchedule[index - 1]?.shipDate || MIN_SHIPMENT_DATE"
-                              :model-value="entry.shipDate"
-                              type="date"
-                              variant="outlined"
-                              @update:model-value="updateShipmentScheduleShipDate(index, $event)"
-                            />
-                          </v-col>
-                          <v-col cols="12" sm="3">
-                            <v-text-field
-                              :disabled="isShipmentScheduleQtyLocked(index)"
-                              :hint="shipmentScheduleQtyHint(index)"
-                              label="Planned Qty"
-                              min="1"
-                              :model-value="shipmentScheduleQtyInputValue(index)"
-                              persistent-hint
-                              type="number"
-                              variant="outlined"
-                              @update:model-value="updateShipmentScheduleQty(index, $event)"
-                            />
-                          </v-col>
-                          <v-col cols="12" sm="4">
-                            <v-text-field
-                              label="PO"
-                              :model-value="entry.po"
-                              variant="outlined"
-                              @update:model-value="updateShipmentSchedulePo(index, $event)"
-                            />
-                          </v-col>
-                        </v-row>
-                      </v-card-text>
-                    </v-card>
-                  </div>
-
-                  <div class="shipment-plan__actions">
-                    <v-btn
-                      :disabled="!canEqualizeShipmentSchedule()"
-                      prepend-icon="mdi-equal-box"
-                      variant="text"
-                      @click="equalizeShipmentSchedule"
-                    >
-                      Equalize Shipments
-                    </v-btn>
-                    <v-btn prepend-icon="mdi-plus" variant="text" @click="addShipmentScheduleEntry">
-                      Add Planned Shipment
-                    </v-btn>
+                  <div
+                    class="shipment-section__total"
+                    :class="plannedShipmentQtyGap === 0 ? 'text-medium-emphasis' : 'text-warning'"
+                  >
+                    Planned {{ plannedShipmentTotalQty }} of {{ normalizedQty }}
                   </div>
                 </div>
 
-                <div class="shipment-section shipment-log">
-                  <div class="shipment-log__header">
-                    <div class="shipment-log__header-copy">
-                      <div class="text-h6">Recorded Shipments</div>
-                      <div class="text-body-2 text-medium-emphasis mt-2">
-                        Record every shipment here, including partial or unplanned shipments.
-                      </div>
+                <div class="shipment-table">
+                  <div aria-hidden="true" class="shipment-table__head">
+                    <span>#</span>
+                    <span>Line ID</span>
+                    <span>PO</span>
+                    <span>Ship by</span>
+                    <span>Qty</span>
+                    <span>Status</span>
+                    <span />
+                  </div>
+                  <div
+                    v-for="(entry, index) in draft.shipmentSchedule"
+                    :key="index"
+                    class="shipment-table__row"
+                    :class="{ 'shipment-table__row--done': isPlannedShipmentShipped(index) }"
+                  >
+                    <span class="shipment-table__index">{{ index + 1 }}</span>
+                    <v-text-field
+                      :aria-label="`Planned shipment ${index + 1} line ID`"
+                      class="shipment-table__line"
+                      density="compact"
+                      hide-details
+                      :label="narrowLabel('Line ID')"
+                      :model-value="entry.lineId"
+                      variant="outlined"
+                      @update:model-value="updateShipmentScheduleEntry(index, { lineId: $event })"
+                    />
+                    <v-text-field
+                      :aria-label="`Planned shipment ${index + 1} PO`"
+                      class="shipment-table__po"
+                      density="compact"
+                      hide-details
+                      :label="narrowLabel('PO')"
+                      :model-value="entry.po"
+                      variant="outlined"
+                      @update:model-value="updateShipmentSchedulePo(index, $event)"
+                    />
+                    <v-text-field
+                      :aria-label="`Planned shipment ${index + 1} ship-by date`"
+                      class="shipment-table__date"
+                      density="compact"
+                      :error-messages="shipmentScheduleDateError(index)"
+                      hide-details="auto"
+                      :label="narrowLabel('Ship by')"
+                      :max="MAX_SHIPMENT_DATE"
+                      :min="MIN_SHIPMENT_DATE"
+                      :model-value="entry.shipDate"
+                      type="date"
+                      variant="outlined"
+                      @update:model-value="updateShipmentScheduleShipDate(index, $event)"
+                    />
+                    <v-text-field
+                      :aria-label="`Planned shipment ${index + 1} qty`"
+                      class="shipment-table__qty"
+                      density="compact"
+                      :disabled="draft.shipmentSchedule.length === 1"
+                      hide-details
+                      inputmode="numeric"
+                      :label="narrowLabel('Qty')"
+                      :model-value="shipmentScheduleQtyInputValue(index)"
+                      :title="
+                        draft.shipmentSchedule.length === 1
+                          ? 'One planned shipment carries the whole job qty.'
+                          : undefined
+                      "
+                      variant="outlined"
+                      @input="keepDigitsInInput"
+                      @update:model-value="updateShipmentScheduleQty(index, $event)"
+                    />
+                    <div class="shipment-table__status">
+                      <v-chip
+                        :color="plannedShipmentStatusColor(index)"
+                        size="small"
+                        variant="tonal"
+                      >
+                        {{ plannedShipmentStatusLabel(index) }}
+                      </v-chip>
+                    </div>
+                    <div class="shipment-table__actions">
+                      <v-btn
+                        :disabled="!canRecordPlannedShipment(index)"
+                        prepend-icon="mdi-truck-fast-outline"
+                        size="small"
+                        variant="text"
+                        @click="recordPlannedShipment(index)"
+                      >
+                        Ship
+                      </v-btn>
+                      <v-btn
+                        :aria-label="`Remove planned shipment ${index + 1}`"
+                        :disabled="draft.shipmentSchedule.length === 1"
+                        icon="mdi-delete-outline"
+                        size="small"
+                        variant="text"
+                        @click="removeShipmentScheduleEntry(index)"
+                      />
                     </div>
                   </div>
+                </div>
 
-                  <div v-if="draft.shipmentRecords.length" class="shipment-log__rows">
-                    <v-card
-                      v-for="(entry, index) in draft.shipmentRecords"
-                      :key="entry.id"
-                      class="shipment-log__row"
-                      variant="outlined"
-                    >
-                      <v-card-text class="shipment-row-card__content">
-                        <div class="shipment-log__row-header">
-                          <div class="text-subtitle-1 font-weight-medium">
-                            Shipment {{ index + 1 }}
-                          </div>
-                          <v-btn
-                            icon="mdi-delete-outline"
-                            size="small"
-                            variant="text"
-                            @click="removeShipmentRecord(index)"
-                          />
-                        </div>
-
-                        <v-row dense>
-                          <v-col cols="12" sm="5">
-                            <v-text-field
-                              :error-messages="shipmentDateRangeError(entry.shippedAt)"
-                              label="Shipped On"
-                              :max="MAX_SHIPMENT_DATE"
-                              :min="MIN_SHIPMENT_DATE"
-                              :model-value="entry.shippedAt"
-                              type="date"
-                              variant="outlined"
-                              @update:model-value="updateShipmentRecordDate(index, $event)"
-                            />
-                          </v-col>
-                          <v-col cols="12" sm="3">
-                            <v-text-field
-                              :hint="shipmentRecordQtyHint(index)"
-                              label="Qty"
-                              min="1"
-                              :model-value="entry.qty"
-                              persistent-hint
-                              type="number"
-                              variant="outlined"
-                              @update:model-value="updateShipmentRecordQty(index, $event)"
-                            />
-                          </v-col>
-                          <v-col cols="12" sm="4">
-                            <v-text-field
-                              label="PO"
-                              :model-value="entry.po"
-                              variant="outlined"
-                              @update:model-value="updateShipmentRecordPo(index, $event)"
-                            />
-                          </v-col>
-                        </v-row>
-                      </v-card-text>
-                    </v-card>
+                <v-alert
+                  v-if="draft.shipmentSchedule.length > 1 && plannedShipmentQtyGap !== 0"
+                  class="mt-3"
+                  density="compact"
+                  type="warning"
+                  variant="tonal"
+                >
+                  <div class="shipment-plan-gap">
+                    <span>{{ plannedShipmentGapMessage }}</span>
+                    <div class="shipment-plan-gap__actions">
+                      <v-btn
+                        v-if="canFixPlannedQtyOnLastRow()"
+                        size="small"
+                        variant="text"
+                        @click="fixPlannedQtyOnLastRow"
+                      >
+                        {{
+                          plannedShipmentQtyGap > 0
+                            ? `Add ${plannedShipmentQtyGap} to row ${draft.shipmentSchedule.length}`
+                            : `Take ${-plannedShipmentQtyGap} off row ${draft.shipmentSchedule.length}`
+                        }}
+                      </v-btn>
+                      <v-btn
+                        v-if="plannedShipmentTotalQty > 0"
+                        size="small"
+                        variant="text"
+                        @click="setJobQtyToPlannedTotal"
+                      >
+                        Make the job qty {{ plannedShipmentTotalQty }}
+                      </v-btn>
+                    </div>
                   </div>
+                </v-alert>
 
-                  <div class="shipment-log__actions">
-                    <v-btn
-                      prepend-icon="mdi-truck-plus-outline"
-                      variant="text"
-                      @click="addShipmentRecord()"
-                    >
-                      Add Shipment
-                    </v-btn>
+                <div class="shipment-section__actions">
+                  <v-btn prepend-icon="mdi-plus" variant="text" @click="addShipmentScheduleRows(1)">
+                    Add Row
+                  </v-btn>
+                  <v-menu location="bottom start">
+                    <template #activator="{ props: addRowsMenuProps }">
+                      <v-btn v-bind="addRowsMenuProps" append-icon="mdi-menu-down" variant="text">
+                        Add Rows
+                      </v-btn>
+                    </template>
+                    <v-card class="shipment-add-rows">
+                      <div class="text-medium-emphasis mb-2">How many rows to add?</div>
+                      <div class="shipment-add-rows__grid">
+                        <v-btn
+                          v-for="count in ADD_ROW_COUNTS"
+                          :key="count"
+                          size="small"
+                          variant="tonal"
+                          @click="addShipmentScheduleRows(count)"
+                        >
+                          {{ count }}
+                        </v-btn>
+                      </div>
+                    </v-card>
+                  </v-menu>
+                  <v-btn
+                    :disabled="!canSplitShipmentScheduleEvenly()"
+                    prepend-icon="mdi-equal-box"
+                    variant="text"
+                    @click="splitShipmentScheduleEvenly"
+                  >
+                    Split Qty Evenly
+                  </v-btn>
+                </div>
+              </section>
+
+              <section class="shipment-section">
+                <div class="shipment-section__header">
+                  <div>
+                    <div class="text-title-large">Recorded Shipments</div>
+                    <div class="text-body-2 text-medium-emphasis">
+                      What actually shipped. Fix the PO or line ID here if it differs from the plan.
+                    </div>
+                  </div>
+                  <div class="shipment-section__total text-medium-emphasis">
+                    Shipped {{ shippedQty }} of {{ normalizedQty }}
                   </div>
                 </div>
-              </div>
+
+                <div v-if="draft.shipmentRecords.length" class="shipment-table">
+                  <div aria-hidden="true" class="shipment-table__head">
+                    <span>#</span>
+                    <span>Line ID</span>
+                    <span>PO</span>
+                    <span>Shipped on</span>
+                    <span>Qty</span>
+                    <span>Fills</span>
+                    <span />
+                  </div>
+                  <div
+                    v-for="(entry, index) in draft.shipmentRecords"
+                    :key="entry.id"
+                    class="shipment-table__row"
+                  >
+                    <span class="shipment-table__index">{{ index + 1 }}</span>
+                    <v-text-field
+                      :aria-label="`Shipment ${index + 1} line ID`"
+                      class="shipment-table__line"
+                      density="compact"
+                      hide-details
+                      :label="narrowLabel('Line ID')"
+                      :model-value="entry.lineId"
+                      variant="outlined"
+                      @update:model-value="updateShipmentRecord(index, { lineId: $event })"
+                    />
+                    <v-text-field
+                      :aria-label="`Shipment ${index + 1} PO`"
+                      class="shipment-table__po"
+                      density="compact"
+                      hide-details
+                      :label="narrowLabel('PO')"
+                      :model-value="entry.po"
+                      variant="outlined"
+                      @update:model-value="updateShipmentRecord(index, { po: $event })"
+                    />
+                    <v-text-field
+                      :aria-label="`Shipment ${index + 1} shipped on`"
+                      class="shipment-table__date"
+                      density="compact"
+                      :error-messages="shipmentDateRangeError(entry.shippedAt)"
+                      hide-details="auto"
+                      :label="narrowLabel('Shipped on')"
+                      :max="MAX_SHIPMENT_DATE"
+                      :min="MIN_SHIPMENT_DATE"
+                      :model-value="entry.shippedAt"
+                      type="date"
+                      variant="outlined"
+                      @update:model-value="updateShipmentRecord(index, { shippedAt: $event })"
+                    />
+                    <v-text-field
+                      :aria-label="`Shipment ${index + 1} qty`"
+                      class="shipment-table__qty"
+                      density="compact"
+                      hide-details
+                      inputmode="numeric"
+                      :label="narrowLabel('Qty')"
+                      :model-value="entry.qty"
+                      variant="outlined"
+                      @input="keepDigitsInInput"
+                      @update:model-value="updateShipmentRecord(index, { qty: digitsOnly($event) })"
+                    />
+                    <div class="shipment-table__status text-body-2 text-medium-emphasis">
+                      {{ shipmentRecordFillsLabel(index) }}
+                    </div>
+                    <div class="shipment-table__actions">
+                      <v-btn
+                        :aria-label="`Remove shipment ${index + 1}`"
+                        icon="mdi-delete-outline"
+                        size="small"
+                        variant="text"
+                        @click="removeShipmentRecord(index)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div v-else class="shipment-section__empty text-body-2 text-medium-emphasis">
+                  Nothing recorded yet. Use Ship on a planned row, or Add Shipment for one that
+                  wasn't planned.
+                </div>
+
+                <div class="shipment-section__actions">
+                  <v-btn
+                    prepend-icon="mdi-truck-plus-outline"
+                    variant="text"
+                    @click="addShipmentRecord()"
+                  >
+                    Add Shipment
+                  </v-btn>
+                </div>
+              </section>
             </div>
           </v-card-text>
         </v-window-item>
@@ -781,6 +879,7 @@ import { formatRoutingOp } from '@repo/utilities/parts';
 import { calculateTaskBusinessDurationMs } from '@repo/utilities/time';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import JobFormFields, {
   type JobDraft,
@@ -797,6 +896,7 @@ import { isAdmin } from '@/state/device';
 import { useJobsStore } from '@/stores/jobs_store';
 
 const JOB_TAB_VALUES = ['general', 'production', 'shipments'] as const;
+const { smAndDown } = useDisplay();
 
 type StartTaskMachineOption = MachineInfo & {
   hasRunningTask: boolean;
@@ -1246,6 +1346,7 @@ function jobToDraft(currentJob: Job): JobDraft {
         shipDate: dateInputValue(entry.shipDate),
         qty: String(Math.max(1, Number(entry.qty) || 1)),
         po: entry.po || '',
+        lineId: entry.lineId || '',
       }))
     : [createSingleShipmentScheduleDraftEntry(fallbackShipDate, String(currentJob.qty))];
 
@@ -1273,6 +1374,7 @@ function jobToDraft(currentJob: Job): JobDraft {
       shippedAt: dateInputValue(entry.shippedAt),
       qty: String(Math.max(1, Number(entry.qty) || 1)),
       po: entry.po || '',
+      lineId: entry.lineId || '',
     })),
   };
 }
@@ -1336,23 +1438,6 @@ function normalizedDraftQty(value: string) {
   return Math.max(1, Number(value) || 1);
 }
 
-function suggestedSplitQty(totalQty: number) {
-  if (totalQty <= 1) return 1;
-  return Math.max(1, Math.floor(totalQty / 2));
-}
-
-function createShipmentScheduleDraftEntry(
-  shipDate = draft.value.dueDate || defaultDueDateValue(),
-  qty = String(suggestedSplitQty(normalizedQty.value)),
-  po = '',
-): JobShipmentScheduleDraftEntry {
-  return {
-    shipDate,
-    qty,
-    po,
-  };
-}
-
 function createSingleShipmentScheduleDraftEntry(
   shipDate = defaultDueDateValue(),
   qty = '1',
@@ -1362,6 +1447,7 @@ function createSingleShipmentScheduleDraftEntry(
     shipDate,
     qty: String(Math.max(1, Number(qty) || 1)),
     po,
+    lineId: '',
   };
 }
 
@@ -1369,12 +1455,14 @@ function createShipmentRecordDraftEntry(
   shippedAt = currentDateInputValue(),
   qty = String(defaultShipmentRecordQty()),
   po = defaultShipmentRecordPo(),
+  lineId = '',
 ): JobShipmentRecordDraftEntry {
   return {
     id: crypto.randomUUID(),
     shippedAt,
     qty,
     po,
+    lineId,
   };
 }
 
@@ -1386,173 +1474,175 @@ function defaultShipmentRecordPo() {
   return draft.value.customerPo.trim();
 }
 
-function isShipmentScheduleRemainderEntry(index: number) {
-  return (
-    draft.value.shipmentSchedule.length > 1 && index === draft.value.shipmentSchedule.length - 1
-  );
+// Shipment quantities are whole numbers, so anything else is dropped as it is typed.
+function digitsOnly(value: string | null | undefined) {
+  return String(value ?? '').replace(/\D+/g, '');
 }
 
-function isShipmentScheduleQtyLocked(index: number) {
-  return draft.value.shipmentSchedule.length === 1 || isShipmentScheduleRemainderEntry(index);
+function keepDigitsInInput(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const digits = digitsOnly(input.value);
+  if (digits !== input.value) input.value = digits;
 }
 
+function draftQtyValue(value: string) {
+  return Math.max(0, Math.trunc(Number(value) || 0));
+}
+
+function narrowLabel(label: string) {
+  return smAndDown.value ? label : undefined;
+}
+
+// One planned shipment carries the whole job qty. With more than one, each row has its own qty
+// and together they have to add up to the job qty.
 function plannedShipmentQtyAt(index: number) {
-  const totalQty = normalizedQty.value;
-  const schedule = draft.value.shipmentSchedule;
-  if (!schedule.length) return totalQty;
-  if (schedule.length === 1) return totalQty;
-
-  if (index === schedule.length - 1) {
-    const allocatedQty = schedule
-      .slice(0, -1)
-      .reduce((sum, entry) => sum + Math.max(0, Number(entry.qty) || 0), 0);
-    return Math.max(totalQty - allocatedQty, 0);
-  }
-
-  return Math.max(0, Number(schedule[index]?.qty) || 0);
+  if (draft.value.shipmentSchedule.length <= 1) return normalizedQty.value;
+  return draftQtyValue(draft.value.shipmentSchedule[index]?.qty ?? '');
 }
 
 function shipmentScheduleQtyInputValue(index: number) {
-  if (isShipmentScheduleRemainderEntry(index)) {
-    return String(plannedShipmentQtyAt(index));
-  }
-
-  if (draft.value.shipmentSchedule.length === 1) {
-    return String(normalizedQty.value);
-  }
-
-  return draft.value.shipmentSchedule[index]?.qty || '';
+  if (draft.value.shipmentSchedule.length <= 1) return String(normalizedQty.value);
+  return draft.value.shipmentSchedule[index]?.qty ?? '';
 }
 
-function shipmentScheduleQtyHint(index: number) {
-  if (draft.value.shipmentSchedule.length === 1) {
-    return ''; //'Single planned shipment carries the full job quantity. Add another row to split it.';
+const plannedShipmentTotalQty = computed(() =>
+  draft.value.shipmentSchedule.reduce((sum, _, index) => sum + plannedShipmentQtyAt(index), 0),
+);
+const plannedShipmentQtyGap = computed(() => normalizedQty.value - plannedShipmentTotalQty.value);
+const plannedShipmentGapMessage = computed(() => {
+  const gap = plannedShipmentQtyGap.value;
+  const total = plannedShipmentTotalQty.value;
+  if (gap > 0) {
+    return `The planned rows add up to ${total}, ${gap} short of the job qty (${normalizedQty.value}).`;
   }
+  return `The planned rows add up to ${total}, ${-gap} over the job qty (${normalizedQty.value}).`;
+});
 
-  if (isShipmentScheduleRemainderEntry(index)) {
-    return `${plannedShipmentQtyAt(index)} remaining from ${normalizedQty.value} total.`;
-  }
+// Recorded shipments fill the plan. A shipment with a line ID fills the planned row with the same
+// line ID first (and the same PO, when both have one); everything else fills rows in plan order.
+const shipmentAllocation = computed(() => {
+  const schedule = draft.value.shipmentSchedule;
+  const plannedQtys = schedule.map((_, index) => plannedShipmentQtyAt(index));
+  const shippedQtys = schedule.map(() => 0);
+  const recordRows = draft.value.shipmentRecords.map(() => new Set<number>());
+  const leftoverQtys = draft.value.shipmentRecords.map((record, recordIndex) => {
+    let qty = draftQtyValue(record.qty);
+    const lineId = record.lineId.trim();
+    const po = record.po.trim();
+    if (!lineId) return qty;
 
-  return `Remainder after this shipment: ${Math.max(normalizedQty.value - scheduledQtyBeforeIndex(index + 1), 0)}`;
-}
+    schedule.forEach((entry, index) => {
+      if (qty < 1 || entry.lineId.trim() !== lineId) return;
+      const entryPo = entry.po.trim();
+      if (po && entryPo && po !== entryPo) return;
+      const fillQty = Math.min(qty, plannedQtys[index] - shippedQtys[index]);
+      if (fillQty < 1) return;
+      shippedQtys[index] += fillQty;
+      recordRows[recordIndex].add(index);
+      qty -= fillQty;
+    });
+    return qty;
+  });
+
+  leftoverQtys.forEach((leftoverQty, recordIndex) => {
+    let qty = leftoverQty;
+    schedule.forEach((_, index) => {
+      const fillQty = Math.min(qty, plannedQtys[index] - shippedQtys[index]);
+      if (fillQty < 1) return;
+      shippedQtys[index] += fillQty;
+      recordRows[recordIndex].add(index);
+      qty -= fillQty;
+    });
+  });
+
+  return {
+    shippedQtys,
+    recordRows: recordRows.map((rows) => [...rows].sort((left, right) => left - right)),
+  };
+});
 
 function plannedShipmentShippedQtyAt(index: number) {
-  let remainingRecordedQty = totalRecordedShipmentQty.value;
-
-  for (let currentIndex = 0; currentIndex <= index; currentIndex += 1) {
-    const allocatedQty = Math.min(
-      plannedShipmentQtyAt(currentIndex),
-      Math.max(remainingRecordedQty, 0),
-    );
-    if (currentIndex === index) return allocatedQty;
-    remainingRecordedQty -= allocatedQty;
-  }
-
-  return 0;
+  return shipmentAllocation.value.shippedQtys[index] ?? 0;
 }
 
 function plannedShipmentRemainingQtyAt(index: number) {
   return Math.max(plannedShipmentQtyAt(index) - plannedShipmentShippedQtyAt(index), 0);
 }
 
-function plannedShipmentStatusLabel(index: number) {
+function isPlannedShipmentShipped(index: number) {
   const plannedQty = plannedShipmentQtyAt(index);
-  const remainingQty = plannedShipmentRemainingQtyAt(index);
-  const shippedQtyForPlan = plannedQty - remainingQty;
+  return plannedQty > 0 && plannedShipmentShippedQtyAt(index) >= plannedQty;
+}
 
-  if (remainingQty <= 0) return 'Shipped';
-  if (shippedQtyForPlan > 0) return `Partial ${shippedQtyForPlan}/${plannedQty}`;
+function plannedShipmentStatusLabel(index: number) {
+  if (isPlannedShipmentShipped(index)) return 'Shipped';
+  const shippedQtyForPlan = plannedShipmentShippedQtyAt(index);
+  if (shippedQtyForPlan > 0) return `Partial ${shippedQtyForPlan}/${plannedShipmentQtyAt(index)}`;
   return 'Planned';
 }
 
 function plannedShipmentStatusColor(index: number) {
-  const plannedQty = plannedShipmentQtyAt(index);
-  const remainingQty = plannedShipmentRemainingQtyAt(index);
-  if (remainingQty <= 0) return 'success';
-  if (remainingQty < plannedQty) return 'warning';
+  if (isPlannedShipmentShipped(index)) return 'success';
+  if (plannedShipmentShippedQtyAt(index) > 0) return 'warning';
   return 'grey';
 }
 
+function shipmentRecordFillsLabel(index: number) {
+  const rows = shipmentAllocation.value.recordRows[index] ?? [];
+  if (!rows.length) return 'Not in plan';
+  return rows.map((row) => `#${row + 1}`).join(', ');
+}
+
+// Ship goes in plan order, except on a row with a line ID, which ties the shipment to that row.
 function canRecordPlannedShipment(index: number) {
+  if (remainingShipmentQty.value < 1) return false;
   if (plannedShipmentRemainingQtyAt(index) < 1) return false;
+  if (draft.value.shipmentSchedule[index]?.lineId.trim()) return true;
 
   for (let currentIndex = 0; currentIndex < index; currentIndex += 1) {
-    if (plannedShipmentRemainingQtyAt(currentIndex) > 0) {
-      return false;
-    }
+    if (plannedShipmentRemainingQtyAt(currentIndex) > 0) return false;
   }
 
   return true;
 }
 
-function scheduledQtyBeforeIndex(endIndex: number) {
-  return draft.value.shipmentSchedule.slice(0, endIndex).reduce((sum, entry, index) => {
-    if (
-      draft.value.shipmentSchedule.length > 1 &&
-      index === draft.value.shipmentSchedule.length - 1
-    ) {
-      return sum;
-    }
-
-    return sum + Math.max(0, Number(entry.qty) || 0);
-  }, 0);
-}
-
 function normalizeShipmentScheduleDraft(nextDraft: JobDraft): JobShipmentScheduleEntry[] {
-  if (!nextDraft.shipmentSchedule.length) return [];
-
-  const totalQty = normalizedDraftQty(nextDraft.qty);
   const schedule = nextDraft.shipmentSchedule
     .map((entry) => ({
       shipDate: entry.shipDate.trim(),
-      qty: Math.max(0, Number(entry.qty) || 0),
-      po: entry.po.trim(),
+      qty: draftQtyValue(entry.qty),
+      po: entry.po.trim() || undefined,
+      lineId: entry.lineId.trim() || undefined,
     }))
     .filter((entry) => entry.shipDate);
 
-  if (!schedule.length) return [];
-
   if (schedule.length === 1) {
-    return [
-      {
-        shipDate: schedule[0].shipDate,
-        qty: totalQty,
-        po: schedule[0].po || undefined,
-      },
-    ];
+    return [{ ...schedule[0], qty: normalizedDraftQty(nextDraft.qty) }];
   }
 
-  let allocatedQty = 0;
-
-  return schedule.map((entry, index) => {
-    if (index === schedule.length - 1) {
-      return {
-        shipDate: entry.shipDate,
-        qty: Math.max(totalQty - allocatedQty, 0),
-        po: entry.po || undefined,
-      };
-    }
-
-    const qty = Math.max(0, Math.trunc(entry.qty));
-    allocatedQty += qty;
-    return {
-      shipDate: entry.shipDate,
-      qty,
-      po: entry.po || undefined,
-    };
-  });
+  return schedule;
 }
 
 function normalizeShipmentRecordsDraft(nextDraft: JobDraft): JobShipmentRecord[] {
   return nextDraft.shipmentRecords.map((entry) => ({
     id: entry.id.trim(),
     shippedAt: entry.shippedAt.trim(),
-    qty: Math.max(0, Math.trunc(Number(entry.qty) || 0)),
+    qty: draftQtyValue(entry.qty),
     po: entry.po.trim() || undefined,
+    lineId: entry.lineId.trim() || undefined,
   }));
 }
 
-function canEqualizeShipmentSchedule() {
+function splitQtyEvenly(totalQty: number, rowCount: number) {
+  const baseQty = Math.floor(totalQty / rowCount);
+  const remainder = totalQty % rowCount;
+  return Array.from({ length: rowCount }, (_, index) =>
+    String(index === rowCount - 1 ? baseQty + remainder : baseQty),
+  );
+}
+
+function canSplitShipmentScheduleEvenly() {
   return (
     draft.value.shipmentSchedule.length > 1 &&
     normalizedQty.value >= draft.value.shipmentSchedule.length
@@ -1562,6 +1652,7 @@ function canEqualizeShipmentSchedule() {
 // Dates are YYYY-MM-DD strings, so they compare correctly as text.
 const MIN_SHIPMENT_DATE = '2000-01-01';
 const MAX_SHIPMENT_DATE = '2099-12-31';
+const ADD_ROW_COUNTS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function shipmentDateRangeError(value: string) {
   if (!value) return '';
@@ -1578,7 +1669,7 @@ function plannedShipmentDateError(schedule: JobShipmentScheduleDraftEntry[], ind
   if (rangeError) return rangeError;
   const previousDate = schedule[index - 1]?.shipDate ?? '';
   if (shipDate && previousDate && shipDate < previousDate) {
-    return `Must be on or after shipment ${index} (${formatRelativeDateLabel(previousDate)}).`;
+    return `Must be on or after #${index} (${formatRelativeDateLabel(previousDate)}).`;
   }
   return '';
 }
@@ -1595,7 +1686,7 @@ function validateShipmentScheduleDraft(nextDraft: JobDraft) {
 
   for (const [index, entry] of schedule.entries()) {
     if (!entry.shipDate.trim()) {
-      return `Shipment ${index + 1} needs a shipment date.`;
+      return `Planned shipment ${index + 1} needs a ship-by date.`;
     }
     const dateError = plannedShipmentDateError(schedule, index);
     if (dateError) return `Planned shipment ${index + 1}: ${dateError}`;
@@ -1603,25 +1694,15 @@ function validateShipmentScheduleDraft(nextDraft: JobDraft) {
 
   if (schedule.length === 1) return null;
 
-  let allocatedQty = 0;
+  let plannedTotal = 0;
   for (const [index, entry] of schedule.entries()) {
-    const isLastEntry = index === schedule.length - 1;
-    if (isLastEntry) {
-      if (totalQty - allocatedQty < 1) {
-        return 'Shipment quantities before the final shipment must leave a remainder.';
-      }
-      continue;
-    }
+    const qty = draftQtyValue(entry.qty);
+    if (qty < 1) return `Planned shipment ${index + 1} needs a qty of at least 1.`;
+    plannedTotal += qty;
+  }
 
-    const qty = Math.trunc(Number(entry.qty) || 0);
-    if (qty < 1) {
-      return `Shipment ${index + 1} qty must be at least 1.`;
-    }
-
-    allocatedQty += qty;
-    if (allocatedQty >= totalQty) {
-      return 'Shipment quantities before the final shipment must leave a remainder.';
-    }
+  if (plannedTotal !== totalQty) {
+    return `Planned shipments add up to ${plannedTotal}, but the job qty is ${totalQty}.`;
   }
 
   return null;
@@ -1658,66 +1739,82 @@ function validateShipmentRecordsDraft(nextDraft: JobDraft) {
   return null;
 }
 
-function addShipmentScheduleEntry() {
+// New rows go at the end with the last row's date and PO. Splitting the single whole-job row
+// shares the job qty evenly; otherwise new rows share whatever qty is not planned yet, or start
+// blank when it is all planned.
+function addShipmentScheduleRows(count: number) {
   const schedule = draft.value.shipmentSchedule;
-  if (!schedule.length) {
-    const fallbackDate = draft.value.dueDate || defaultDueDateValue();
-    draft.value = {
-      ...draft.value,
-      dueDate: fallbackDate,
-      shipmentSchedule: [
-        createSingleShipmentScheduleDraftEntry(fallbackDate, String(normalizedQty.value)),
-      ],
-    };
+  const totalQty = normalizedQty.value;
+  const lastEntry = schedule.at(-1);
+  const shipDate = lastEntry?.shipDate || draft.value.dueDate || defaultDueDateValue();
+  const po = lastEntry?.po.trim() || draft.value.customerPo.trim();
+  const newRows: JobShipmentScheduleDraftEntry[] = Array.from({ length: count }, () => ({
+    shipDate,
+    qty: '',
+    po,
+    lineId: '',
+  }));
+
+  let nextSchedule: JobShipmentScheduleDraftEntry[];
+  if (schedule.length <= 1) {
+    const firstRow = lastEntry ?? { shipDate, qty: '', po, lineId: '' };
+    nextSchedule = [{ ...firstRow }, ...newRows];
+    if (totalQty >= nextSchedule.length) {
+      const qtys = splitQtyEvenly(totalQty, nextSchedule.length);
+      nextSchedule = nextSchedule.map((entry, index) => ({ ...entry, qty: qtys[index] }));
+    } else {
+      nextSchedule[0] = { ...nextSchedule[0], qty: String(totalQty) };
+    }
+  } else {
+    const unplannedQty = totalQty - plannedShipmentTotalQty.value;
+    const newQtys = unplannedQty >= count ? splitQtyEvenly(unplannedQty, count) : [];
+    nextSchedule = [
+      ...schedule,
+      ...newRows.map((entry, index) => ({ ...entry, qty: newQtys[index] ?? '' })),
+    ];
   }
-
-  const nextSchedule = draft.value.shipmentSchedule;
-
-  if (nextSchedule.length === 1) {
-    draft.value = {
-      ...draft.value,
-      shipmentSchedule: [
-        {
-          ...nextSchedule[0],
-          qty: String(suggestedSplitQty(normalizedQty.value)),
-        },
-        createShipmentScheduleDraftEntry(nextSchedule[0].shipDate, ''),
-      ],
-    };
-    return;
-  }
-
-  const insertionIndex = nextSchedule.length - 1;
-  const finalRemainderQty = plannedShipmentQtyAt(nextSchedule.length - 1);
-  const nextQty = String(suggestedSplitQty(finalRemainderQty));
 
   draft.value = {
     ...draft.value,
-    shipmentSchedule: [
-      ...nextSchedule.slice(0, insertionIndex),
-      createShipmentScheduleDraftEntry(nextSchedule[insertionIndex].shipDate, nextQty),
-      ...nextSchedule.slice(insertionIndex),
-    ],
+    shipmentSchedule: nextSchedule,
   };
 }
 
-function equalizeShipmentSchedule() {
-  if (!canEqualizeShipmentSchedule()) {
+function splitShipmentScheduleEvenly() {
+  if (!canSplitShipmentScheduleEvenly()) {
     toastError('Qty is too low to evenly distribute across the planned shipment rows.');
     return;
   }
 
-  const totalQty = normalizedQty.value;
-  const rowCount = draft.value.shipmentSchedule.length;
-  const baseQty = Math.floor(totalQty / rowCount);
-  const remainder = totalQty % rowCount;
-
+  const qtys = splitQtyEvenly(normalizedQty.value, draft.value.shipmentSchedule.length);
   draft.value = {
     ...draft.value,
     shipmentSchedule: draft.value.shipmentSchedule.map((entry, index) => ({
       ...entry,
-      qty: String(index === rowCount - 1 ? baseQty + remainder : baseQty),
+      qty: qtys[index],
     })),
+  };
+}
+
+function canFixPlannedQtyOnLastRow() {
+  const lastIndex = draft.value.shipmentSchedule.length - 1;
+  if (lastIndex < 1) return false;
+  return plannedShipmentQtyAt(lastIndex) + plannedShipmentQtyGap.value >= 1;
+}
+
+function fixPlannedQtyOnLastRow() {
+  if (!canFixPlannedQtyOnLastRow()) return;
+  const lastIndex = draft.value.shipmentSchedule.length - 1;
+  updateShipmentScheduleEntry(lastIndex, {
+    qty: String(plannedShipmentQtyAt(lastIndex) + plannedShipmentQtyGap.value),
+  });
+}
+
+function setJobQtyToPlannedTotal() {
+  if (plannedShipmentTotalQty.value < 1) return;
+  draft.value = {
+    ...draft.value,
+    qty: String(plannedShipmentTotalQty.value),
   };
 }
 
@@ -1725,12 +1822,13 @@ function addShipmentRecord(
   qty = String(defaultShipmentRecordQty()),
   shippedAt = currentDateInputValue(),
   po = defaultShipmentRecordPo(),
+  lineId = '',
 ) {
   draft.value = {
     ...draft.value,
     shipmentRecords: [
       ...draft.value.shipmentRecords,
-      createShipmentRecordDraftEntry(shippedAt, qty, po),
+      createShipmentRecordDraftEntry(shippedAt, qty, po, lineId),
     ],
   };
 }
@@ -1738,27 +1836,26 @@ function addShipmentRecord(
 function recordPlannedShipment(index: number) {
   if (!canRecordPlannedShipment(index)) return;
 
-  const remainingPlannedQty = plannedShipmentRemainingQtyAt(index);
-  if (remainingPlannedQty < 1) return;
-
-  const plannedShipmentPo = draft.value.shipmentSchedule[index]?.po?.trim() || '';
+  const entry = draft.value.shipmentSchedule[index];
+  const qty = Math.min(plannedShipmentRemainingQtyAt(index), remainingShipmentQty.value);
+  if (!entry || qty < 1) return;
 
   addShipmentRecord(
-    String(remainingPlannedQty),
+    String(qty),
     currentDateInputValue(),
-    plannedShipmentPo || defaultShipmentRecordPo(),
+    entry.po.trim() || defaultShipmentRecordPo(),
+    entry.lineId.trim(),
   );
 }
 
 function removeShipmentScheduleEntry(index: number) {
   if (draft.value.shipmentSchedule.length === 1) return;
 
-  const nextSchedule = draft.value.shipmentSchedule.filter(
-    (_, currentIndex) => currentIndex !== index,
-  );
   draft.value = {
     ...draft.value,
-    shipmentSchedule: nextSchedule,
+    shipmentSchedule: draft.value.shipmentSchedule.filter(
+      (_, currentIndex) => currentIndex !== index,
+    ),
   };
 }
 
@@ -1771,109 +1868,41 @@ function removeShipmentRecord(index: number) {
   };
 }
 
-function updateShipmentScheduleShipDate(index: number, value: string) {
-  const nextSchedule = draft.value.shipmentSchedule.map((entry, currentIndex) =>
-    currentIndex === index
-      ? {
-          ...entry,
-          shipDate: value,
-        }
-      : entry,
-  );
-
+function updateShipmentScheduleEntry(
+  index: number,
+  changes: Partial<JobShipmentScheduleDraftEntry>,
+  draftChanges: Partial<JobDraft> = {},
+) {
   draft.value = {
     ...draft.value,
-    dueDate: index === 0 ? value : draft.value.dueDate,
-    shipmentSchedule: nextSchedule,
+    ...draftChanges,
+    shipmentSchedule: draft.value.shipmentSchedule.map((entry, currentIndex) =>
+      currentIndex === index ? { ...entry, ...changes } : entry,
+    ),
   };
+}
+
+// The first planned shipment sets the job's due date and PO.
+function updateShipmentScheduleShipDate(index: number, value: string) {
+  updateShipmentScheduleEntry(index, { shipDate: value }, index === 0 ? { dueDate: value } : {});
 }
 
 function updateShipmentScheduleQty(index: number, value: string) {
-  if (isShipmentScheduleRemainderEntry(index) || draft.value.shipmentSchedule.length === 1) {
-    return;
-  }
-
-  draft.value = {
-    ...draft.value,
-    shipmentSchedule: draft.value.shipmentSchedule.map((entry, currentIndex) =>
-      currentIndex === index
-        ? {
-            ...entry,
-            qty: value,
-          }
-        : entry,
-    ),
-  };
+  if (draft.value.shipmentSchedule.length === 1) return;
+  updateShipmentScheduleEntry(index, { qty: digitsOnly(value) });
 }
 
 function updateShipmentSchedulePo(index: number, value: string) {
-  draft.value = {
-    ...draft.value,
-    customerPo: index === 0 ? value : draft.value.customerPo,
-    shipmentSchedule: draft.value.shipmentSchedule.map((entry, currentIndex) =>
-      currentIndex === index
-        ? {
-            ...entry,
-            po: value,
-          }
-        : entry,
-    ),
-  };
+  updateShipmentScheduleEntry(index, { po: value }, index === 0 ? { customerPo: value } : {});
 }
 
-function updateShipmentRecordDate(index: number, value: string) {
+function updateShipmentRecord(index: number, changes: Partial<JobShipmentRecordDraftEntry>) {
   draft.value = {
     ...draft.value,
     shipmentRecords: draft.value.shipmentRecords.map((entry, currentIndex) =>
-      currentIndex === index
-        ? {
-            ...entry,
-            shippedAt: value,
-          }
-        : entry,
+      currentIndex === index ? { ...entry, ...changes } : entry,
     ),
   };
-}
-
-function updateShipmentRecordQty(index: number, value: string) {
-  draft.value = {
-    ...draft.value,
-    shipmentRecords: draft.value.shipmentRecords.map((entry, currentIndex) =>
-      currentIndex === index
-        ? {
-            ...entry,
-            qty: value,
-          }
-        : entry,
-    ),
-  };
-}
-
-function updateShipmentRecordPo(index: number, value: string) {
-  draft.value = {
-    ...draft.value,
-    shipmentRecords: draft.value.shipmentRecords.map((entry, currentIndex) =>
-      currentIndex === index
-        ? {
-            ...entry,
-            po: value,
-          }
-        : entry,
-    ),
-  };
-}
-
-function shipmentRecordQtyHint(index: number) {
-  const totalAfterRow = draft.value.shipmentRecords.slice(0, index + 1).reduce((sum, entry) => {
-    return sum + Math.max(0, Number(entry.qty) || 0);
-  }, 0);
-  const remainingAfterRow = normalizedQty.value - totalAfterRow;
-
-  if (remainingAfterRow < 0) {
-    return `Over by ${Math.abs(remainingAfterRow)}.`;
-  }
-
-  return `Remaining after this shipment: ${remainingAfterRow}`;
 }
 
 function formatRelativeDateLabel(value: string) {
@@ -2376,15 +2405,33 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   gap: 24px;
 }
 
-.shipment-sections-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  align-items: start;
+.shipment-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
-.shipment-section {
-  min-width: 0;
+.shipment-section__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.shipment-section__total {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shipment-section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shipment-section__empty {
+  padding: 8px 0;
 }
 
 .shipment-progress-grid {
@@ -2413,146 +2460,124 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   flex-wrap: wrap;
 }
 
-.shipment-plan {
+/* Planned and recorded tables share one column layout so their columns line up. */
+.shipment-table {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 6px;
 }
 
-.shipment-plan__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+.shipment-table__head,
+.shipment-table__row {
+  display: grid;
+  grid-template-columns: 2rem minmax(6rem, 1fr) minmax(6rem, 1fr) 10.5rem 6rem 8.5rem 7.5rem;
+  align-items: start;
+  column-gap: 10px;
 }
 
-.shipment-plan__header-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 56px;
+.shipment-table__head {
+  align-items: end;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
-.shipment-plan__header-title {
+.shipment-table__index,
+.shipment-table__status,
+.shipment-table__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  min-height: 40px;
 }
 
-.shipment-plan__header-hint {
-  max-width: 42rem;
+.shipment-table__index {
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
-.shipment-plan__rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.shipment-plan__row,
-.shipment-log__row {
-  min-height: 144px;
-}
-
-.shipment-row-card__content {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 100%;
-  padding-top: 14px;
-  padding-right: 16px;
-  padding-bottom: 14px;
-  padding-left: 16px;
-}
-
-.shipment-plan__row-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.shipment-plan__row-meta {
-  display: flex;
-  align-items: center;
+.shipment-table__actions {
   justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.shipment-plan__row-buttons {
-  display: flex;
-  align-items: center;
   gap: 2px;
 }
 
-.shipment-plan__ship-button,
-.shipment-plan__delete-button {
-  min-width: 0;
+.shipment-table__row--done :deep(.v-field__input) {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
-.shipment-plan__ship-button {
-  padding-inline: 6px;
+.shipment-add-rows {
+  padding: 12px;
 }
 
-.shipment-plan__delete-button {
-  padding-inline: 0;
+.shipment-add-rows__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 3rem);
+  gap: 6px;
 }
 
-.shipment-plan__actions {
+.shipment-plan-gap {
   display: flex;
-  justify-content: flex-start;
-  gap: 8px;
   flex-wrap: wrap;
-}
-
-.shipment-plan__empty {
-  padding: 12px 0;
-}
-
-.shipment-log {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.shipment-log__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.shipment-log__header-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 56px;
-}
-
-.shipment-log__actions {
-  display: flex;
-  justify-content: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.shipment-log__rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.shipment-log__row-header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.shipment-log__empty {
-  padding: 12px 0;
+.shipment-plan-gap__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 959px) {
+  .shipment-table__head {
+    display: none;
+  }
+
+  .shipment-table {
+    gap: 12px;
+  }
+
+  .shipment-table__row {
+    grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "index line po"
+      "index date qty"
+      "index status actions";
+    row-gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+
+  .shipment-table__index {
+    grid-area: index;
+  }
+
+  .shipment-table__line {
+    grid-area: line;
+  }
+
+  .shipment-table__po {
+    grid-area: po;
+  }
+
+  .shipment-table__date {
+    grid-area: date;
+  }
+
+  .shipment-table__qty {
+    grid-area: qty;
+  }
+
+  .shipment-table__status {
+    grid-area: status;
+  }
+
+  .shipment-table__actions {
+    grid-area: actions;
+  }
 }
 
 .job-header-grid {
@@ -2567,13 +2592,9 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
     grid-template-columns: 1fr;
   }
 
-  .shipment-sections-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .shipment-plan__header,
-  .shipment-log__header {
+  .shipment-section__header {
     flex-direction: column;
+    align-items: flex-start;
   }
 }
 

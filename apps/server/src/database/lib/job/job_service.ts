@@ -149,6 +149,7 @@ function normalizeShipmentSchedule(
         shipDate,
         qty: remainingQty,
         po: normalizeText(entry.po),
+        lineId: normalizeText(entry.lineId),
       };
     }
 
@@ -170,6 +171,7 @@ function normalizeShipmentSchedule(
       shipDate,
       qty,
       po: normalizeText(entry.po),
+      lineId: normalizeText(entry.lineId),
     };
   });
 }
@@ -209,6 +211,7 @@ function normalizeShipmentRecords(
       shippedAt,
       qty,
       po: normalizeText(record.po),
+      lineId: normalizeText(record.lineId),
     };
   });
 }

@@ -273,6 +273,7 @@ declare global {
     shipDate: string | Date;
     qty: number;
     po?: string;
+    lineId?: string;
   }
 
   interface JobShipmentRecord {
@@ -280,6 +281,7 @@ declare global {
     shippedAt: string | Date;
     qty: number;
     po?: string;
+    lineId?: string;
   }
 
   interface JobFields {

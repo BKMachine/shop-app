@@ -188,6 +188,7 @@ function buildTravelerRows(
       shipDate: formatTravelerDate(shipment.shipDate),
       qty: String(Math.max(1, Number(shipment.qty) || 1)),
       po: shipment.po?.trim() || '',
+      lineId: shipment.lineId?.trim() || '',
     }))
     .filter((shipment) => shipment.shipDate);
   const fallbackShipmentDate = formatTravelerDate(job.dueDate);

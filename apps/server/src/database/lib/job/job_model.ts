@@ -63,6 +63,7 @@ const shipmentScheduleSchema = new Schema<JobShipmentScheduleEntryDocumentFields
     shipDate: { type: Date, required: true },
     qty: { type: Number, required: true, min: 1 },
     po: { type: String, default: '' },
+    lineId: { type: String, default: '' },
   },
   {
     _id: false,
@@ -75,6 +76,7 @@ const shipmentRecordSchema = new Schema<JobShipmentRecordDocumentFields>(
     shippedAt: { type: Date, required: true },
     qty: { type: Number, required: true, min: 1 },
     po: { type: String, default: '' },
+    lineId: { type: String, default: '' },
   },
   {
     _id: false,

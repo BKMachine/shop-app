@@ -369,10 +369,15 @@ function drawShipmentPlan(
   box: Box,
 ) {
   const content = drawSectionCard(page, font, 'Shipment Plan', box);
-  const checkboxColumnWidth = 36;
-  const dateWidth = 84;
-  const qtyWidth = 50;
+  // The Line ID column only appears when the plan has line IDs, so other travelers keep a wide PO.
+  const hasLineIds = shipments.some((shipment) => shipment.lineId);
+  const checkboxColumnWidth = hasLineIds ? 32 : 36;
+  const dateWidth = hasLineIds ? 68 : 84;
+  const qtyWidth = hasLineIds ? 40 : 50;
   const poX = content.x + checkboxColumnWidth + dateWidth + qtyWidth;
+  const lineX = hasLineIds
+    ? poX + (content.x + content.width - poX) / 2
+    : content.x + content.width;
   const tableTopY = content.y + content.height;
   const headerY = tableTopY - 9;
   const rowHeight = 25;
@@ -393,6 +398,9 @@ function drawShipmentPlan(
     color: MUTED_COLOR,
   });
   page.drawText('PO', { x: poX, y: headerY, size: 8.5, font, color: MUTED_COLOR });
+  if (hasLineIds) {
+    page.drawText('LINE ID', { x: lineX, y: headerY, size: 8.5, font, color: MUTED_COLOR });
+  }
 
   shipments.forEach((shipment, index) => {
     const rowTopY = tableTopY - 17 - index * rowHeight;
@@ -422,10 +430,19 @@ function drawShipmentPlan(
     page.drawText(shipment.po || '-', {
       x: poX,
       y: rowTopY - 16,
-      size: fitText(font, shipment.po || '-', content.x + content.width - poX, 10, 8),
+      size: fitText(font, shipment.po || '-', lineX - poX - 4, 10, 7),
       font,
       color: BORDER_COLOR,
     });
+    if (hasLineIds) {
+      page.drawText(shipment.lineId || '-', {
+        x: lineX,
+        y: rowTopY - 16,
+        size: fitText(font, shipment.lineId || '-', content.x + content.width - lineX, 10, 7),
+        font,
+        color: BORDER_COLOR,
+      });
+    }
     if (index < shipments.length - 1) {
       page.drawLine({
         start: { x: content.x, y: rowTopY - 23 },

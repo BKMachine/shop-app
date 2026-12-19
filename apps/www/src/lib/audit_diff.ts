@@ -56,6 +56,7 @@ const LABELS: Record<string, string> = {
   updatedByDisplayName: 'Updated by',
   jobNumber: 'Job #',
   lastDay: 'Last day',
+  lineId: 'Line ID',
   machineName: 'Machine',
   materialCutType: 'Material cut type',
   materialLength: 'Material length',

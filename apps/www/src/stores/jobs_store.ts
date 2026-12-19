@@ -46,6 +46,7 @@ function normalizeShipmentScheduleValue(schedule: JobShipmentScheduleEntry[] | u
     shipDate: normalizeDateValue(entry.shipDate) ?? new Date(entry.shipDate).toISOString(),
     qty: Math.max(1, Number(entry.qty) || 1),
     po: entry.po?.trim() || undefined,
+    lineId: entry.lineId?.trim() || undefined,
   }));
 }
 
@@ -57,6 +58,7 @@ function normalizeShipmentRecordsValue(records: JobShipmentRecord[] | undefined)
     shippedAt: normalizeDateValue(record.shippedAt) ?? new Date(record.shippedAt).toISOString(),
     qty: Math.max(1, Number(record.qty) || 1),
     po: record.po?.trim() || undefined,
+    lineId: record.lineId?.trim() || undefined,
   }));
 }
 

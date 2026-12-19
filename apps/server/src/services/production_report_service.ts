@@ -252,6 +252,7 @@ function collectShipments(
         shippedAt: shipment.shippedAt,
         qty: shipment.qty,
         po: shipment.po,
+        lineId: shipment.lineId,
         job,
       })),
   );
@@ -359,7 +360,7 @@ function renderTaskSection(title: string, tasks: JobReportTask[], field: 'starte
 
 function renderShipmentSection(shipments: JobReportShipment[]) {
   if (!shipments.length) return renderEmptySection('Shipments Made');
-  return `<h3 style="margin: 18px 0 8px 0;">Shipments Made</h3><table style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 14px;">${tableColumns(['6%', '14%', '30%', '10%', '20%', '20%'])}<thead><tr>${tableHeader('Job #')}${tableHeader('Customer')}${tableHeader('Part')}${tableHeader('Qty Shipped')}${tableHeader('Date Shipped')}${tableHeader('PO')}</tr></thead><tbody>${shipments.map(renderShipmentRow).join('')}</tbody></table>`;
+  return `<h3 style="margin: 18px 0 8px 0;">Shipments Made</h3><table style="width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 14px;">${tableColumns(['6%', '14%', '28%', '10%', '16%', '14%', '12%'])}<thead><tr>${tableHeader('Job #')}${tableHeader('Customer')}${tableHeader('Part')}${tableHeader('Qty Shipped')}${tableHeader('Date Shipped')}${tableHeader('PO')}${tableHeader('Line ID')}</tr></thead><tbody>${shipments.map(renderShipmentRow).join('')}</tbody></table>`;
 }
 
 function renderEmptySection(title: string) {
@@ -410,7 +411,7 @@ function formatReportTaskMachine(task: JobReportTask) {
 }
 
 function renderShipmentRow(shipment: JobReportShipment) {
-  return `<tr>${tableCell(shipment.job.jobNumber)}${tableCell(getCustomerName(shipment.job))}${tableCell(getPartName(shipment.job))}${tableCell(shipment.qty)}${tableCell(formatShipmentDate(shipment.shippedAt))}${tableCell(shipment.po || shipment.job.customerPo || '')}</tr>`;
+  return `<tr>${tableCell(shipment.job.jobNumber)}${tableCell(getCustomerName(shipment.job))}${tableCell(getPartName(shipment.job))}${tableCell(shipment.qty)}${tableCell(formatShipmentDate(shipment.shippedAt))}${tableCell(shipment.po || shipment.job.customerPo || '')}${tableCell(shipment.lineId || '')}</tr>`;
 }
 
 function tableHeader(label: string) {
@@ -539,6 +540,7 @@ function buildJobReportCsv(
     'department',
     'op',
     'operation',
+    'lineId',
   ];
   const rows = [
     ...createdJobs.map((job) => [
@@ -612,6 +614,10 @@ function buildJobReportCsv(
       '',
       shipment.po || shipment.job.customerPo || '',
       formatJobPurchaseOrders(shipment.job),
+      '',
+      '',
+      '',
+      shipment.lineId || '',
     ]),
     ...closedJobs.map((job) => [
       'Jobs Closed',

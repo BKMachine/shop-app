@@ -134,15 +134,17 @@ export default function registerJobTools(server: McpServer): void {
         notes: job.notes || null,
         materialOrderedOn: toCalendarDate(job.materialOrderedOn),
         materialOnHandOn: toCalendarDate(job.materialOnHandOn),
-        shipmentSchedule: (job.shipmentSchedule ?? []).map(({ shipDate, qty, po }) => ({
+        shipmentSchedule: (job.shipmentSchedule ?? []).map(({ shipDate, qty, po, lineId }) => ({
           shipDate: toCalendarDate(shipDate),
           qty,
           po: po || null,
+          lineId: lineId || null,
         })),
-        shipments: (job.shipmentRecords ?? []).map(({ shippedAt, qty, po }) => ({
+        shipments: (job.shipmentRecords ?? []).map(({ shippedAt, qty, po, lineId }) => ({
           shippedOn: toCalendarDate(shippedAt),
           qty,
           po: po || null,
+          lineId: lineId || null,
         })),
         machineTime: (job.productionTasks ?? []).map((task) => ({
           machine: task.machineName,

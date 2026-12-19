@@ -991,6 +991,7 @@ test('update stores a split shipment schedule and assigns the final remainder qt
           shipDate: new Date('2026-08-01T12:00:00.000Z'),
           qty: 40,
           po: 'PO-1',
+          lineId: ' 67188 ',
         },
         {
           shipDate: new Date('2026-09-01T12:00:00.000Z'),
@@ -1001,6 +1002,7 @@ test('update stores a split shipment schedule and assigns the final remainder qt
           shipDate: new Date('2026-10-01T12:00:00.000Z'),
           qty: 999,
           po: 'PO-3',
+          lineId: '3',
         },
       ],
     },
@@ -1013,16 +1015,19 @@ test('update stores a split shipment schedule and assigns the final remainder qt
       shipDate: new Date('2026-08-01T12:00:00.000Z'),
       qty: 40,
       po: 'PO-1',
+      lineId: '67188',
     },
     {
       shipDate: new Date('2026-09-01T12:00:00.000Z'),
       qty: 40,
       po: 'PO-2',
+      lineId: '',
     },
     {
       shipDate: new Date('2026-10-01T12:00:00.000Z'),
       qty: 40,
       po: 'PO-3',
+      lineId: '3',
     },
   ]);
 });
@@ -1128,6 +1133,7 @@ test('update stores recorded shipments and keeps shipped qty within the job quan
           shippedAt: new Date('2026-08-02T12:00:00.000Z'),
           qty: 40,
           po: 'PO-10',
+          lineId: '67188',
         },
         {
           id: 'ship-2',
@@ -1146,12 +1152,14 @@ test('update stores recorded shipments and keeps shipped qty within the job quan
       shippedAt: new Date('2026-08-02T12:00:00.000Z'),
       qty: 40,
       po: 'PO-10',
+      lineId: '67188',
     },
     {
       id: 'ship-2',
       shippedAt: new Date('2026-09-05T12:00:00.000Z'),
       qty: 20,
       po: 'PO-11',
+      lineId: '',
     },
   ]);
 });
