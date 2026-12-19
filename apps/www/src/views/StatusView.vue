@@ -983,24 +983,33 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
-.department-performance__box--blue {
-  background: #4a86e8;
+/* One blue scale, deep for busy and pale for quiet. Match .status-legend__swatch--* in
+   StatusLegend.vue. */
+.department-performance__box--high {
+  background: #1a4fa8;
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-.department-performance__box--green {
-  background: #73bf69;
+.department-performance__box--good {
+  background: #3d7be0;
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.department-performance__box--yellow {
-  background: #f2cc0c;
+.department-performance__box--fair {
+  background: #93b8f2;
   border-color: rgba(255, 255, 255, 0.18);
+  color: #0d2a5c;
 }
 
-.department-performance__box--red {
-  background: #f2495c;
+.department-performance__box--low {
+  background: #dce8fb;
   border-color: rgba(255, 255, 255, 0.16);
+  color: #0d2a5c;
+}
+
+.department-performance__box--fair *,
+.department-performance__box--low * {
+  text-shadow: none;
 }
 
 @media (max-width: 700px) {

@@ -1,11 +1,14 @@
-/** Lowest spindle-time percent (share of the last hour in cycle) for each department box color. */
-export const SPINDLE_TONE_MIN_PERCENT = { blue: 60, green: 30, yellow: 15 } as const;
+/**
+ * Lowest spindle-time percent (share of the last hour in cycle) for each department box shade.
+ * The shades are one blue scale, so red and green on the Status page only mean machine state.
+ */
+export const SPINDLE_TONE_MIN_PERCENT = { high: 60, good: 30, fair: 15 } as const;
 
-export type SpindleTone = 'blue' | 'green' | 'yellow' | 'red';
+export type SpindleTone = 'high' | 'good' | 'fair' | 'low';
 
 export function spindleTone(percent: number): SpindleTone {
-  if (percent >= SPINDLE_TONE_MIN_PERCENT.blue) return 'blue';
-  if (percent >= SPINDLE_TONE_MIN_PERCENT.green) return 'green';
-  if (percent >= SPINDLE_TONE_MIN_PERCENT.yellow) return 'yellow';
-  return 'red';
+  if (percent >= SPINDLE_TONE_MIN_PERCENT.high) return 'high';
+  if (percent >= SPINDLE_TONE_MIN_PERCENT.good) return 'good';
+  if (percent >= SPINDLE_TONE_MIN_PERCENT.fair) return 'fair';
+  return 'low';
 }

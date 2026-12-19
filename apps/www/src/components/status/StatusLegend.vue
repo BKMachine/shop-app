@@ -67,12 +67,12 @@ const TILE_COLORS = [
   { color: '#282828', icon: 'mdi-timer-sand-complete', label: 'Idle for 4 hours or more' },
 ];
 
-const { blue, green, yellow } = SPINDLE_TONE_MIN_PERCENT;
+const { high, good, fair } = SPINDLE_TONE_MIN_PERCENT;
 const spindleBands = [
-  { tone: 'blue', label: `${blue}% or more` },
-  { tone: 'green', label: `${green}% to ${blue - 1}%` },
-  { tone: 'yellow', label: `${yellow}% to ${green - 1}%` },
-  { tone: 'red', label: `Under ${yellow}%` },
+  { tone: 'high', label: `${high}% or more` },
+  { tone: 'good', label: `${good}% to ${high - 1}%` },
+  { tone: 'fair', label: `${fair}% to ${good - 1}%` },
+  { tone: 'low', label: `Under ${fair}%` },
 ];
 </script>
 
@@ -122,20 +122,20 @@ const spindleBands = [
 }
 
 /* Match .department-performance__box--* in StatusView.vue. */
-.status-legend__swatch--blue {
-  background: #4a86e8;
+.status-legend__swatch--high {
+  background: #1a4fa8;
 }
 
-.status-legend__swatch--green {
-  background: #73bf69;
+.status-legend__swatch--good {
+  background: #3d7be0;
 }
 
-.status-legend__swatch--yellow {
-  background: #f2cc0c;
+.status-legend__swatch--fair {
+  background: #93b8f2;
 }
 
-.status-legend__swatch--red {
-  background: #f2495c;
+.status-legend__swatch--low {
+  background: #dce8fb;
 }
 
 .status-legend__sample {
