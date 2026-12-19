@@ -106,10 +106,16 @@
               </div>
 
               <div class="shipment-row__body">
-                <div class="shipment-row__title">{{ shipmentTitle(shipment) }}</div>
+                <div class="shipment-row__title">{{ shipmentCardTitle(shipment) }}</div>
                 <div class="shipment-row__meta">
                   <span>{{ formatShipmentTime(shipment.shippedAt) }}</span>
-                  <span v-if="customerName(shipment)">{{ customerName(shipment) }}</span>
+                  <span
+                    v-if="shipmentNote(shipment)"
+                    class="shipment-row__note"
+                    :title="shipment.notes"
+                  >
+                    {{ shipmentNote(shipment) }}
+                  </span>
                   <span
                     v-for="trackingNumber in trackingNumbersForShipment(shipment)"
                     :key="`${shipment._id}-${trackingNumber}`"
@@ -957,6 +963,16 @@ function shipmentTitle(shipment: Shipment) {
   return `Shipment ${formatShipmentTime(shipment.shippedAt)}`;
 }
 
+// The card is titled by who it went to; the date heading and time line already say when.
+function shipmentCardTitle(shipment: Shipment) {
+  if (shipment.orderNumber) return `Order ${shipment.orderNumber}`;
+  return customerName(shipment) || 'Shipment';
+}
+
+function shipmentNote(shipment: Shipment) {
+  return (shipment.notes || '').split(/\r?\n/)[0]?.trim() || '';
+}
+
 function customerName(shipment: Shipment) {
   return typeof shipment.customer === 'object' && shipment.customer ? shipment.customer.name : '';
 }
@@ -1326,6 +1342,13 @@ function endOfDayIso(value: string) {
   gap: 6px 12px;
   color: rgba(var(--v-theme-on-surface), 0.68);
   font-size: 0.875rem;
+}
+
+.shipment-row__note {
+  max-width: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shipment-row__count {
