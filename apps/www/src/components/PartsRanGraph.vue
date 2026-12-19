@@ -334,8 +334,23 @@ const PRESETS: { title: string; value: Preset }[] = [
 ];
 
 // Categorical slots in their fixed order, validated for colour-blind separation, light then dark.
-const SERIES_LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
-const SERIES_DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];
+// Each department keeps one color, picked by name so adding a department can't reshuffle the
+// others. No red or green: those mean alarm/overdue and running/on track elsewhere in the app.
+// [light, dark]
+const DEPARTMENT_COLORS: Record<string, [string, string]> = {
+  '3 Axis': ['#257de0', '#338ced'],
+  DTs: ['#f47230', '#e76624'],
+  Lathe: ['#6a4ce2', '#9887ef'],
+  Robodrill: ['#f2a600', '#d28e05'],
+  Swiss: ['#ee7fac', '#e24d8b'],
+};
+// A department not listed above gets one of these, chosen from its name.
+const SPARE_COLORS: [string, string][] = [
+  ['#8c6d46', '#b08d63'],
+  ['#4f6d7a', '#7fa0ae'],
+  ['#0097b2', '#33b5cc'],
+  ['#a0479b', '#c77bc2'],
+];
 const OTHER_COLOR = '#8a8a8a';
 // Counts for a day that is still going are reloaded this often.
 const REFRESH_MS = 60 * 1000;
@@ -418,8 +433,13 @@ const departments = computed<string[]>(() => {
 });
 
 function colorOf(department: string): string {
-  const series = theme.current.value.dark ? SERIES_DARK : SERIES_LIGHT;
-  return series[departments.value.indexOf(department)] ?? OTHER_COLOR;
+  if (department === 'Unassigned') return OTHER_COLOR;
+  const shade = theme.current.value.dark ? 1 : 0;
+  const fixed = DEPARTMENT_COLORS[department];
+  if (fixed) return fixed[shade];
+  let hash = 0;
+  for (const char of department) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return SPARE_COLORS[hash % SPARE_COLORS.length][shade];
 }
 
 function isShown(department: string): boolean {
