@@ -171,7 +171,54 @@
               </v-chip>
             </div>
 
-            <div class="audit-json-grid">
+            <div class="audit-changes">
+              <div class="audit-changes__row audit-changes__row--head">
+                <span>Field</span>
+                <template v-if="selectedAction === 'updated'">
+                  <span>Before</span>
+                  <span>After</span>
+                </template>
+                <span v-else class="audit-changes__span">
+                  {{ selectedAction === 'created' ? 'Value' : 'Last value' }}
+                </span>
+              </div>
+              <div
+                v-for="row in selectedFieldRows"
+                :key="row.key"
+                class="audit-changes__row"
+                :class="`audit-changes__row--${row.state}`"
+              >
+                <span class="audit-changes__field">
+                  {{ row.label }}
+                  <span v-if="row.recalculated" class="audit-changes__note">recalculated</span>
+                </span>
+                <template v-if="selectedAction === 'updated'">
+                  <span class="audit-changes__before">{{ row.before }}</span>
+                  <span class="audit-changes__after">{{ row.after }}</span>
+                </template>
+                <span v-else class="audit-changes__span">
+                  {{ selectedAction === 'created' ? row.after : row.before }}
+                </span>
+              </div>
+              <div v-if="selectedFieldRows.length === 0" class="audit-changes__empty">
+                No field changes to show.
+              </div>
+            </div>
+
+            <div>
+              <v-btn
+                class="audit-raw-toggle"
+                density="comfortable"
+                :prepend-icon="showRawRecord ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                size="small"
+                variant="text"
+                @click="showRawRecord = !showRawRecord"
+              >
+                {{ showRawRecord ? 'Hide full record' : 'Show full record' }}
+              </v-btn>
+            </div>
+
+            <div v-if="showRawRecord" class="audit-json-grid">
               <div>
                 <div class="audit-detail-title">Before</div>
                 <div class="audit-json">
@@ -208,8 +255,16 @@
 
 <script setup lang="ts">
 import { DateTime } from 'luxon';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
+import {
+  collectRecordNames,
+  getAuditFieldRows,
+  humanizeKey,
+  isHiddenAuditField,
+  isRecalculatedAuditField,
+  sameValue,
+} from '@/lib/audit_diff';
 import { getDeviceIcon, getDeviceName, getDeviceType } from '@/lib/device';
 import { uiIcons } from '@/lib/uiIcons';
 import api from '@/plugins/axios';
@@ -253,15 +308,50 @@ const nowStore = useNowStore();
 const selectedAudit = computed(() =>
   audits.value.find((audit) => audit._id === selectedAuditId.value),
 );
+const showRawRecord = ref(false);
+/** Names for ids that only appear as ids in audits (departments, suppliers...). */
+const lookupNames = ref(new Map<string, string>());
+const recordNames = computed(() => {
+  const names = collectRecordNames(audits.value);
+  for (const [id, name] of lookupNames.value) {
+    if (!names.has(id)) names.set(id, name);
+  }
+  return names;
+});
+const selectedAction = computed(() =>
+  selectedAudit.value ? getAction(selectedAudit.value) : 'updated',
+);
+const selectedFieldRows = computed(() =>
+  selectedAudit.value ? getAuditFieldRows(selectedAudit.value, recordNames.value) : [],
+);
+
+watch(selectedAuditId, () => {
+  showRawRecord.value = false;
+});
 
 onMounted(() => {
   refreshAudits();
+  loadLookupNames();
   socket.on('audit', refreshAudits);
 });
 
 onBeforeUnmount(() => {
   socket.off('audit', refreshAudits);
 });
+
+async function loadLookupNames() {
+  const sources = ['/departments', '/customers', '/suppliers', '/shippers'];
+  const results = await Promise.allSettled(
+    sources.map((url) => api.get<{ _id: string; name: string }[]>(url)),
+  );
+  const names = new Map<string, string>();
+  for (const result of results) {
+    // Names are a nicety; a list that fails to load leaves its ids as they are.
+    if (result.status !== 'fulfilled') continue;
+    for (const record of result.value.data) names.set(record._id, record.name);
+  }
+  lookupNames.value = names;
+}
 
 async function refreshAudits() {
   loading.value = true;
@@ -390,7 +480,12 @@ function describeAudit(audit: Audit): AuditChange[] {
   if (action === 'created') {
     return dedupeAuditChanges(
       Object.keys(newValue)
-        .filter((key) => !isMetaField(key) && !isEmptyValue(newValue[key]))
+        .filter(
+          (key) =>
+            !isHiddenAuditField(audit.type, key) &&
+            !isRecalculatedAuditField(key) &&
+            !isEmptyValue(newValue[key]),
+        )
         .map((key) => ({
           key,
           label: describeFieldChange(key, undefined, newValue[key]),
@@ -401,7 +496,12 @@ function describeAudit(audit: Audit): AuditChange[] {
   if (action === 'deleted') {
     return dedupeAuditChanges(
       Object.keys(oldValue)
-        .filter((key) => !isMetaField(key) && !isEmptyValue(oldValue[key]))
+        .filter(
+          (key) =>
+            !isHiddenAuditField(audit.type, key) &&
+            !isRecalculatedAuditField(key) &&
+            !isEmptyValue(oldValue[key]),
+        )
         .map((key) => ({
           key,
           label: describeFieldChange(key, oldValue[key], undefined),
@@ -413,8 +513,8 @@ function describeAudit(audit: Audit): AuditChange[] {
 
   return dedupeAuditChanges(
     keys
-      .filter((key) => !isMetaField(key))
-      .filter((key) => !areValuesEqual(oldValue[key], newValue[key]))
+      .filter((key) => !isMetaField(key) && !isHiddenAuditField(audit.type, key))
+      .filter((key) => !sameValue(oldValue[key], newValue[key]))
       .map((key) => ({
         key,
         label: describeFieldChange(key, oldValue[key], newValue[key]),
@@ -518,18 +618,13 @@ function isEmptyValue(value: unknown) {
   return value === null || value === undefined || value === '';
 }
 
-function areValuesEqual(a: unknown, b: unknown) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function humanizeKey(key: string) {
-  return key
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/^./, (character) => character.toUpperCase());
-}
-
 function describeFieldChange(key: string, oldValue: unknown, newValue: unknown) {
+  if (isRecalculatedAuditField(key)) {
+    const before = normalizeRecord(oldValue);
+    const after = normalizeRecord(newValue);
+    return before.shopRate !== after.shopRate ? 'Shop rate recalculated' : 'Recalculated';
+  }
+
   if (key === 'img') {
     if (isEmptyValue(oldValue) && !isEmptyValue(newValue)) {
       return 'Added the Main image';
@@ -609,7 +704,7 @@ function getDiffRows(audit: Audit): AuditDiffRow[] {
       state = 'added';
     } else if (!isEmptyValue(beforeValue) && isEmptyValue(afterValue)) {
       state = 'removed';
-    } else if (!areValuesEqual(beforeValue, afterValue)) {
+    } else if (!sameValue(beforeValue, afterValue)) {
       state = 'changed';
     }
 
@@ -1047,6 +1142,72 @@ function getJsonLineClass(line: AuditJsonLine) {
   letter-spacing: 0.08em;
   color: var(--audit-muted);
   margin-bottom: 8px;
+}
+
+.audit-changes {
+  border: 1px solid var(--audit-json-border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.audit-changes__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+  gap: 12px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--audit-json-border);
+  align-items: baseline;
+}
+
+.audit-changes__row--head {
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--audit-muted);
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.audit-changes__span {
+  grid-column: span 2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.audit-changes__field {
+  font-weight: 600;
+}
+
+.audit-changes__note {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--audit-muted);
+}
+
+.audit-changes__before,
+.audit-changes__after {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.audit-changes__before {
+  color: var(--audit-muted);
+}
+
+.audit-changes__row--removed .audit-changes__before,
+.audit-changes__row--removed .audit-changes__span {
+  text-decoration: line-through;
+}
+
+.audit-changes__empty {
+  padding: 10px 12px;
+  color: var(--audit-muted);
+}
+
+.audit-raw-toggle {
+  margin-left: -8px;
+  color: var(--audit-muted);
 }
 
 .audit-json-grid {
