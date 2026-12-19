@@ -995,6 +995,10 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 
 /* The cost summary's rate colors, red for quiet up to blue for busy. Match
    .status-legend__swatch--* in StatusLegend.vue. */
+.department-performance__box--turbo {
+  --department-tone: rgb(var(--v-theme-rateTurbo));
+}
+
 .department-performance__box--high {
   --department-tone: rgb(var(--v-theme-rateGood));
 }

@@ -70,9 +70,10 @@ const TILE_COLORS = [
   { color: '#282828', icon: 'mdi-timer-sand-complete', label: 'Idle for 4 hours or more' },
 ];
 
-const { high, good, fair } = SPINDLE_TONE_MIN_PERCENT;
+const { turbo, high, good, fair } = SPINDLE_TONE_MIN_PERCENT;
 const spindleBands = [
-  { tone: 'high', label: `${high}% or more` },
+  { tone: 'turbo', label: `${turbo}% or more` },
+  { tone: 'high', label: `${high}% to ${turbo - 1}%` },
   { tone: 'good', label: `${good}% to ${high - 1}%` },
   { tone: 'fair', label: `${fair}% to ${good - 1}%` },
   { tone: 'low', label: `Under ${fair}%` },
@@ -125,6 +126,10 @@ const spindleBands = [
 }
 
 /* Match .department-performance__box--* in StatusView.vue. */
+.status-legend__swatch--turbo {
+  background: rgb(var(--v-theme-rateTurbo));
+}
+
 .status-legend__swatch--high {
   background: rgb(var(--v-theme-rateGood));
 }
