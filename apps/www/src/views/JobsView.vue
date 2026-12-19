@@ -45,8 +45,9 @@
     </v-card-title>
 
     <v-card-text class="jobs-view-card__body">
+      <!-- Phones: Job # and Search on one row, Customer and Status on the next. -->
       <v-row>
-        <v-col cols="2">
+        <v-col cols="4" md="2">
           <v-text-field
             v-model="filters.jobNumber"
             clearable
@@ -60,7 +61,7 @@
             @keydown.enter.prevent="openJobNumberResult"
           />
         </v-col>
-        <v-col cols="5">
+        <v-col cols="8" md="5">
           <v-text-field
             v-model="filters.search"
             clearable
@@ -79,7 +80,7 @@
             </template>
           </v-text-field>
         </v-col>
-        <v-col cols="3">
+        <v-col cols="6" md="3">
           <CustomerSelect
             v-model="filters.customer"
             clearable
@@ -88,7 +89,7 @@
             variant="outlined"
           />
         </v-col>
-        <v-col cols="2">
+        <v-col cols="6" md="2">
           <v-select
             v-model="filters.status"
             hide-details
