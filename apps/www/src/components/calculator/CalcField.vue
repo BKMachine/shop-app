@@ -91,8 +91,9 @@ function nudge(direction: 1 | -1, event: KeyboardEvent) {
     box-shadow 0.2s;
 }
 
+/* Locked until its inputs are filled: fade the value and unit only, so the label and the colour
+   stripe stay readable (the whole field at half strength was hard to read in dark mode). */
 .calc-field.is-locked {
-  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -163,6 +164,7 @@ function nudge(direction: 1 | -1, event: KeyboardEvent) {
 
 .calc-field.is-locked .calc-field__input {
   cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .calc-field.is-solved .calc-field__input {
@@ -177,6 +179,10 @@ function nudge(direction: 1 | -1, event: KeyboardEvent) {
   font-size: 0.8rem;
   font-weight: 600;
   opacity: 0.55;
+}
+
+.calc-field.is-locked .calc-field__unit {
+  opacity: 0.35;
 }
 .calc-field.is-stacked {
   grid-template-columns: minmax(0, 1fr) auto;
