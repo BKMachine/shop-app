@@ -48,7 +48,7 @@
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn color="green" :disabled="!valid" variant="elevated" @click="save">
+        <v-btn color="success" :disabled="!valid" variant="elevated" @click="save">
           {{ actionText }}
         </v-btn>
         <v-btn color="red" variant="elevated" @click="close">Cancel</v-btn>

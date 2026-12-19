@@ -42,7 +42,7 @@
           Leave Without Saving
         </v-btn>
         <v-btn
-          color="green"
+          color="success"
           :disabled="confirmDisabled"
           :loading="loading"
           type="button"

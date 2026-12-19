@@ -99,7 +99,7 @@
         </v-btn>
         <v-btn
           class="mr-2"
-          color="green"
+          color="success"
           density="comfortable"
           :disabled="!canSaveTool"
           prepend-icon="mdi-content-save-outline"
@@ -271,7 +271,7 @@
                   <v-card-actions>
                     <v-spacer />
                     <v-btn
-                      color="green"
+                      color="success"
                       :disabled="!isValidManualOrderAmount"
                       :loading="manualOrderSaving"
                       variant="elevated"

@@ -127,7 +127,7 @@
         </v-btn>
         <v-btn
           class="mr-2"
-          color="green"
+          color="success"
           density="comfortable"
           :disabled="!partIsAltered || !valid"
           prepend-icon="mdi-content-save-outline"
@@ -139,7 +139,7 @@
         <v-btn
           v-if="showSaveAndPrint"
           class="mr-2"
-          color="green"
+          color="success"
           density="comfortable"
           :disabled="!canSaveAndPrint"
           :loading="saveFlag"

@@ -262,7 +262,7 @@
               Reject
             </v-btn>
             <v-btn
-              color="green"
+              color="success"
               :loading="decisionLoading[entry.index]"
               variant="elevated"
               @click="acceptChange(entry.index)"
@@ -274,7 +274,7 @@
           <v-card-actions v-else-if="!entry.result.existingMaterial && !decisions[entry.index]">
             <v-spacer />
             <v-btn
-              color="green"
+              color="success"
               :loading="decisionLoading[entry.index]"
               variant="elevated"
               @click="addMaterial(entry.index)"

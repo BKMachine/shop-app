@@ -277,7 +277,7 @@
                 variant="tonal"
               />
               <v-btn
-                color="green"
+                color="success"
                 :disabled="!formValid || (existsInStore && isNewMaterial) || !isMaterialChanged"
                 variant="elevated"
                 @click="saveMaterial"

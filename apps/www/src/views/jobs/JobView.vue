@@ -75,7 +75,7 @@
           <template #activator="{ props: saveTooltipProps }">
             <span v-bind="saveTooltipProps" :class="{ 'mr-2': !showDelete }">
               <v-btn
-                color="green"
+                color="success"
                 density="comfortable"
                 :disabled="!canSaveJob"
                 :loading="saving"

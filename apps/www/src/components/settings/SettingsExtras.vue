@@ -54,7 +54,7 @@
     <v-card class="extra-card" variant="outlined">
       <v-card-item>
         <template #prepend>
-          <v-avatar color="green" variant="tonal">
+          <v-avatar color="success" variant="tonal">
             <v-icon icon="mdi-android" />
           </v-avatar>
         </template>
