@@ -13,6 +13,10 @@ function getDefaultTheme() {
 
 // https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
+  // Softer corners on every card (8px, the same as the page tab bar) than Vuetify's 4px.
+  defaults: {
+    VCard: { rounded: 'lg' },
+  },
   theme: {
     defaultTheme: getDefaultTheme(),
     themes: {
