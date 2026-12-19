@@ -302,6 +302,7 @@ const allHeaders = computed(() => [
     width: 60,
     minWidth: 60,
     fixed: true,
+    align: 'center' as const,
     headerProps: { class: 'job-number-th' },
   },
   { title: '', key: 'img', width: 124, sortable: false },
@@ -723,7 +724,7 @@ function statusLabel(status: JobStatus) {
 .job-number-cell {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 2px;
 }
 
