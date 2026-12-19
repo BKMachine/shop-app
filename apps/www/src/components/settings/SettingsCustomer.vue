@@ -1,6 +1,6 @@
 <template>
   <div class="container">
-    <SettingsTiles :items="customerTiles" @create="create" @edit="edit" />
+    <SettingsTiles :items="customerTiles" white @create="create" @edit="edit" />
   </div>
   <v-dialog v-model="dialog" class="dialog">
     <v-card>

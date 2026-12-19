@@ -2,7 +2,7 @@
   <v-btn
     v-for="(item, index) in items"
     :key="item._id"
-    :class="['tile', 'elevation-2', { 'tile--colored': item.color }]"
+    :class="['tile', 'elevation-2', { 'tile--colored': item.color, 'tile--white': white }]"
     :style="item.color ? { '--tile-color': item.color } : undefined"
     @click="$emit('edit', index)"
   >
@@ -31,6 +31,8 @@ type TileItem = {
 
 defineProps<{
   items: TileItem[];
+  /** Whole tile white in both themes, for logos made to sit on white (the customer grid). */
+  white?: boolean;
 }>();
 defineEmits(['create', 'edit']);
 </script>
@@ -55,6 +57,15 @@ defineEmits(['create', 'edit']);
   padding: 6px;
   border-radius: 12px;
   background: #ffffff;
+}
+/* The tile itself is the white backing, so the logo needs no plate of its own. */
+.tile--white {
+  background: #ffffff;
+  color: #1f2328;
+}
+.tile--white .logo {
+  padding: 0;
+  border-radius: 0;
 }
 .tile-badge {
   position: absolute;
