@@ -151,380 +151,383 @@
       </div>
     </div>
     <v-form v-model="valid">
-      <v-window v-model="tab" class="tab-window">
-        <v-window-item value="general">
-          <v-row no-gutters>
-            <v-col cols="5">
+      <!-- A card under the tab bar, like the job page, so the fields sit on a panel. -->
+      <v-card>
+        <v-window v-model="tab" class="tab-window pa-4">
+          <v-window-item value="general">
+            <v-row no-gutters>
+              <v-col cols="5">
+                <v-text-field
+                  v-model="part.part"
+                  class="mr-2"
+                  label="Part Number"
+                  :rules="[requiredRule]"
+                > </v-text-field>
+              </v-col>
+              <v-col cols="1"> <v-text-field v-model="part.revision" label="Rev" /> </v-col>
+              <v-col cols="6">
+                <CustomerSelect
+                  v-model="part.customer"
+                  class="ml-2"
+                  clearable
+                  label="Customer"
+                  :rules="[requiredRule]"
+                />
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
+              <v-col cols="12">
+                <v-text-field
+                  v-model="part.description"
+                  label="Description"
+                  :rules="[requiredRule]"
+                />
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
               <v-text-field
-                v-model="part.part"
-                class="mr-2"
-                label="Part Number"
-                :rules="[requiredRule]"
-              > </v-text-field>
-            </v-col>
-            <v-col cols="1"> <v-text-field v-model="part.revision" label="Rev" /> </v-col>
-            <v-col cols="6">
-              <CustomerSelect
-                v-model="part.customer"
-                class="ml-2"
-                clearable
-                label="Customer"
-                :rules="[requiredRule]"
+                v-model="part.productLink"
+                append-inner-icon="mdi-open-in-new"
+                label="Web URL"
               />
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <v-col cols="12">
-              <v-text-field
-                v-model="part.description"
-                label="Description"
-                :rules="[requiredRule]"
-              />
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <v-text-field
-              v-model="part.productLink"
-              append-inner-icon="mdi-open-in-new"
-              label="Web URL"
-            />
-          </v-row>
-          <v-row no-gutters> <PartFilesFolderCard :part="part" /> </v-row>
-          <v-row no-gutters>
-            <v-expansion-panels variant="accordion">
-              <v-expansion-panel class="sub-components-panel">
-                <v-expansion-panel-title>
-                  <div class="d-flex align-center ga-2">
-                    <span>Sub-Components</span>
-                    <span v-if="resolvedSubComponentItems.length" class="expansion-count-badge">
-                      {{ resolvedSubComponentItems.length }}
-                    </span>
-                  </div>
-                </v-expansion-panel-title>
-                <v-expansion-panel-text>
-                  <v-autocomplete
-                    v-model="subComponentSearchSelection"
-                    v-model:search="subComponentSearchTerm"
-                    clearable
-                    item-title="label"
-                    item-value="value"
-                    :items="subComponentOptions"
-                    label="Search Parts"
-                    :loading="subComponentSearchLoading"
-                    no-filter
-                    placeholder="Start typing to search..."
-                    variant="outlined"
-                  />
-                  <div class="text-body-medium text-medium-emphasis mt-3">
-                    Pick existing parts to treat as sub-components for this assembly.
-                  </div>
-                  <draggable
-                    v-if="draggableSubComponentEntries.length"
-                    v-model="draggableSubComponentEntries"
-                    class="parent-components-list mt-3"
-                    drag-class="sub-component-row--dragging"
-                    ghost-class="sub-component-row--ghost"
-                    handle=".sub-component-drag-handle"
-                    item-key="partId"
-                    tag="div"
-                  >
-                    <template #item="{ element }">
-                      <v-list
-                        v-if="resolveSubComponentItem(element)"
-                        class="sub-component-draggable-list"
-                        lines="two"
-                      >
-                        <v-list-item
-                          :subtitle="resolveSubComponentItem(element)?.part.description"
-                          :title="resolveSubComponentItem(element)?.part.part"
+            </v-row>
+            <v-row no-gutters> <PartFilesFolderCard :part="part" /> </v-row>
+            <v-row no-gutters>
+              <v-expansion-panels variant="accordion">
+                <v-expansion-panel class="sub-components-panel">
+                  <v-expansion-panel-title>
+                    <div class="d-flex align-center ga-2">
+                      <span>Sub-Components</span>
+                      <span v-if="resolvedSubComponentItems.length" class="expansion-count-badge">
+                        {{ resolvedSubComponentItems.length }}
+                      </span>
+                    </div>
+                  </v-expansion-panel-title>
+                  <v-expansion-panel-text>
+                    <v-autocomplete
+                      v-model="subComponentSearchSelection"
+                      v-model:search="subComponentSearchTerm"
+                      clearable
+                      item-title="label"
+                      item-value="value"
+                      :items="subComponentOptions"
+                      label="Search Parts"
+                      :loading="subComponentSearchLoading"
+                      no-filter
+                      placeholder="Start typing to search..."
+                      variant="outlined"
+                    />
+                    <div class="text-body-medium text-medium-emphasis mt-3">
+                      Pick existing parts to treat as sub-components for this assembly.
+                    </div>
+                    <draggable
+                      v-if="draggableSubComponentEntries.length"
+                      v-model="draggableSubComponentEntries"
+                      class="parent-components-list mt-3"
+                      drag-class="sub-component-row--dragging"
+                      ghost-class="sub-component-row--ghost"
+                      handle=".sub-component-drag-handle"
+                      item-key="partId"
+                      tag="div"
+                    >
+                      <template #item="{ element }">
+                        <v-list
+                          v-if="resolveSubComponentItem(element)"
+                          class="sub-component-draggable-list"
+                          lines="two"
                         >
-                          <template #prepend>
-                            <div class="d-flex align-center ga-3">
-                              <span class="sub-component-drag-handle">
-                                <v-icon icon="mdi-drag" size="small" />
-                              </span>
-                              <div class="parent-component-image-wrap mr-2">
-                                <img
-                                  v-if="resolveSubComponentItem(element)?.part.img"
-                                  alt=""
-                                  class="parent-component-image"
-                                  :src="resolveSubComponentItem(element)?.part.img"
-                                />
-                                <MissingImage
-                                  v-else
-                                  class="parent-component-image parent-component-image--fallback"
-                                />
+                          <v-list-item
+                            :subtitle="resolveSubComponentItem(element)?.part.description"
+                            :title="resolveSubComponentItem(element)?.part.part"
+                          >
+                            <template #prepend>
+                              <div class="d-flex align-center ga-3">
+                                <span class="sub-component-drag-handle">
+                                  <v-icon icon="mdi-drag" size="small" />
+                                </span>
+                                <div class="parent-component-image-wrap mr-2">
+                                  <img
+                                    v-if="resolveSubComponentItem(element)?.part.img"
+                                    alt=""
+                                    class="parent-component-image"
+                                    :src="resolveSubComponentItem(element)?.part.img"
+                                  />
+                                  <MissingImage
+                                    v-else
+                                    class="parent-component-image parent-component-image--fallback"
+                                  />
+                                </div>
                               </div>
-                            </div>
-                          </template>
-                          <template #append>
-                            <div class="d-flex align-center ga-2">
-                              <div
-                                class="sub-component-qty-field"
-                                @click.stop
-                                @pointerdown.stop
-                                @pointerup.stop
-                              >
-                                <v-text-field
-                                  v-model.number="element.qty"
-                                  density="compact"
-                                  hide-details
-                                  label="Qty"
-                                  min="1"
-                                  type="number"
-                                  variant="outlined"
+                            </template>
+                            <template #append>
+                              <div class="d-flex align-center ga-2">
+                                <div
+                                  class="sub-component-qty-field"
                                   @click.stop
-                                  @keydown="onlyAllowNumeric($event)"
-                                  @mousedown.stop
                                   @pointerdown.stop
                                   @pointerup.stop
+                                >
+                                  <v-text-field
+                                    v-model.number="element.qty"
+                                    density="compact"
+                                    hide-details
+                                    label="Qty"
+                                    min="1"
+                                    type="number"
+                                    variant="outlined"
+                                    @click.stop
+                                    @keydown="onlyAllowNumeric($event)"
+                                    @mousedown.stop
+                                    @pointerdown.stop
+                                    @pointerup.stop
+                                  />
+                                </div>
+                                <v-btn
+                                  color="error"
+                                  icon="mdi-delete"
+                                  size="small"
+                                  variant="text"
+                                  @click.prevent.stop="removeSubComponent(String(element.partId))"
                                 />
-                              </div>
-                              <v-btn
-                                color="error"
-                                icon="mdi-delete"
-                                size="small"
-                                variant="text"
-                                @click.prevent.stop="removeSubComponent(String(element.partId))"
-                              />
-                              <v-btn
-                                color="primary"
-                                icon="mdi-open-in-app"
-                                size="small"
-                                :to="{
+                                <v-btn
+                                  color="primary"
+                                  icon="mdi-open-in-app"
+                                  size="small"
+                                  :to="{
                                   name: 'viewPart',
                                   params: { id: resolveSubComponentItem(element)?.part._id },
                                 }"
-                                variant="text"
+                                  variant="text"
+                                />
+                              </div>
+                            </template>
+                          </v-list-item>
+                        </v-list>
+                      </template>
+                    </draggable>
+                    <div v-else class="text-body-medium text-medium-emphasis mt-3">
+                      No sub-components added yet.
+                    </div>
+                  </v-expansion-panel-text>
+                </v-expansion-panel>
+                <v-expansion-panel class="sub-components-panel">
+                  <v-expansion-panel-title>
+                    <div class="d-flex align-center ga-2">
+                      <span>Parent Assemblies</span>
+                      <span v-if="parentComponentItems.length" class="expansion-count-badge">
+                        {{ parentComponentItems.length }}
+                      </span>
+                    </div>
+                  </v-expansion-panel-title>
+                  <v-expansion-panel-text>
+                    <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
+                      Save this part first to look up parent assemblies.
+                    </div>
+                    <v-list
+                      v-else-if="parentComponentItems.length"
+                      class="parent-components-list"
+                      lines="two"
+                    >
+                      <v-list-item
+                        v-for="parentItem in parentComponentItems"
+                        :key="parentItem.part._id"
+                        :subtitle="parentItem.part.description"
+                        :title="parentItem.part.part"
+                        :to="{ name: 'viewPart', params: { id: parentItem.part._id } }"
+                      >
+                        <template #prepend>
+                          <div class="d-flex align-center ga-3">
+                            <div class="parent-component-image-wrap mr-2">
+                              <img
+                                v-if="parentItem.part.img"
+                                alt=""
+                                class="parent-component-image"
+                                :src="parentItem.part.img"
+                              />
+                              <MissingImage
+                                v-else
+                                class="parent-component-image parent-component-image--fallback"
                               />
                             </div>
-                          </template>
-                        </v-list-item>
-                      </v-list>
-                    </template>
-                  </draggable>
-                  <div v-else class="text-body-medium text-medium-emphasis mt-3">
-                    No sub-components added yet.
-                  </div>
-                </v-expansion-panel-text>
-              </v-expansion-panel>
-              <v-expansion-panel class="sub-components-panel">
-                <v-expansion-panel-title>
-                  <div class="d-flex align-center ga-2">
-                    <span>Parent Assemblies</span>
-                    <span v-if="parentComponentItems.length" class="expansion-count-badge">
-                      {{ parentComponentItems.length }}
-                    </span>
-                  </div>
-                </v-expansion-panel-title>
-                <v-expansion-panel-text>
-                  <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
-                    Save this part first to look up parent assemblies.
-                  </div>
-                  <v-list
-                    v-else-if="parentComponentItems.length"
-                    class="parent-components-list"
-                    lines="two"
-                  >
-                    <v-list-item
-                      v-for="parentItem in parentComponentItems"
-                      :key="parentItem.part._id"
-                      :subtitle="parentItem.part.description"
-                      :title="parentItem.part.part"
-                      :to="{ name: 'viewPart', params: { id: parentItem.part._id } }"
-                    >
-                      <template #prepend>
-                        <div class="d-flex align-center ga-3">
-                          <div class="parent-component-image-wrap mr-2">
-                            <img
-                              v-if="parentItem.part.img"
-                              alt=""
-                              class="parent-component-image"
-                              :src="parentItem.part.img"
-                            />
-                            <MissingImage
-                              v-else
-                              class="parent-component-image parent-component-image--fallback"
-                            />
                           </div>
-                        </div>
-                      </template>
-                      <template #append>
-                        <div class="d-flex align-center ga-2">
-                          <v-chip
-                            class="parent-component-qty"
-                            color="primary"
-                            size="small"
-                            variant="tonal"
-                          >
-                            Uses {{ parentItem.qty }}
-                          </v-chip>
-                          <v-icon color="primary" icon="mdi-open-in-app" />
-                        </div>
-                      </template>
-                    </v-list-item>
-                  </v-list>
-                  <div v-else class="text-body-medium text-medium-emphasis">
-                    No parent components found for this part.
-                  </div>
-                </v-expansion-panel-text>
-              </v-expansion-panel>
-            </v-expansion-panels>
-          </v-row>
-        </v-window-item>
+                        </template>
+                        <template #append>
+                          <div class="d-flex align-center ga-2">
+                            <v-chip
+                              class="parent-component-qty"
+                              color="primary"
+                              size="small"
+                              variant="tonal"
+                            >
+                              Uses {{ parentItem.qty }}
+                            </v-chip>
+                            <v-icon color="primary" icon="mdi-open-in-app" />
+                          </div>
+                        </template>
+                      </v-list-item>
+                    </v-list>
+                    <div v-else class="text-body-medium text-medium-emphasis">
+                      No parent components found for this part.
+                    </div>
+                  </v-expansion-panel-text>
+                </v-expansion-panel>
+              </v-expansion-panels>
+            </v-row>
+          </v-window-item>
 
-        <v-window-item eager value="material">
-          <PartMaterialDetails
-            :part="part"
-            :sub-components="resolvedSubComponentItems"
-            @update:partMaterialCost="partMaterialCost = $event"
-          />
-        </v-window-item>
+          <v-window-item eager value="material">
+            <PartMaterialDetails
+              :part="part"
+              :sub-components="resolvedSubComponentItems"
+              @update:partMaterialCost="partMaterialCost = $event"
+            />
+          </v-window-item>
 
-        <v-window-item eager value="cost">
-          <PartCostDetails
-            :part="part"
-            :partMaterialCost="partMaterialCost"
-            :sub-components="resolvedSubComponentItems"
-          />
-        </v-window-item>
+          <v-window-item eager value="cost">
+            <PartCostDetails
+              :part="part"
+              :partMaterialCost="partMaterialCost"
+              :sub-components="resolvedSubComponentItems"
+            />
+          </v-window-item>
 
-        <v-window-item value="stock">
-          <v-row no-gutters>
-            <v-col cols="4">
-              <v-text-field
-                v-model.number="part.stock"
-                class="mr-2"
-                label="Stock Qty"
-                min="0"
-                type="number"
-                @keydown="isNumber($event)"
-              >
-                <template #append-inner>
-                  <v-dialog max-width="500">
-                    <template #activator="{ props: activatorProps }">
-                      <v-icon v-bind="activatorProps" icon="mdi-contrast" />
-                    </template>
-                    <template #default="{ isActive }">
-                      <v-card>
-                        <PartsAdjustStockDialog
-                          :part="part"
-                          @close-dialog="isActive.value = false"
-                          @part-updated="applyFetchedPart"
-                        />
-                      </v-card>
-                    </template>
-                  </v-dialog>
-                </template>
-                <template #details>
-                  <div class="stock-value-details mb-1">
-                    <button
-                      class="stock-value-toggle"
-                      type="button"
-                      @click="showStockValue = !showStockValue"
-                    >
-                      {{ showStockValue ? stockValueDisplay : 'Show Value' }}
-                    </button>
-                  </div>
-                </template>
-              </v-text-field>
-            </v-col>
-            <v-col cols="4"> <PartLocationSelect v-model="part.location" /> </v-col>
-            <v-col cols="4">
-              <v-text-field
-                v-model="part.position"
-                class="ml-2"
-                label="Position"
-                @update:model-value="part.position = part.position?.toUpperCase()"
-              >
-                <template #append-inner>
-                  <v-icon icon="mdi-map-marker-outline" @click="gotoLocation" />
-                  <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
-                </template>
-              </v-text-field>
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <PartStockGraph v-if="part._id" :id="part._id" :current-stock="part.stock" />
-          </v-row>
-        </v-window-item>
-
-        <v-window-item value="docs"> <PartDocumentsDetails :part="part" /> </v-window-item>
-        <v-window-item value="images">
-          <PartImagesDetails
-            :draft-images="draftPartImages"
-            :part="part"
-            @draft-images-changed="onDraftImagesChanged"
-            @image-selected="onPartImageSelected"
-          />
-        </v-window-item>
-        <v-window-item value="notes">
-          <PartNotesDetails :part="part" @notes-changed="loadCriticalNotesCount" />
-        </v-window-item>
-        <v-window-item value="jobs">
-          <v-card class="part-jobs-card" variant="outlined">
-            <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-              <span>Job History</span>
-              <div class="d-flex align-center ga-2">
-                <v-btn
-                  color="primary"
-                  :disabled="!canCreateJobFromPart"
-                  prepend-icon="mdi-plus"
-                  @click="openCreateJob"
+          <v-window-item value="stock">
+            <v-row no-gutters>
+              <v-col cols="4">
+                <v-text-field
+                  v-model.number="part.stock"
+                  class="mr-2"
+                  label="Stock Qty"
+                  min="0"
+                  type="number"
+                  @keydown="isNumber($event)"
                 >
-                  Create a new Job with this part
-                </v-btn>
-              </div>
-            </v-card-title>
-            <v-card-text>
-              <div v-if="isAssembly" class="text-body-medium text-medium-emphasis mb-3">
-                Jobs can't be made for an assembly. Make jobs for its sub-components instead.
-              </div>
-              <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
-                Save this part first to view related jobs.
-              </div>
-              <div v-else-if="partJobsLoading" class="d-flex justify-center py-6">
-                <v-progress-circular color="primary" indeterminate />
-              </div>
-              <div v-else-if="partJobsError" class="text-body-medium text-error">
-                {{ partJobsError }}
-              </div>
-              <div v-else-if="!partJobs.length" class="text-body-medium text-medium-emphasis">
-                No jobs found for this part yet.
-              </div>
-              <InfiniteScrollDataTable
-                v-if="partJobs.length"
-                :has-more="partJobsHasMore"
-                :headers="partJobsHeaders"
-                :items="partJobs"
-                :loading="partJobsLoading"
-                :loading-more="partJobsLoadingMore"
-                :min-height="380"
-                @click:row="openPartJobRow"
-                @load-more="loadMorePartJobs"
-              >
-                <template #['item.jobNumber']="{ item }">
-                  <span class="job-number">#{{ item.jobNumber }}</span>
-                </template>
-                <template #['item.customerName']="{ item }">
-                  {{ getJobCustomerName(item) }}
-                </template>
-                <template #['item.status']="{ item }">
-                  <v-chip :color="jobStatusColor(item.status)" size="small">
-                    {{ jobStatusLabel(item.status) }}
-                  </v-chip>
-                </template>
-                <template #['item.dueDate']="{ item }">
-                  {{ formatJobDate(item.dueDate) }}
-                </template>
-                <template #['item.completedOn']="{ item }">
-                  {{ formatJobDate(item.completedOn) }}
-                </template>
-              </InfiniteScrollDataTable>
-            </v-card-text>
-          </v-card>
-        </v-window-item>
-      </v-window>
+                  <template #append-inner>
+                    <v-dialog max-width="500">
+                      <template #activator="{ props: activatorProps }">
+                        <v-icon v-bind="activatorProps" icon="mdi-contrast" />
+                      </template>
+                      <template #default="{ isActive }">
+                        <v-card>
+                          <PartsAdjustStockDialog
+                            :part="part"
+                            @close-dialog="isActive.value = false"
+                            @part-updated="applyFetchedPart"
+                          />
+                        </v-card>
+                      </template>
+                    </v-dialog>
+                  </template>
+                  <template #details>
+                    <div class="stock-value-details mb-1">
+                      <button
+                        class="stock-value-toggle"
+                        type="button"
+                        @click="showStockValue = !showStockValue"
+                      >
+                        {{ showStockValue ? stockValueDisplay : 'Show Value' }}
+                      </button>
+                    </div>
+                  </template>
+                </v-text-field>
+              </v-col>
+              <v-col cols="4"> <PartLocationSelect v-model="part.location" /> </v-col>
+              <v-col cols="4">
+                <v-text-field
+                  v-model="part.position"
+                  class="ml-2"
+                  label="Position"
+                  @update:model-value="part.position = part.position?.toUpperCase()"
+                >
+                  <template #append-inner>
+                    <v-icon icon="mdi-map-marker-outline" @click="gotoLocation" />
+                    <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
+                  </template>
+                </v-text-field>
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
+              <PartStockGraph v-if="part._id" :id="part._id" :current-stock="part.stock" />
+            </v-row>
+          </v-window-item>
+
+          <v-window-item value="docs"> <PartDocumentsDetails :part="part" /> </v-window-item>
+          <v-window-item value="images">
+            <PartImagesDetails
+              :draft-images="draftPartImages"
+              :part="part"
+              @draft-images-changed="onDraftImagesChanged"
+              @image-selected="onPartImageSelected"
+            />
+          </v-window-item>
+          <v-window-item value="notes">
+            <PartNotesDetails :part="part" @notes-changed="loadCriticalNotesCount" />
+          </v-window-item>
+          <v-window-item value="jobs">
+            <v-card class="part-jobs-card" variant="outlined">
+              <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
+                <span>Job History</span>
+                <div class="d-flex align-center ga-2">
+                  <v-btn
+                    color="primary"
+                    :disabled="!canCreateJobFromPart"
+                    prepend-icon="mdi-plus"
+                    @click="openCreateJob"
+                  >
+                    Create a new Job with this part
+                  </v-btn>
+                </div>
+              </v-card-title>
+              <v-card-text>
+                <div v-if="isAssembly" class="text-body-medium text-medium-emphasis mb-3">
+                  Jobs can't be made for an assembly. Make jobs for its sub-components instead.
+                </div>
+                <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
+                  Save this part first to view related jobs.
+                </div>
+                <div v-else-if="partJobsLoading" class="d-flex justify-center py-6">
+                  <v-progress-circular color="primary" indeterminate />
+                </div>
+                <div v-else-if="partJobsError" class="text-body-medium text-error">
+                  {{ partJobsError }}
+                </div>
+                <div v-else-if="!partJobs.length" class="text-body-medium text-medium-emphasis">
+                  No jobs found for this part yet.
+                </div>
+                <InfiniteScrollDataTable
+                  v-if="partJobs.length"
+                  :has-more="partJobsHasMore"
+                  :headers="partJobsHeaders"
+                  :items="partJobs"
+                  :loading="partJobsLoading"
+                  :loading-more="partJobsLoadingMore"
+                  :min-height="380"
+                  @click:row="openPartJobRow"
+                  @load-more="loadMorePartJobs"
+                >
+                  <template #['item.jobNumber']="{ item }">
+                    <span class="job-number">#{{ item.jobNumber }}</span>
+                  </template>
+                  <template #['item.customerName']="{ item }">
+                    {{ getJobCustomerName(item) }}
+                  </template>
+                  <template #['item.status']="{ item }">
+                    <v-chip :color="jobStatusColor(item.status)" size="small">
+                      {{ jobStatusLabel(item.status) }}
+                    </v-chip>
+                  </template>
+                  <template #['item.dueDate']="{ item }">
+                    {{ formatJobDate(item.dueDate) }}
+                  </template>
+                  <template #['item.completedOn']="{ item }">
+                    {{ formatJobDate(item.completedOn) }}
+                  </template>
+                </InfiniteScrollDataTable>
+              </v-card-text>
+            </v-card>
+          </v-window-item>
+        </v-window>
+      </v-card>
     </v-form>
 
     <ImageManagerDialog

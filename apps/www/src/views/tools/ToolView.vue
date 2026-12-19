@@ -108,335 +108,343 @@
       </div>
     </div>
     <v-form ref="form" v-model="valid">
-      <v-window v-model="tab" class="tab-window">
-        <v-window-item value="general">
-          <v-row no-gutters>
-            <v-text-field
-              v-model="tool.description"
-              label="Description"
-              :rules="[rules.required]"
-            />
-          </v-row>
-          <v-row no-gutters>
-            <v-col cols="6">
+      <!-- A card under the tab bar, like the job page, so the fields sit on a panel. -->
+      <v-card>
+        <v-window v-model="tab" class="tab-window pa-4">
+          <v-window-item value="general">
+            <v-row no-gutters>
               <v-text-field
-                v-model="tool.item"
-                class="mr-2"
-                :error-messages="itemUniqueError ? [itemUniqueError] : []"
-                label="Product Number"
-                :loading="checkingItemUnique"
-                :rules="[rules.required, rules.uniqueItem]"
-                @blur="checkItemUnique"
-              >
-                <template #append-inner>
-                  <v-icon icon="mdi-barcode" />
-                  <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
-                  <v-icon class="ml-2" icon="mdi-content-copy" @click="copyItem(tool.item)" />
-                </template>
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-combobox
-                v-model="barcodeEntries"
-                chips
-                class="barcode-combobox ml-2"
-                closable-chips
-                :error-messages="barcodeUniqueError ? [barcodeUniqueError] : []"
-                label="Barcodes"
-                :loading="checkingBarcodeUnique"
-                multiple
-                :rules="[rules.barcodeEntries, rules.uniqueBarcodes]"
-                @blur="checkBarcodeUnique"
-              >
-                <template #append-inner>
-                  <v-icon icon="mdi-barcode" />
-                  <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
-                  <v-icon
-                    class="ml-2"
-                    icon="mdi-content-copy"
-                    @click="copyItem(barcodeEntries.join('\n'))"
-                  />
-                </template>
-              </v-combobox>
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <v-col cols="6"> <VendorSelect v-model="tool.vendor" class="mr-2" /> </v-col>
-            <v-col cols="6">
-              <v-select
-                v-model="tool.coating"
-                class="ml-2"
-                clearable
-                :items="coatings"
-                label="Coating"
+                v-model="tool.description"
+                label="Description"
+                :rules="[rules.required]"
               />
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <v-text-field
-              v-model="tool.productLink"
-              append-inner-icon="mdi-link"
-              label="Product Page Link"
-            />
-          </v-row>
-          <v-row no-gutters>
-            <v-text-field
-              v-model="tool.techDataLink"
-              append-inner-icon="mdi-link"
-              label="Speed & Feeds Link"
-            />
-          </v-row>
-          <v-row no-gutters>
-            <v-col cols="12">
-              <div class="d-flex align-center justify-space-between flex-wrap ga-3 py-2">
-                <div>
-                  <div class="text-title-small">Tool Image</div>
-                  <div class="text-body-medium text-medium-emphasis">
-                    {{
-                      tool.img
-                        ? 'Manage the current tool image.'
-                        : 'Add a single image for this tool.'
-                    }}
+            </v-row>
+            <v-row no-gutters>
+              <v-col cols="6">
+                <v-text-field
+                  v-model="tool.item"
+                  class="mr-2"
+                  :error-messages="itemUniqueError ? [itemUniqueError] : []"
+                  label="Product Number"
+                  :loading="checkingItemUnique"
+                  :rules="[rules.required, rules.uniqueItem]"
+                  @blur="checkItemUnique"
+                >
+                  <template #append-inner>
+                    <v-icon icon="mdi-barcode" />
+                    <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
+                    <v-icon class="ml-2" icon="mdi-content-copy" @click="copyItem(tool.item)" />
+                  </template>
+                </v-text-field>
+              </v-col>
+              <v-col cols="6">
+                <v-combobox
+                  v-model="barcodeEntries"
+                  chips
+                  class="barcode-combobox ml-2"
+                  closable-chips
+                  :error-messages="barcodeUniqueError ? [barcodeUniqueError] : []"
+                  label="Barcodes"
+                  :loading="checkingBarcodeUnique"
+                  multiple
+                  :rules="[rules.barcodeEntries, rules.uniqueBarcodes]"
+                  @blur="checkBarcodeUnique"
+                >
+                  <template #append-inner>
+                    <v-icon icon="mdi-barcode" />
+                    <v-icon class="ml-2" icon="mdi-printer-outline" @click="requestPrintItem" />
+                    <v-icon
+                      class="ml-2"
+                      icon="mdi-content-copy"
+                      @click="copyItem(barcodeEntries.join('\n'))"
+                    />
+                  </template>
+                </v-combobox>
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
+              <v-col cols="6"> <VendorSelect v-model="tool.vendor" class="mr-2" /> </v-col>
+              <v-col cols="6">
+                <v-select
+                  v-model="tool.coating"
+                  class="ml-2"
+                  clearable
+                  :items="coatings"
+                  label="Coating"
+                />
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
+              <v-text-field
+                v-model="tool.productLink"
+                append-inner-icon="mdi-link"
+                label="Product Page Link"
+              />
+            </v-row>
+            <v-row no-gutters>
+              <v-text-field
+                v-model="tool.techDataLink"
+                append-inner-icon="mdi-link"
+                label="Speed & Feeds Link"
+              />
+            </v-row>
+            <v-row no-gutters>
+              <v-col cols="12">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-3 py-2">
+                  <div>
+                    <div class="text-title-small">Tool Image</div>
+                    <div class="text-body-medium text-medium-emphasis">
+                      {{
+                        tool.img
+                          ? 'Manage the current tool image.'
+                          : 'Add a single image for this tool.'
+                      }}
+                    </div>
+                  </div>
+                  <div class="d-flex align-center ga-2">
+                    <v-btn
+                      color="primary"
+                      prepend-icon="mdi-image-edit-outline"
+                      variant="elevated"
+                      @click="imageManagerVisible = true"
+                    >
+                      {{ tool.img ? 'Edit Image' : 'Add Image' }}
+                    </v-btn>
+                    <v-btn
+                      v-if="tool.img"
+                      color="error"
+                      :loading="removingImage"
+                      prepend-icon="mdi-image-remove-outline"
+                      variant="outlined"
+                      @click="deleteImageConfirmVisible = true"
+                    >
+                      Remove Image
+                    </v-btn>
                   </div>
                 </div>
-                <div class="d-flex align-center ga-2">
-                  <v-btn
-                    color="primary"
-                    prepend-icon="mdi-image-edit-outline"
-                    variant="elevated"
-                    @click="imageManagerVisible = true"
-                  >
-                    {{ tool.img ? 'Edit Image' : 'Add Image' }}
-                  </v-btn>
-                  <v-btn
-                    v-if="tool.img"
-                    color="error"
-                    :loading="removingImage"
-                    prepend-icon="mdi-image-remove-outline"
-                    variant="outlined"
-                    @click="deleteImageConfirmVisible = true"
-                  >
-                    Remove Image
-                  </v-btn>
+                <div v-if="!tool._id" class="text-body-medium text-medium-emphasis pt-2">
+                  Images stay staged while you are creating the tool. Saving the tool will attach
+                  the current image.
                 </div>
-              </div>
-              <div v-if="!tool._id" class="text-body-medium text-medium-emphasis pt-2">
-                Images stay staged while you are creating the tool. Saving the tool will attach the
-                current image.
-              </div>
-            </v-col>
-          </v-row>
-        </v-window-item>
+              </v-col>
+            </v-row>
+          </v-window-item>
 
-        <v-window-item value="stock">
-          <v-row align="center" class="mb-4" no-gutters>
-            <v-dialog v-model="manualOrderDialog" max-width="500">
-              <template #activator="{ props: activatorProps }">
-                <v-btn
-                  v-bind="activatorProps"
-                  color="accent"
-                  density="comfortable"
-                  :disabled="!manualOrderEnabled"
-                  elevation="2"
-                  prepend-icon="mdi-cart-arrow-down"
-                  title="Add to the reorder report until stock is received"
-                  variant="tonal"
-                >
-                  Manual order
-                </v-btn>
-              </template>
-
-              <template #default>
-                <v-card>
-                  <v-card-title>Manual Order</v-card-title>
-                  <v-card-text>
-                    <div>
-                      How many would you like to order? The tool will show on the reorder report and
-                      in the tooling email until stock is received.
-                    </div>
-                    <v-text-field
-                      v-model.number="manualOrderAmount"
-                      class="mt-4"
-                      hide-details
-                      label="Amount"
-                      min="1"
-                      type="number"
-                      @keydown="isNumber"
-                      @keydown.enter="addManualOrder"
-                    />
-                  </v-card-text>
-                  <v-card-actions>
-                    <v-spacer />
-                    <v-btn
-                      color="success"
-                      :disabled="!isValidManualOrderAmount"
-                      :loading="manualOrderSaving"
-                      variant="elevated"
-                      @click="addManualOrder"
-                    >
-                      Order
-                    </v-btn>
-                    <v-btn color="red" variant="elevated" @click="closeManualOrderDialog">
-                      Cancel
-                    </v-btn>
-                  </v-card-actions>
-                </v-card>
-              </template>
-            </v-dialog>
-            <v-chip
-              v-if="tool.manualOrderQty"
-              class="ml-3"
-              closable
-              color="accent"
-              density="comfortable"
-              title="Remove the manual order"
-              @click:close="cancelManualOrder"
-            >
-              Manual Order: {{ tool.manualOrderQty }}
-            </v-chip>
-            <v-switch
-              v-model="tool.autoReorder"
-              class="ml-6"
-              color="accent"
-              density="compact"
-              hide-details
-              label="Auto Reorder"
-            />
-            <v-checkbox
-              v-model="tool.onOrder"
-              class="ml-3"
-              color="accent"
-              density="compact"
-              hide-details
-              :label="formattedOrderedOn"
-              @click="tool.orderedOn = undefined"
-            />
-          </v-row>
-
-          <v-row no-gutters>
-            <v-col cols="3">
-              <v-text-field
-                v-model.number="tool.stock"
-                class="mr-2"
-                label="Stock Qty"
-                min="0"
-                type="number"
-                @keydown="isNumber($event)"
-              />
-            </v-col>
-            <v-col cols="3"> <SupplierSelect v-model="tool.supplier" class="mr-2" /> </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model="tool.orderLink"
-                append-inner-icon="mdi-link"
-                class="ml-2"
-                label="Order Link"
-              />
-            </v-col>
-          </v-row>
-          <v-row no-gutters>
-            <v-col cols="3"> <ToolLocationSelect v-model="tool.location" /> </v-col>
-            <v-col cols="3">
-              <v-text-field
-                v-model="tool.position"
-                class="mr-2"
-                label="Position"
-                @update:model-value="tool.position = tool.position?.toUpperCase()"
-              >
-                <template #append-inner>
-                  <v-icon icon="mdi-map-marker-outline" @click="gotoLocation" />
-                  <v-icon class="ml-2" icon="mdi-printer-outline" @click="printLocation" />
+          <v-window-item value="stock">
+            <v-row align="center" class="mb-4" no-gutters>
+              <v-dialog v-model="manualOrderDialog" max-width="500">
+                <template #activator="{ props: activatorProps }">
+                  <v-btn
+                    v-bind="activatorProps"
+                    color="accent"
+                    density="comfortable"
+                    :disabled="!manualOrderEnabled"
+                    elevation="2"
+                    prepend-icon="mdi-cart-arrow-down"
+                    title="Add to the reorder report until stock is received"
+                    variant="tonal"
+                  >
+                    Manual order
+                  </v-btn>
                 </template>
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-row no-gutters>
-                <v-col cols="4">
-                  <CurrencyInput v-model="tool.cost" class="ml-2" label="Cost" />
-                </v-col>
-                <v-col cols="4">
-                  <v-text-field
-                    v-model.number="tool.reorderQty"
-                    class="mx-2"
-                    label="Reorder Qty"
-                    min="0"
-                    type="number"
-                    @keydown="isNumber($event)"
-                  />
-                </v-col>
-                <v-col cols="4">
-                  <v-text-field
-                    v-model.number="tool.reorderThreshold"
-                    label="Min Stock Qty"
-                    min="0"
-                    type="number"
-                    @keydown="isNumber($event)"
-                  />
-                </v-col>
-              </v-row>
-            </v-col>
-          </v-row>
-          <v-row no-gutters> <v-col cols="12"> </v-col> </v-row>
-          <ToolStockGraph
-            v-if="tool._id"
-            :id="tool._id"
-            :current-cost="tool.cost"
-            :current-stock="tool.stock"
-            :reorder-threshold="tool.reorderThreshold"
-          />
-        </v-window-item>
 
-        <v-window-item value="tech">
-          <v-row>
-            <v-col col="3">
-              <v-autocomplete v-model="tool.toolType" clearable :items="types" label="Tool Type" />
-            </v-col>
-            <v-col cols="3">
-              <v-text-field
-                v-model.number="tool.flutes"
-                :label="fluteText"
-                min="0"
-                type="number"
-                @keydown="isNumber($event)"
+                <template #default>
+                  <v-card>
+                    <v-card-title>Manual Order</v-card-title>
+                    <v-card-text>
+                      <div>
+                        How many would you like to order? The tool will show on the reorder report
+                        and in the tooling email until stock is received.
+                      </div>
+                      <v-text-field
+                        v-model.number="manualOrderAmount"
+                        class="mt-4"
+                        hide-details
+                        label="Amount"
+                        min="1"
+                        type="number"
+                        @keydown="isNumber"
+                        @keydown.enter="addManualOrder"
+                      />
+                    </v-card-text>
+                    <v-card-actions>
+                      <v-spacer />
+                      <v-btn
+                        color="success"
+                        :disabled="!isValidManualOrderAmount"
+                        :loading="manualOrderSaving"
+                        variant="elevated"
+                        @click="addManualOrder"
+                      >
+                        Order
+                      </v-btn>
+                      <v-btn color="red" variant="elevated" @click="closeManualOrderDialog">
+                        Cancel
+                      </v-btn>
+                    </v-card-actions>
+                  </v-card>
+                </template>
+              </v-dialog>
+              <v-chip
+                v-if="tool.manualOrderQty"
+                class="ml-3"
+                closable
+                color="accent"
+                density="comfortable"
+                title="Remove the manual order"
+                @click:close="cancelManualOrder"
+              >
+                Manual Order: {{ tool.manualOrderQty }}
+              </v-chip>
+              <v-switch
+                v-model="tool.autoReorder"
+                class="ml-6"
+                color="accent"
+                density="compact"
+                hide-details
+                label="Auto Reorder"
               />
-            </v-col>
-            <v-col cols="3">
-              <v-text-field
-                v-if="showMillingOpts"
-                v-model="cuttingDiaInput"
-                inputmode="decimal"
-                label="Cutting Dia"
-                min="0"
-                type="text"
-                @blur="normalizeDecimalField('cuttingDia')"
-                @keydown="isNumber($event)"
-                @update:model-value="updateDecimalField('cuttingDia', $event)"
+              <v-checkbox
+                v-model="tool.onOrder"
+                class="ml-3"
+                color="accent"
+                density="compact"
+                hide-details
+                :label="formattedOrderedOn"
+                @click="tool.orderedOn = undefined"
               />
-            </v-col>
-            <v-col cols="3">
-              <v-text-field
-                v-if="showMillingOpts"
-                v-model="fluteLengthInput"
-                inputmode="decimal"
-                label="Flute Length"
-                min="0"
-                type="text"
-                @blur="normalizeDecimalField('fluteLength')"
-                @keydown="isNumber($event)"
-                @update:model-value="updateDecimalField('fluteLength', $event)"
-              />
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col cols="12">
-              <IsoMaterialSelector v-model="tool.isoMaterials" />
-              <div class="text-body-small text-medium-emphasis pt-2">
-                Click each ISO group to cycle through Off, Acceptable, and Recommended.
-              </div>
-            </v-col>
-          </v-row>
-        </v-window-item>
-      </v-window>
+            </v-row>
+
+            <v-row no-gutters>
+              <v-col cols="3">
+                <v-text-field
+                  v-model.number="tool.stock"
+                  class="mr-2"
+                  label="Stock Qty"
+                  min="0"
+                  type="number"
+                  @keydown="isNumber($event)"
+                />
+              </v-col>
+              <v-col cols="3"> <SupplierSelect v-model="tool.supplier" class="mr-2" /> </v-col>
+              <v-col cols="6">
+                <v-text-field
+                  v-model="tool.orderLink"
+                  append-inner-icon="mdi-link"
+                  class="ml-2"
+                  label="Order Link"
+                />
+              </v-col>
+            </v-row>
+            <v-row no-gutters>
+              <v-col cols="3"> <ToolLocationSelect v-model="tool.location" /> </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model="tool.position"
+                  class="mr-2"
+                  label="Position"
+                  @update:model-value="tool.position = tool.position?.toUpperCase()"
+                >
+                  <template #append-inner>
+                    <v-icon icon="mdi-map-marker-outline" @click="gotoLocation" />
+                    <v-icon class="ml-2" icon="mdi-printer-outline" @click="printLocation" />
+                  </template>
+                </v-text-field>
+              </v-col>
+              <v-col cols="6">
+                <v-row no-gutters>
+                  <v-col cols="4">
+                    <CurrencyInput v-model="tool.cost" class="ml-2" label="Cost" />
+                  </v-col>
+                  <v-col cols="4">
+                    <v-text-field
+                      v-model.number="tool.reorderQty"
+                      class="mx-2"
+                      label="Reorder Qty"
+                      min="0"
+                      type="number"
+                      @keydown="isNumber($event)"
+                    />
+                  </v-col>
+                  <v-col cols="4">
+                    <v-text-field
+                      v-model.number="tool.reorderThreshold"
+                      label="Min Stock Qty"
+                      min="0"
+                      type="number"
+                      @keydown="isNumber($event)"
+                    />
+                  </v-col>
+                </v-row>
+              </v-col>
+            </v-row>
+            <v-row no-gutters> <v-col cols="12"> </v-col> </v-row>
+            <ToolStockGraph
+              v-if="tool._id"
+              :id="tool._id"
+              :current-cost="tool.cost"
+              :current-stock="tool.stock"
+              :reorder-threshold="tool.reorderThreshold"
+            />
+          </v-window-item>
+
+          <v-window-item value="tech">
+            <v-row>
+              <v-col col="3">
+                <v-autocomplete
+                  v-model="tool.toolType"
+                  clearable
+                  :items="types"
+                  label="Tool Type"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model.number="tool.flutes"
+                  :label="fluteText"
+                  min="0"
+                  type="number"
+                  @keydown="isNumber($event)"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-if="showMillingOpts"
+                  v-model="cuttingDiaInput"
+                  inputmode="decimal"
+                  label="Cutting Dia"
+                  min="0"
+                  type="text"
+                  @blur="normalizeDecimalField('cuttingDia')"
+                  @keydown="isNumber($event)"
+                  @update:model-value="updateDecimalField('cuttingDia', $event)"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-if="showMillingOpts"
+                  v-model="fluteLengthInput"
+                  inputmode="decimal"
+                  label="Flute Length"
+                  min="0"
+                  type="text"
+                  @blur="normalizeDecimalField('fluteLength')"
+                  @keydown="isNumber($event)"
+                  @update:model-value="updateDecimalField('fluteLength', $event)"
+                />
+              </v-col>
+            </v-row>
+            <v-row>
+              <v-col cols="12">
+                <IsoMaterialSelector v-model="tool.isoMaterials" />
+                <div class="text-body-small text-medium-emphasis pt-2">
+                  Click each ISO group to cycle through Off, Acceptable, and Recommended.
+                </div>
+              </v-col>
+            </v-row>
+          </v-window-item>
+        </v-window>
+      </v-card>
     </v-form>
     <ImageManagerDialog
       v-model="imageManagerVisible"
