@@ -6,6 +6,9 @@ import { formatCycle } from '@/plugins/utils';
  * Turns an audit's before/after records into plain "what changed" rows:
  * only fields that really changed, by readable names, with linked records
  * shown by name instead of database id.
+ *
+ * Keep the tables below in step with the database: when an audited record gains
+ * or renames a field, give it a name here (see CLAUDE.md at the repo root).
  */
 
 export type AuditDiffState = 'changed' | 'added' | 'removed';
