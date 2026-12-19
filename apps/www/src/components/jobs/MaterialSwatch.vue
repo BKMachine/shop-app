@@ -7,7 +7,7 @@
     density="comfortable"
     :prepend-icon="state.icon"
     :ripple="false"
-    size="small"
+    :size="size"
     :title="tooltip"
     :variant="state.variant"
   >
@@ -19,10 +19,15 @@
 import { computed } from 'vue';
 import { parseJobDateValue } from '@/lib/job_dates';
 
-const props = defineProps<{
-  ordered?: string | Date | null;
-  onHand?: string | Date | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    ordered?: string | Date | null;
+    onHand?: string | Date | null;
+    /** Small in table rows; the job header matches its other chips. */
+    size?: 'small' | 'default';
+  }>(),
+  { ordered: null, onHand: null, size: 'small' },
+);
 
 const orderedDate = computed(() => parseJobDateValue(props.ordered));
 const onHandDate = computed(() => parseJobDateValue(props.onHand));

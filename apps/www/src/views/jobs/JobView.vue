@@ -25,7 +25,11 @@
               {{ priorityLabel }}
               Priority
             </v-chip>
-            <MaterialSwatch :on-hand="draft.materialOnHandOn" :ordered="draft.materialOrderedOn" />
+            <MaterialSwatch
+              :on-hand="draft.materialOnHandOn"
+              :ordered="draft.materialOrderedOn"
+              size="default"
+            />
           </div>
           <div class="job-header-grid__chip-row">
             <v-chip density="comfortable" variant="outlined"> Qty {{ normalizedQty }} </v-chip>
