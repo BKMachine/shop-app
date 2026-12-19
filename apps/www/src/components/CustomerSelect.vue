@@ -105,12 +105,19 @@ onMounted(() => {
   margin-right: 8px;
 }
 
+/* White plate behind the logo in both themes, like the Settings tiles, so transparent logos with
+   dark art stay visible in dark mode. On the image, not the frame, so the no-logo icon keeps the
+   field's background. */
 .customer-logo {
   display: block;
+  box-sizing: border-box;
   max-width: 100%;
   max-height: 100%;
   width: auto;
   height: auto;
+  padding: 2px;
+  border-radius: 4px;
+  background: #ffffff;
 }
 
 .customer-logo-fallback {

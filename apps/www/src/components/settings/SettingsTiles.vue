@@ -47,9 +47,14 @@ defineEmits(['create', 'edit']);
 .tile--colored {
   border: 3px solid var(--tile-color);
 }
+/* A white plate behind the logo, in both themes, so transparent logos with dark art or grey
+   text stay visible on the dark tiles (same idea as .image-tile for product photos). */
 .logo {
   width: 100px;
   height: 100px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #ffffff;
 }
 .tile-badge {
   position: absolute;
