@@ -75,8 +75,24 @@
     </div>
 
     <div v-if="metric === 'value' && notices.length" class="parts-ran__notices">
+      <!-- The warnings can be folded away; the count stays so they aren't forgotten. -->
+      <div class="parts-ran__notices-bar">
+        <v-icon color="warning" icon="mdi-alert-outline" size="18" />
+        <span class="text-body-medium">
+          {{ notices.length }} {{ notices.length === 1 ? 'warning' : 'warnings' }}
+          {{ noticesHidden ? ' hidden' : '' }}
+        </span>
+        <v-btn
+          :prepend-icon="noticesHidden ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+          size="small"
+          variant="text"
+          @click="noticesHidden = !noticesHidden"
+        >
+          {{ noticesHidden ? 'Show' : 'Hide' }}
+        </v-btn>
+      </div>
       <v-alert
-        v-for="notice in notices"
+        v-for="notice in noticesHidden ? [] : notices"
         :key="notice.key"
         density="compact"
         :icon="notice.icon"
@@ -370,6 +386,12 @@ const loadError = ref('');
 const hiddenDepartments = ref<Set<string>>(new Set());
 const selectedDay = ref<string | null>(null);
 const machineView = ref<'chart' | 'table'>('chart');
+// Remembered on this device, so someone who has read the warnings can keep them folded away.
+const NOTICES_HIDDEN_STORAGE_KEY = 'parts-ran-notices-hidden';
+const noticesHidden = ref(window.localStorage.getItem(NOTICES_HIDDEN_STORAGE_KEY) === 'true');
+watch(noticesHidden, (hidden) => {
+  window.localStorage.setItem(NOTICES_HIDDEN_STORAGE_KEY, String(hidden));
+});
 // The days the rows are for, set when they arrive so the charts never mix ranges.
 const loadedRange = ref<{ from: string; to: string }>({ from: today.value, to: today.value });
 
@@ -1016,6 +1038,12 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   display: grid;
   gap: 8px;
   padding: 8px 16px;
+}
+
+.parts-ran__notices-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Outranks Vuetify's own cell padding. */
