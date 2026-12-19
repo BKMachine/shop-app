@@ -452,7 +452,6 @@ declare global {
     partDescription?: string | null;
     partImage?: string | null;
     partHasIncompleteData?: boolean;
-    partHourlyRate?: number | null;
     partSummary: string;
     /** The job booked on this machine for today on the schedule, if any. */
     scheduledJobId?: string | null;

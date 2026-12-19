@@ -1,12 +1,5 @@
 <template>
   <div class="container">
-    <header v-if="isAdmin" class="status-header">
-      <span class="status-header__label">Accruing</span>
-      <strong class="status-header__value">{{ formatHourlyRate(accruingHourlyRate) }}/hr</strong>
-      <span v-if="incompleteGreenMachineCount" class="status-header__incomplete">
-        Missing data: {{ incompleteGreenMachineCount }}
-      </span>
-    </header>
     <draggable
       v-model="visibleTiles"
       class="inner-container"
@@ -191,7 +184,6 @@ import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import { spindleTone } from '@/lib/spindle_tone';
 import api, { statusApi } from '@/plugins/axios';
 import { socket as appSocket } from '@/plugins/socket';
-import { isAdmin } from '@/state/device';
 
 const MACHINE_ORDER_STORAGE_KEY = 'status-machine-order';
 const INCLUDED_DEPARTMENTS_STORAGE_KEY = 'status-included-departments';
@@ -207,7 +199,6 @@ type MachineDashboardMetadata = Pick<
   | 'partNumber'
   | 'partDescription'
   | 'partHasIncompleteData'
-  | 'partHourlyRate'
   | 'partSummary'
   | 'scheduleMismatch'
   | 'scheduledJobNumber'
@@ -255,35 +246,6 @@ const areAllDepartmentsIncluded = computed(() => {
 
 const hasMachineMissingDepartment = computed(() => {
   return tiles.value.some((tile) => !isBlankTile(tile) && !tile.departmentId);
-});
-
-const accruingHourlyRate = computed(() => {
-  const countedPartIds = new Set<string>();
-
-  return tiles.value.reduce((total, tile) => {
-    if (isBlankTile(tile) || tile.status !== 'green' || tile.partHasIncompleteData) {
-      return total;
-    }
-
-    const partId = tile.partId?.trim();
-    if (!partId || countedPartIds.has(partId)) {
-      return total;
-    }
-
-    const hourlyRate = Number(tile.partHourlyRate);
-    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) {
-      return total;
-    }
-
-    countedPartIds.add(partId);
-    return total + hourlyRate;
-  }, 0);
-});
-
-const incompleteGreenMachineCount = computed(() => {
-  return tiles.value.filter(
-    (tile) => !isBlankTile(tile) && tile.status === 'green' && tile.partHasIncompleteData,
-  ).length;
 });
 
 const visibleDepartmentPerformance = computed(() => {
@@ -455,7 +417,6 @@ async function fetchMachineDashboardMetadata() {
         partNumber: machine.partNumber ?? null,
         partDescription: machine.partDescription ?? null,
         partHasIncompleteData: machine.partHasIncompleteData ?? false,
-        partHourlyRate: machine.partHourlyRate ?? null,
         partSummary: machine.partSummary,
         scheduleMismatch: machine.scheduleMismatch ?? false,
         scheduledJobNumber: machine.scheduledJobNumber ?? null,
@@ -681,10 +642,6 @@ function formatDepartmentPercent(value: number): string {
   return `${Math.round(value)}%`;
 }
 
-function formatHourlyRate(value: number): string {
-  return `$${value.toFixed(2)}`;
-}
-
 function getDepartmentPerformanceTone(value: number) {
   return spindleTone(value);
 }
@@ -725,39 +682,6 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   box-sizing: border-box;
   height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
   padding: 20px;
-}
-
-.status-header {
-  align-items: baseline;
-  display: flex;
-  font-variant-numeric: tabular-nums;
-  margin: 0 0 10px;
-  gap: 8px;
-}
-
-.status-header__label {
-  color: rgba(var(--v-theme-on-surface), 0.55);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.status-header__value {
-  color: rgba(var(--v-theme-on-surface), 0.87);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.status-header__incomplete {
-  color: #8a6d1d;
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-
-.v-theme--dark .status-header__incomplete {
-  color: #e6c35c;
 }
 
 .inner-container {
@@ -817,13 +741,6 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   background-color: rgba(var(--v-theme-on-surface), 0.06);
   border-color: rgba(var(--v-theme-error), 0.4);
   opacity: 1;
-}
-
-.blank-tile__label {
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .blank-tile__delete {
@@ -898,9 +815,6 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 
 .department-performance__item--total {
   flex-basis: 95px;
-}
-
-.department-performance__item--total {
   gap: 6px;
 }
 
