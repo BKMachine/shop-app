@@ -53,9 +53,6 @@
         <v-tab value="shipments"> Shipments </v-tab>
       </v-tabs>
       <div class="tab-bar__actions job-header__actions">
-        <v-btn v-if="showDelete" color="error" variant="text" @click="deleteConfirm = true">
-          Delete
-        </v-btn>
         <v-btn
           v-if="!isCreateRoute"
           :loading="travelerLoading"
@@ -66,17 +63,51 @@
           Traveler
         </v-btn>
         <v-btn
-          class="mr-2"
-          color="green"
-          density="comfortable"
-          :disabled="!canSaveJob"
-          :loading="saving"
-          prepend-icon="mdi-content-save-outline"
-          variant="elevated"
-          @click="saveJob"
+          v-if="!isCreateRoute"
+          :disabled="!draft.part"
+          prepend-icon="mdi-open-in-app"
+          variant="text"
+          @click="openJobPart"
         >
-          {{ isCreateRoute ? 'Create' : 'Save' }}
+          Open Part
         </v-btn>
+        <v-tooltip :disabled="!saveBlockedReason" location="bottom" :text="saveBlockedReason">
+          <template #activator="{ props: saveTooltipProps }">
+            <span v-bind="saveTooltipProps" :class="{ 'mr-2': !showDelete }">
+              <v-btn
+                color="green"
+                density="comfortable"
+                :disabled="!canSaveJob"
+                :loading="saving"
+                prepend-icon="mdi-content-save-outline"
+                variant="elevated"
+                @click="saveJob"
+              >
+                {{ isCreateRoute ? 'Create' : 'Save' }}
+              </v-btn>
+            </span>
+          </template>
+        </v-tooltip>
+        <v-menu v-if="showDelete" location="bottom end">
+          <template #activator="{ props: moreMenuProps }">
+            <v-btn
+              v-bind="moreMenuProps"
+              aria-label="More job actions"
+              class="mx-1"
+              icon="mdi-dots-vertical"
+              size="small"
+              variant="text"
+            />
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              base-color="error"
+              prepend-icon="mdi-delete-outline"
+              title="Delete Job"
+              @click="deleteConfirm = true"
+            />
+          </v-list>
+        </v-menu>
       </div>
     </div>
 
@@ -1044,6 +1075,10 @@ const shouldPromptCloseAfterShipmentSave = computed(
     draft.value.status !== 'closed',
 );
 const canSaveJob = computed(() => draftIsAltered.value && !saveValidationError.value);
+// Says why Save is greyed out when there are changes that can't be saved yet.
+const saveBlockedReason = computed(() =>
+  draftIsAltered.value ? saveValidationError.value || '' : '',
+);
 const productionTasks = computed(() => job.value?.productionTasks ?? []);
 const jobSummaryDetails = computed(() => {
   if (!job.value) return '';
@@ -1903,6 +1938,11 @@ function updateShipmentRecord(index: number, changes: Partial<JobShipmentRecordD
       currentIndex === index ? { ...entry, ...changes } : entry,
     ),
   };
+}
+
+function openJobPart() {
+  if (!draft.value.part) return;
+  void router.push({ name: 'viewPart', params: { id: draft.value.part } });
 }
 
 function formatRelativeDateLabel(value: string) {
