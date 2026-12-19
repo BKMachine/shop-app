@@ -1080,7 +1080,14 @@ const jobOpsEndOffset = computed(() => {
 
 /* ---------- Job list ---------- */
 
-const backlogOpen = ref(window.localStorage.getItem(BACKLOG_STORAGE_KEY) !== 'false');
+/**
+ * On a phone the job list covers the chart, so it starts closed there (the Jobs button opens it);
+ * wider screens keep the last choice. Matches the 700px layout breakpoint below.
+ */
+const backlogOpen = ref(
+  !window.matchMedia('(max-width: 700px)').matches &&
+    window.localStorage.getItem(BACKLOG_STORAGE_KEY) !== 'false',
+);
 const backlogJobs = ref<ScheduleEntryJob[]>([]);
 /** Each open job's part routing, for estimating how long a booking runs. */
 const routingByJob = ref(new Map<string, RoutingOperation[]>());
@@ -2454,6 +2461,16 @@ onBeforeUnmount(() => {
 @media (max-width: 700px) {
   .schedule-view {
     --schedule-label-width: 104px;
+  }
+
+  /* The date range drops under the arrows instead of running off the edge. */
+  .schedule-toolbar__group {
+    flex-wrap: wrap;
+  }
+
+  .schedule-toolbar__range {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 
   .schedule-backlog {
