@@ -47,7 +47,7 @@
     </div>
 
     <div class="tab-bar mb-4">
-      <v-tabs v-model="tab" bg-color="#555555" class="tab-bar__tabs" color="yellow" show-arrows>
+      <v-tabs v-model="tab" class="tab-bar__tabs" color="primary" show-arrows>
         <v-tab value="general"> General </v-tab>
         <v-tab value="production"> Production </v-tab>
         <v-tab value="shipments"> Shipments </v-tab>

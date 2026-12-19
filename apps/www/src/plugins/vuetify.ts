@@ -18,7 +18,8 @@ export default createVuetify({
     themes: {
       light: {
         colors: {
-          background: '#fffdf8',
+          // A shade darker than surface, so cards stand out from the page without needing borders.
+          background: '#f4f1ea',
           surface: '#fffdf8',
           primary: '#1867c0',
           secondary: '#598392',

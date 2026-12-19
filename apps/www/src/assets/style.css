@@ -87,8 +87,15 @@ body,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  background: #555555;
-  color: #fff;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+}
+
+/* A step lighter than the dark cards, so the bar reads as its own panel. */
+.v-theme--dark .tab-bar {
+  background: #232e38;
 }
 
 .tab-bar__tabs {

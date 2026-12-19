@@ -92,7 +92,7 @@
     </teleport>
 
     <div class="tab-bar mb-4">
-      <v-tabs v-model="tab" bg-color="#555555" class="tab-bar__tabs" color="yellow" show-arrows>
+      <v-tabs v-model="tab" class="tab-bar__tabs" color="primary" show-arrows>
         <v-tab value="general"> General </v-tab>
         <v-tab value="material"> Material </v-tab>
         <v-tab value="cost"> Cost </v-tab>
@@ -106,7 +106,6 @@
         <v-btn
           v-if="canOpenPartFiles"
           class="mr-2"
-          color="white"
           density="comfortable"
           prepend-icon="mdi-folder-open-outline"
           variant="tonal"
@@ -117,7 +116,6 @@
         <v-btn
           v-if="part.productLink"
           class="mr-2"
-          color="white"
           density="comfortable"
           prepend-icon="mdi-open-in-new"
           variant="tonal"
