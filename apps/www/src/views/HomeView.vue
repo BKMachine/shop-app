@@ -262,6 +262,7 @@
                           <span class="machine-card__meta-label">Due</span>
                           <JobDueChip
                             v-if="item.machine.dueDate"
+                            compact
                             :due-date="item.machine.dueDate"
                             size="small"
                           />
@@ -1177,6 +1178,8 @@ watch(includedDepartmentKeys, (value) => {
 }
 
 .machine-card__meta-block--due {
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
   align-items: flex-end;
 }

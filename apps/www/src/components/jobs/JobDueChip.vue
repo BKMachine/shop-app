@@ -7,7 +7,7 @@
     :title="title"
     variant="tonal"
   >
-    <slot>{{ formatRelativeDate(dueDate) }}</slot>
+    <slot>{{ label }}</slot>
   </v-chip>
 </template>
 
@@ -19,9 +19,17 @@ const props = defineProps<{
   dueDate: string | Date | null | undefined;
   /** Closed jobs aren't asked to update their due date. */
   closed?: boolean;
+  /** Short stale text ("109d ago") so the chip and its icon fit a narrow card. */
+  compact?: boolean;
 }>();
 
 const showsStale = computed(() => !props.closed && isStaleDueDate(props.dueDate));
+
+const label = computed(() => {
+  const text = formatRelativeDate(props.dueDate);
+  if (!props.compact || !showsStale.value) return text;
+  return text.replace(/ days? ago$/, 'd ago');
+});
 
 const title = computed(() =>
   showsStale.value
