@@ -106,10 +106,10 @@
         <v-btn
           v-if="canOpenPartFiles"
           class="mr-2"
-          color="purple-lighten-2"
+          color="white"
           density="comfortable"
           prepend-icon="mdi-folder-open-outline"
-          variant="elevated"
+          variant="tonal"
           @click="openPartFiles"
         >
           Files
@@ -117,24 +117,13 @@
         <v-btn
           v-if="part.productLink"
           class="mr-2"
-          color="yellow"
+          color="white"
           density="comfortable"
           prepend-icon="mdi-open-in-new"
-          variant="elevated"
+          variant="tonal"
           @click="openLink(part.productLink)"
         >
           Web
-        </v-btn>
-        <v-btn
-          v-if="showAdd"
-          class="mr-2"
-          color="blue"
-          density="comfortable"
-          prepend-icon="mdi-plus"
-          variant="elevated"
-          @click="addNew"
-        >
-          Add
         </v-btn>
         <v-btn
           class="mr-2"
@@ -150,11 +139,12 @@
         <v-btn
           v-if="showSaveAndPrint"
           class="mr-2"
-          color="teal"
+          color="green"
           density="comfortable"
           :disabled="!canSaveAndPrint"
           :loading="saveFlag"
-          variant="elevated"
+          title="Save and print a label"
+          variant="outlined"
           @click="saveAndPrintPart"
         >
           <v-icon icon="mdi-content-save-plus-outline" />
@@ -595,10 +585,6 @@ const materialsStore = useMaterialsStore();
 const partStore = usePartStore();
 const { isWindowsClient, loadFolderHelperManifest, normalizeFolderPath, openFolderWithHelper } =
   useFolderHelperState();
-
-const showAdd = computed(() => {
-  return false;
-});
 
 const defaultPartValues: Pick<
   PartFields,
@@ -1578,13 +1564,6 @@ function requestPrintItem() {
 function confirmPrintWithoutImage() {
   printWithoutImageDialog.value.visible = false;
   printItem();
-}
-
-function addNew() {
-  if (tab.value === 'images') {
-    // Images are managed via the PartImagesDetails component
-    // No action needed here as the component has its own buttons
-  }
 }
 
 function shouldBlockNavigation(to: { name?: unknown; params: Record<string, unknown> }) {
