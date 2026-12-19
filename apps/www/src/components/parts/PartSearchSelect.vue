@@ -54,12 +54,8 @@
 
     <template #details>
       <div v-if="selectedPartOption" class="part-selection-hint">
-        <span>Stock:</span>
         <span class="part-selection-hint__stock">{{ selectedPartOption.stock }}</span>
-        <span class="part-selection-hint__divider">|</span>
-        <span>{{ selectedPartOption.location || '-' }}</span>
-        <span class="part-selection-hint__divider">|</span>
-        <span>{{ selectedPartOption.position || '-' }}</span>
+        in stock, {{ selectedPartPlace }}
       </div>
     </template>
   </v-autocomplete>
@@ -128,6 +124,12 @@ const normalizedCustomerId = computed(() => {
 
 const selectedPartOption = computed(() => {
   return options.value.find((option) => option.value === selectedPartId.value) || null;
+});
+
+const selectedPartPlace = computed(() => {
+  const option = selectedPartOption.value;
+  const place = [option?.location, option?.position].filter(Boolean).join(', ');
+  return place || 'no location set';
 });
 
 function createOption(part: PartOptionSource): PartOption {
@@ -317,7 +319,7 @@ onBeforeUnmount(() => {
 .part-selection-hint {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.3em;
   /* min-height: 22px; */
   font-size: 0.78rem;
   color: rgba(var(--v-theme-on-surface), 0.68);
@@ -326,11 +328,6 @@ onBeforeUnmount(() => {
 
 .part-selection-hint__stock {
   font-weight: 800;
-}
-
-.part-selection-hint__divider {
-  margin: 0 4px 0 8px;
-  color: rgba(var(--v-theme-on-surface), 0.42);
 }
 
 .part-option-stock {
