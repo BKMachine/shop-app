@@ -8,6 +8,7 @@
   >
     <span v-if="shortDate" aria-hidden="true" class="shipment-date-field__short">
       {{ shortDate }}
+      <v-icon class="shipment-date-field__calendar" icon="mdi-calendar-blank-outline" size="18" />
     </span>
   </v-text-field>
 </template>
@@ -37,6 +38,19 @@ const shortDate = computed(() => {
 
 .shipment-date-field__short {
   display: none;
+}
+
+/* Firefox draws its calendar button in the text color, so the transparent text below hides it;
+   draw one in its place. Chrome's button is an image and stays visible, so it needs none. */
+.shipment-date-field__calendar {
+  display: none;
+  margin-inline-start: auto;
+}
+
+@supports (-moz-appearance: none) {
+  .shipment-date-field__calendar {
+    display: inline-flex;
+  }
 }
 
 .shipment-date-field :deep(.v-field__input) {

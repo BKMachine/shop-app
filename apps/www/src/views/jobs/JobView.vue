@@ -2713,6 +2713,19 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   }
 }
 
+/* Room for the full year: widen the date column past the short-date cutoff. */
+@container (min-width: 1200px) {
+  .shipment-columns .shipment-table__head,
+  .shipment-columns .shipment-table__row {
+    grid-template-columns: 2.25rem minmax(0, 0.8fr) minmax(0, 1fr) 10.75rem 3.75rem 2.75rem 2.25rem;
+  }
+
+  .shipment-columns .shipment-table--planned .shipment-table__head,
+  .shipment-columns .shipment-table--planned .shipment-table__row {
+    grid-template-columns: 2.25rem minmax(0, 0.8fr) minmax(0, 1fr) 10.75rem 3.75rem 4.5rem;
+  }
+}
+
 .job-header-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
