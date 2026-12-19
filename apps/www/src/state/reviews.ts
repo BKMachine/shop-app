@@ -1,6 +1,7 @@
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
+import { hasDepartmentFilter, shownDepartments } from '@/state/departmentFilter';
 
 /** Reviews waiting for a reviewer. */
 export const openReviewCount = ref(0);
@@ -11,7 +12,11 @@ export const reviewBadgeCount = computed(() => openReviewCount.value + reviewWar
 
 export async function refreshReviewCount(): Promise<void> {
   try {
-    const { data } = await api.get<Partial<ReviewCounts>>('/reviews/count');
+    // Only the warnings the department filter shows, as the Review page lists them.
+    const params = hasDepartmentFilter.value
+      ? { departments: shownDepartments.value.map((department) => department._id).join(',') }
+      : undefined;
+    const { data } = await api.get<Partial<ReviewCounts>>('/reviews/count', { params });
     openReviewCount.value = data.open ?? 0;
     reviewWarningCount.value = data.warnings ?? 0;
   } catch {
@@ -27,4 +32,5 @@ export function followReviewCount(): void {
   following = true;
   void refreshReviewCount();
   socket.on('reviews', refreshReviewCount);
+  watch(shownDepartments, () => void refreshReviewCount());
 }

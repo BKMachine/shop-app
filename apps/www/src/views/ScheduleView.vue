@@ -67,45 +67,6 @@
 
       <v-spacer />
 
-      <v-menu :close-on-content-click="false" location="bottom end">
-        <template #activator="{ props: menuProps }">
-          <v-btn
-            v-bind="menuProps"
-            :color="hasDepartmentFilter ? 'primary' : undefined"
-            prepend-icon="mdi-domain-switch"
-            size="small"
-            variant="tonal"
-          >
-            {{ departmentButtonLabel }}
-          </v-btn>
-        </template>
-        <v-list density="compact" min-width="240">
-          <v-list-subheader>Included Departments</v-list-subheader>
-          <v-list-item v-if="departmentOptions.length">
-            <template #prepend>
-              <v-checkbox-btn
-                :indeterminate="hasDepartmentFilter"
-                :model-value="areAllDepartmentsIncluded"
-                @update:model-value="toggleAllDepartments(Boolean($event))"
-              />
-            </template>
-            <v-list-item-title>All Departments</v-list-item-title>
-          </v-list-item>
-          <v-list-item v-for="department in departmentOptions" :key="department">
-            <template #prepend>
-              <v-checkbox-btn
-                :model-value="includedDepartments.includes(department)"
-                @update:model-value="toggleDepartment(department, Boolean($event))"
-              />
-            </template>
-            <v-list-item-title>{{ department }}</v-list-item-title>
-          </v-list-item>
-          <v-list-item v-if="!departmentOptions.length">
-            <v-list-item-title>No departments available</v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-
       <v-btn
         :color="backlogOpen ? 'primary' : undefined"
         prepend-icon="mdi-tray-full"
@@ -505,6 +466,10 @@ import {
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
+import {
+  hasDepartmentFilter as hasAppDepartmentFilter,
+  isDepartmentShown,
+} from '@/state/departmentFilter';
 import { useCustomerStore } from '@/stores/customer_store';
 import useNowStore from '@/stores/now';
 import { useScheduleStore } from '@/stores/schedule_store';
@@ -534,7 +499,6 @@ const BACKLOG_JOB_LIMIT = 200;
 const BACKLOG_REFRESH_DEBOUNCE_MS = 500;
 
 const PRESET_STORAGE_KEY = 'schedule-range-preset';
-const DEPARTMENTS_STORAGE_KEY = 'schedule-included-departments';
 const BACKLOG_STORAGE_KEY = 'schedule-backlog-open';
 const WHOLE_JOBS_STORAGE_KEY = 'schedule-show-whole-jobs';
 
@@ -852,26 +816,25 @@ const flashOffPhase = computed(() => Math.floor(nowStore.now.valueOf() / 1000) %
 
 const machines = ref<MachineConfig[]>([]);
 const loadingMachines = ref(true);
+/**
+ * The wall display's departments, by name from `?departments=`. Everywhere else the app bar's
+ * department filter decides which machines show.
+ */
 const departmentOptions = ref<string[]>([]);
-const includedDepartments = ref<string[]>(readStringList(DEPARTMENTS_STORAGE_KEY));
+const displayDepartments = ref<string[]>([]);
 
-const areAllDepartmentsIncluded = computed(
-  () =>
-    departmentOptions.value.length > 0 &&
-    departmentOptions.value.every((department) => includedDepartments.value.includes(department)),
+const hasDepartmentFilter = computed(() =>
+  props.display
+    ? departmentOptions.value.length > 0 &&
+      displayDepartments.value.length < departmentOptions.value.length
+    : hasAppDepartmentFilter.value,
 );
-const hasDepartmentFilter = computed(
-  () => departmentOptions.value.length > 0 && !areAllDepartmentsIncluded.value,
-);
-const departmentButtonLabel = computed(() => {
-  if (!hasDepartmentFilter.value) return 'All Departments';
-  if (includedDepartments.value.length === 1) return includedDepartments.value[0];
-  return `${includedDepartments.value.length} Departments`;
-});
 
 const visibleMachines = computed(() => {
-  if (!departmentOptions.value.length || areAllDepartmentsIncluded.value) return machines.value;
-  const included = new Set(includedDepartments.value);
+  if (!props.display)
+    return machines.value.filter((machine) => isDepartmentShown(machine.departmentId));
+  if (!hasDepartmentFilter.value) return machines.value;
+  const included = new Set(displayDepartments.value);
   return machines.value.filter((machine) => included.has(machine.department.trim()));
 });
 
@@ -885,32 +848,6 @@ const departmentBreaks = computed(() =>
 const machineRowIndex = computed(
   () => new Map(visibleMachines.value.map((machine, index) => [machine.id, index])),
 );
-
-function toggleDepartment(department: string, included: boolean) {
-  const next = new Set(includedDepartments.value);
-  if (included) next.add(department);
-  else next.delete(department);
-  includedDepartments.value = departmentOptions.value.filter((option) => next.has(option));
-  persistDepartments();
-}
-
-function toggleAllDepartments(included: boolean) {
-  includedDepartments.value = included ? [...departmentOptions.value] : [];
-  persistDepartments();
-}
-
-function persistDepartments() {
-  window.localStorage.setItem(DEPARTMENTS_STORAGE_KEY, JSON.stringify(includedDepartments.value));
-}
-
-function readStringList(storageKey: string): string[] {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((value) => typeof value === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Alphabetical by department, then by machine; machines without a department go last. */
 function orderMachines(list: MachineConfig[]): MachineConfig[] {
@@ -937,7 +874,7 @@ const queryDepartments = computed(() =>
 
 function applyDepartmentQuery() {
   const wanted = queryDepartments.value;
-  includedDepartments.value = wanted.length
+  displayDepartments.value = wanted.length
     ? departmentOptions.value.filter((department) => wanted.includes(department.toLowerCase()))
     : [...departmentOptions.value];
 }
@@ -947,7 +884,7 @@ watch(queryDepartments, () => {
 });
 
 const displayDepartmentsLabel = computed(() =>
-  areAllDepartmentsIncluded.value ? 'All Departments' : includedDepartments.value.join(' · '),
+  hasDepartmentFilter.value ? displayDepartments.value.join(' · ') : 'All Departments',
 );
 
 async function fetchMachines() {
@@ -959,15 +896,7 @@ async function fetchMachines() {
     ]);
     machines.value = orderMachines(data);
     departmentOptions.value = departments;
-    if (props.display) {
-      applyDepartmentQuery();
-      return;
-    }
-    const known = includedDepartments.value.filter((department) =>
-      departments.includes(department),
-    );
-    includedDepartments.value = known.length ? known : [...departments];
-    persistDepartments();
+    if (props.display) applyDepartmentQuery();
   } catch (error) {
     console.error('Error fetching machines:', error);
     toastError('Failed to load machines');

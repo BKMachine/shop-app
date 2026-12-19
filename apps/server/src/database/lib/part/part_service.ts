@@ -371,6 +371,15 @@ function buildPartQuery(filters: PartListFilters) {
     query['derived.directParentCount'] = 0;
   }
 
+  // Parts with a routing op in one of the departments; ids that aren't any (as 'none') match none.
+  if (filters.departments !== undefined) {
+    const departments = filters.departments
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    query['routing.department'] = { $in: departments };
+  }
+
   if (exprConditions.length === 1) {
     query.$expr = exprConditions[0];
   } else if (exprConditions.length > 1) {

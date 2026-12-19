@@ -103,46 +103,6 @@
 
             <StatusLegend />
           </v-menu>
-          <v-menu :close-on-content-click="false" location="start center">
-            <template #activator="{ props }">
-              <v-list-item
-                v-bind="props"
-                append-icon="mdi-menu-left"
-                prepend-icon="mdi-domain-switch"
-                title="Departments"
-              />
-            </template>
-
-            <v-list density="compact" min-width="260">
-              <v-list-subheader>Included Departments</v-list-subheader>
-              <v-list-item v-if="departmentOptions.length" density="compact">
-                <template #prepend>
-                  <v-checkbox-btn
-                    :indeterminate="hasDepartmentFilter"
-                    :model-value="areAllDepartmentsIncluded"
-                    @update:model-value="toggleAllDepartments($event)"
-                  />
-                </template>
-                <v-list-item-title>All Departments</v-list-item-title>
-              </v-list-item>
-              <v-list-item
-                v-for="department in departmentOptions"
-                :key="department"
-                density="compact"
-              >
-                <template #prepend>
-                  <v-checkbox-btn
-                    :model-value="includedDepartmentKeys.includes(department)"
-                    @update:model-value="toggleDepartment(department, $event)"
-                  />
-                </template>
-                <v-list-item-title>{{ department }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item v-if="!departmentOptions.length" density="compact">
-                <v-list-item-title>No departments available</v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-menu>
           <v-list-item
             :prepend-icon="showOfflineCycleTimes ? 'mdi-timer-off-outline' : 'mdi-timer-outline'"
             :title="showOfflineCycleTimes ? 'Hide Offline Cycle Times' : 'Show Offline Cycle Times'"
@@ -180,13 +140,12 @@ import draggable from 'vuedraggable';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MachineTile from '@/components/MachineTile.vue';
 import StatusLegend from '@/components/status/StatusLegend.vue';
-import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import { spindleTone } from '@/lib/spindle_tone';
 import api, { statusApi } from '@/plugins/axios';
 import { socket as appSocket } from '@/plugins/socket';
+import { isDepartmentNameShown, isDepartmentShown } from '@/state/departmentFilter';
 
 const MACHINE_ORDER_STORAGE_KEY = 'status-machine-order';
-const INCLUDED_DEPARTMENTS_STORAGE_KEY = 'status-included-departments';
 const BLANK_TILE_PREFIX = 'blank:';
 const DEPARTMENT_PERFORMANCE_INTERVAL_MS = 1000 * 60 * 5; // 5 minutes
 
@@ -221,8 +180,6 @@ const tiles = ref<StatusTile[]>([]);
 const resetOrderConfirmVisible = ref(false);
 // Session-only: offline tiles hide their last cycle again on reload.
 const showOfflineCycleTimes = ref(false);
-const includedDepartmentKeys = ref<string[]>(readIncludedDepartments());
-const departmentOptions = ref<string[]>([]);
 const departmentPerformance = ref<DepartmentPerformanceEntry[]>([]);
 const previousDepartmentPerformance = ref<Record<string, number>>({});
 const revealedBlankTileId = ref<string | null>(null);
@@ -230,32 +187,13 @@ let cachedMachineDashboardMetadata = new Map<string, MachineDashboardMetadata>()
 let blankTilePressTimer: ReturnType<typeof setTimeout> | null = null;
 let departmentPerformanceTimer: ReturnType<typeof setInterval> | null = null;
 
-const hasDepartmentFilter = computed(() => {
-  return (
-    departmentOptions.value.length > 0 &&
-    includedDepartmentKeys.value.length !== departmentOptions.value.length
-  );
-});
-
-const areAllDepartmentsIncluded = computed(() => {
-  return (
-    departmentOptions.value.length > 0 &&
-    includedDepartmentKeys.value.length === departmentOptions.value.length
-  );
-});
-
 const hasMachineMissingDepartment = computed(() => {
   return tiles.value.some((tile) => !isBlankTile(tile) && !tile.departmentId);
 });
 
-const visibleDepartmentPerformance = computed(() => {
-  if (!departmentOptions.value.length || !includedDepartmentKeys.value.length) {
-    return departmentPerformance.value;
-  }
-
-  const includedDepartments = new Set(includedDepartmentKeys.value);
-  return departmentPerformance.value.filter((entry) => includedDepartments.has(entry.department));
-});
+const visibleDepartmentPerformance = computed(() =>
+  departmentPerformance.value.filter((entry) => isDepartmentNameShown(entry.department)),
+);
 
 const displayDepartmentPerformance = computed<DepartmentPerformanceEntry[]>(() => {
   const entries = [...visibleDepartmentPerformance.value];
@@ -286,16 +224,7 @@ const displayDepartmentPerformance = computed<DepartmentPerformanceEntry[]>(() =
 
 const visibleTiles = computed<StatusTile[]>({
   get() {
-    if (!departmentOptions.value.length) return tiles.value;
-
-    const includedDepartments = new Set(includedDepartmentKeys.value);
-    return tiles.value.filter((tile) => {
-      if (isBlankTile(tile)) return true;
-
-      const department = tile.department?.trim() || '';
-      if (department && !departmentOptions.value.includes(department)) return true;
-      return Boolean(department) && includedDepartments.has(department);
-    });
+    return tiles.value.filter((tile) => isBlankTile(tile) || isDepartmentShown(tile.departmentId));
   },
   set(reorderedVisibleTiles) {
     const visibleIds = new Set(reorderedVisibleTiles.map((tile) => tile.id));
@@ -366,19 +295,13 @@ onBeforeUnmount(() => {
 });
 
 async function fetchMachines() {
-  Promise.all([
-    statusApi.get<MachineInfo[]>('/machines'),
-    fetchMachineDashboardMetadata(),
-    fetchMachineDepartmentOptions(),
-  ])
-    .then(([{ data: machines }, machineDashboardMetadata, departments]) => {
+  Promise.all([statusApi.get<MachineInfo[]>('/machines'), fetchMachineDashboardMetadata()])
+    .then(([{ data: machines }, machineDashboardMetadata]) => {
       const merged: MachineInfo[] = machines.map((machine) => ({
         ...machine,
         ...machineDashboardMetadata.get(machine.id),
       }));
       tiles.value = orderMachines(merged);
-      departmentOptions.value = departments;
-      syncIncludedDepartments();
       persistMachineOrder();
     })
     .catch((error) => {
@@ -514,69 +437,11 @@ function getStoredMachineOrder() {
   }
 }
 
-function readIncludedDepartments() {
-  const storedValue = window.localStorage.getItem(INCLUDED_DEPARTMENTS_STORAGE_KEY);
-
-  if (!storedValue) {
-    return [] as string[];
-  }
-
-  try {
-    const parsedValue = JSON.parse(storedValue);
-    return Array.isArray(parsedValue)
-      ? parsedValue.filter((value): value is string => typeof value === 'string')
-      : [];
-  } catch (error) {
-    console.warn('Unable to parse stored department filter.', error);
-    return [] as string[];
-  }
-}
-
 function persistMachineOrder() {
   window.localStorage.setItem(
     MACHINE_ORDER_STORAGE_KEY,
     JSON.stringify(tiles.value.map((tile) => tile.id)),
   );
-}
-
-function persistIncludedDepartments() {
-  window.localStorage.setItem(
-    INCLUDED_DEPARTMENTS_STORAGE_KEY,
-    JSON.stringify(includedDepartmentKeys.value),
-  );
-}
-
-function syncIncludedDepartments() {
-  if (!departmentOptions.value.length) {
-    includedDepartmentKeys.value = [];
-    persistIncludedDepartments();
-    return;
-  }
-
-  const nextIncluded = includedDepartmentKeys.value.filter((department) =>
-    departmentOptions.value.includes(department),
-  );
-  includedDepartmentKeys.value = nextIncluded.length ? nextIncluded : [...departmentOptions.value];
-  persistIncludedDepartments();
-}
-
-function toggleDepartment(department: string, included: boolean | null) {
-  if (included) {
-    includedDepartmentKeys.value = [...new Set([...includedDepartmentKeys.value, department])].sort(
-      (left, right) => left.localeCompare(right),
-    );
-  } else {
-    includedDepartmentKeys.value = includedDepartmentKeys.value.filter(
-      (value) => value !== department,
-    );
-  }
-
-  persistIncludedDepartments();
-}
-
-function toggleAllDepartments(included: boolean | null) {
-  includedDepartmentKeys.value = included ? [...departmentOptions.value] : [];
-  persistIncludedDepartments();
 }
 
 function addBlankTile() {

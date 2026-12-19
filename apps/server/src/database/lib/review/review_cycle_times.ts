@@ -51,7 +51,10 @@ export interface RunningTaskCycleTimes {
 }
 
 /** A warning before the page's details (the job's id and the part's picture) are added. */
-export type CycleTimeWarningBase = Omit<CycleTimeWarning, 'jobId' | 'image'>;
+export type CycleTimeWarningBase = Omit<
+  CycleTimeWarning,
+  'jobId' | 'image' | 'departmentId' | 'department'
+>;
 
 /** Counts needed before an op's machine time is trusted enough to raise. */
 export const MIN_COUNTS = 10;

@@ -80,6 +80,8 @@ declare global {
     search?: string;
     customer?: string;
     includeSubcomponents?: boolean;
+    /** Department `_id`s, comma separated: only parts with a routing op in one of them. */
+    departments?: string;
     sort?: string;
     order?: 'asc' | 'desc';
     limit?: number;

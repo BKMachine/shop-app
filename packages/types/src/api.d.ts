@@ -335,6 +335,8 @@ declare global {
     customer?: string;
     part?: string;
     status?: JobListStatusFilter;
+    /** Department `_id`s, comma separated: only jobs whose part has a routing op in one of them. */
+    departments?: string;
     dueBefore?: string;
     dueAfter?: string;
     sort?: string;

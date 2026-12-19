@@ -291,6 +291,7 @@ import {
   type Plugin,
   registerables,
 } from 'chart.js';
+
 import { DateTime } from 'luxon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bar } from 'vue-chartjs';
@@ -299,6 +300,11 @@ import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import { themedColor } from '@/lib/colors';
 import { useChartTheme } from '@/lib/useChartTheme';
 import api, { statusApi } from '@/plugins/axios';
+import {
+  departmentsLoaded as appDepartmentsLoaded,
+  isDepartmentNameShown,
+  shownDepartments as shownAppDepartments,
+} from '@/state/departmentFilter';
 
 Chart.register(...registerables);
 
@@ -475,6 +481,32 @@ function colorOf(department: string): string {
   if (department === 'Unassigned' || !color) return OTHER_COLOR;
   return themedColor(color, theme.current.value.dark);
 }
+
+/**
+ * The chips start from the app bar's department filter: a department it leaves out starts hidden
+ * when it first appears, and all of them start over when the filter changes. They still toggle
+ * here as before, for this visit only.
+ */
+const seededDepartments = new Set<string>();
+watch(
+  [departments, shownAppDepartments, appDepartmentsLoaded],
+  ([names], [, previousShown]) => {
+    if (!appDepartmentsLoaded.value) return;
+    const filterChanged =
+      previousShown !== undefined && previousShown !== shownAppDepartments.value;
+    if (filterChanged) seededDepartments.clear();
+    const fresh = names.filter((name) => !seededDepartments.has(name));
+    if (!fresh.length) return;
+    const hidden = new Set(filterChanged ? [] : hiddenDepartments.value);
+    for (const name of fresh) {
+      seededDepartments.add(name);
+      if (!isDepartmentNameShown(name)) hidden.add(name);
+      else hidden.delete(name);
+    }
+    hiddenDepartments.value = hidden;
+  },
+  { immediate: true },
+);
 
 function isShown(department: string): boolean {
   return !hiddenDepartments.value.has(department);

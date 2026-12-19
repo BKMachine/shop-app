@@ -1,8 +1,10 @@
+import type { Types } from 'mongoose';
 import logger from '../../../logger.js';
 import HttpError from '../../../server/middleware/httpError.js';
 import { emit } from '../../../server/sockets.js';
 import Job from '../job/job_model.js';
 import JobService from '../job/job_service.js';
+import Machine from '../machine/machine_model.js';
 import Part from '../part/part_model.js';
 import PartService from '../part/part_service.js';
 import {
@@ -110,9 +112,18 @@ async function list(status: 'open' | 'closed'): Promise<ReviewItem[]> {
   return withParts(docs.map(toItem));
 }
 
-/** Reviews waiting for an answer, and warnings from the last check. */
-async function counts(): Promise<ReviewCounts> {
-  return { open: await Review.countDocuments({ status: 'open' }), warnings: warnings.length };
+/**
+ * Reviews waiting for an answer, and warnings from the last check: with `departments`, only those
+ * on machines in them, as the app bar's department filter shows them.
+ */
+async function counts(departments?: string[]): Promise<ReviewCounts> {
+  const shown = departments && new Set(departments);
+  return {
+    open: await Review.countDocuments({ status: 'open' }),
+    warnings: shown
+      ? warnings.filter((each) => each.departmentId && shown.has(each.departmentId)).length
+      : warnings.length,
+  };
 }
 
 function listWarnings(): ReviewWarnings {
@@ -143,23 +154,41 @@ async function setWarningPartsPerCount(
   return listWarnings();
 }
 
-/** Adds what the page shows beside each warning: a link to its job and its part's picture. */
+/**
+ * Adds what the page shows beside each warning: a link to its job, its part's picture, and its
+ * machine's department, which the department filter goes by.
+ */
 async function withWarningDetails(found: CycleTimeWarningBase[]): Promise<CycleTimeWarning[]> {
   if (!found.length) return [];
-  const [jobs, parts] = await Promise.all([
+  const [jobs, parts, machines] = await Promise.all([
     Job.find(
       { jobNumber: { $in: [...new Set(found.map((each) => each.job))] } },
       { jobNumber: 1 },
     ).lean(),
     Part.find({ _id: { $in: [...new Set(found.map((each) => each.partId))] } }, { img: 1 }).lean(),
+    // The status app names a task's machine by its name.
+    Machine.find(
+      { name: { $in: [...new Set(found.map((each) => each.machine))] } },
+      { name: 1, department: 1 },
+    )
+      .populate<{ department: { _id: Types.ObjectId; name: string } | null }>('department', {
+        name: 1,
+      })
+      .lean(),
   ]);
   const jobIds = new Map(jobs.map((job) => [job.jobNumber, job._id.toString()]));
   const images = new Map(parts.map((part) => [part._id.toString(), part.img ?? '']));
-  return found.map((each) => ({
-    ...each,
-    jobId: jobIds.get(each.job) ?? null,
-    image: images.get(each.partId) ?? '',
-  }));
+  const departments = new Map(machines.map((machine) => [machine.name, machine.department]));
+  return found.map((each) => {
+    const department = departments.get(each.machine);
+    return {
+      ...each,
+      jobId: jobIds.get(each.job) ?? null,
+      image: images.get(each.partId) ?? '',
+      departmentId: department?._id.toString() ?? null,
+      department: department?.name ?? '',
+    };
+  });
 }
 
 async function findOpen(id: string): Promise<ReviewDoc> {

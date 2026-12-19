@@ -10,6 +10,7 @@
         BK Machine
       </v-app-bar-title>
       <div class="app-bar__actions">
+        <DepartmentFilterMenu />
         <v-btn
           v-if="canReview"
           :aria-label="`Review (${reviewBadgeTitle})`"
@@ -161,6 +162,7 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay, useTheme } from 'vuetify';
+import DepartmentFilterMenu from '@/components/DepartmentFilterMenu.vue';
 import DisplayNameDialog from '@/components/DisplayNameDialog.vue';
 import ScanDialog404 from '@/components/scanning/ScanDialog404.vue';
 import ScanDialogTool from '@/components/scanning/ScanDialogTool.vue';

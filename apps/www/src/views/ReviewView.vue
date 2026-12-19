@@ -38,7 +38,16 @@
       </v-alert>
 
       <div v-if="tab === 'open'" class="review__list">
-        <ReviewWarnings v-if="warnings.length" :warnings="warnings" @changed="onWarningsChanged" />
+        <ReviewWarnings
+          v-if="shownWarnings.length"
+          :warnings="shownWarnings"
+          @changed="onWarningsChanged"
+        />
+        <div v-if="hiddenWarningCount" class="review__hidden text-body-small text-medium-emphasis">
+          <v-icon icon="mdi-filter" size="16" />
+          {{ hiddenWarningCount }} warning{{ hiddenWarningCount === 1 ? '' : 's' }} on machines in
+          other departments, hidden by the department filter ({{ departmentFilterLabel }}).
+        </div>
         <h2 v-if="warnings.length" class="review__section">Needs an answer (from ended tasks)</h2>
         <div v-if="!loading && !items.length" class="review__empty text-medium-emphasis">
           {{ emptyText }}
@@ -101,6 +110,7 @@ import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { formatCycle } from '@/plugins/utils';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
+import { departmentFilterLabel, isDepartmentShown } from '@/state/departmentFilter';
 import { openReviewCount, refreshReviewCount } from '@/state/reviews';
 
 const STATUS_LABELS: Record<ReviewStatus, string> = {
@@ -119,6 +129,11 @@ const STATUS_COLORS: Record<ReviewStatus, string> = {
 const tab = ref<'open' | 'closed'>('open');
 const items = ref<ReviewItem[]>([]);
 const warnings = ref<CycleTimeWarning[]>([]);
+/** The warnings on machines the app bar's department filter shows. */
+const shownWarnings = computed(() =>
+  warnings.value.filter((warning) => isDepartmentShown(warning.departmentId)),
+);
+const hiddenWarningCount = computed(() => warnings.value.length - shownWarnings.value.length);
 const emptyText = computed(() =>
   warnings.value.length
     ? "Nothing needs an answer. No ended task's cycle time is off its routing."
@@ -259,6 +274,12 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   font-weight: 600;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.review__hidden {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .review__empty {

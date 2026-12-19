@@ -44,6 +44,7 @@ import ColorSetting from '@/components/settings/ColorSetting.vue';
 import SettingsTiles from '@/components/settings/SettingsTiles.vue';
 import api from '@/plugins/axios';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
+import { loadDepartments } from '@/state/departmentFilter';
 
 type DepartmentForm = {
   _id?: string;
@@ -161,6 +162,8 @@ function upsertDepartment(department: Department) {
   departments.value = [...departments.value].sort((left, right) =>
     left.name.localeCompare(right.name),
   );
+  // The app bar's filter lists them too.
+  void loadDepartments(true);
 }
 
 function createEmptyDepartment(): DepartmentForm {

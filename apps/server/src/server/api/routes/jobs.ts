@@ -125,6 +125,7 @@ router.get('/jobs', async (req, res, next) => {
                 : normalizeQueryValue(req.query.status) === 'open'
                   ? 'open'
                   : undefined,
+      departments: normalizeQueryValue(req.query.departments),
       dueBefore: normalizeQueryValue(req.query.dueBefore),
       dueAfter: normalizeQueryValue(req.query.dueAfter),
       sort: normalizeQueryValue(req.query.sort),

@@ -92,6 +92,7 @@ router.get('/parts', async (req, res, next) => {
       location: normalizeQueryValue(req.query.location),
       position: normalizeQueryValue(req.query.position),
       includeSubcomponents: normalizeBooleanQueryValue(req.query.includeSubcomponents),
+      departments: normalizeQueryValue(req.query.departments),
       sort: normalizeQueryValue(req.query.sort),
       order: normalizeQueryValue(req.query.order) === 'desc' ? 'desc' : 'asc',
       limit: Number(normalizeQueryValue(req.query.limit)),

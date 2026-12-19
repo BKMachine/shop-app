@@ -12,6 +12,17 @@
         </div>
       </div>
       <div class="header-actions">
+        <!-- Narrows to jobs for parts the app bar's departments can run, when the filter leaves some out. -->
+        <v-checkbox
+          v-if="hasDepartmentFilter"
+          v-model="filters.myDepartments"
+          class="jobs-department-toggle mr-2"
+          color="primary"
+          density="compact"
+          hide-details
+          :label="`Only ${departmentFilterLabel}`"
+          title="Only jobs whose part has a routing op these departments' machines can run, which takes in departments with the same machine type (3 Axis, Robodrill and DT are all mills)"
+        />
         <v-menu :close-on-content-click="false" location="bottom end">
           <template #activator="{ props: activatorProps }">
             <v-btn
@@ -219,6 +230,12 @@ import MissingImage from '@/components/MissingImage.vue';
 import { useDebouncedCallback } from '@/lib/debounce';
 import { formatRelativeDate } from '@/lib/job_dates';
 import router from '@/router';
+import {
+  departmentFilterLabel,
+  hasDepartmentFilter,
+  loadDepartmentMachineTypes,
+  partDepartmentIds,
+} from '@/state/departmentFilter';
 import { isAdmin } from '@/state/device';
 import { useJobsStore } from '@/stores/jobs_store';
 import { usePartImagesStore } from '@/stores/part_images_store';
@@ -238,13 +255,21 @@ type JobSortKey =
   | 'completedOn'
   | 'customerPo';
 
-type JobFilterQueryKey = 'search' | 'jobNumber' | 'customer' | 'status' | 'sort' | 'order';
+type JobFilterQueryKey =
+  | 'search'
+  | 'jobNumber'
+  | 'customer'
+  | 'status'
+  | 'mydepartments'
+  | 'sort'
+  | 'order';
 
 const FILTER_QUERY_KEYS: JobFilterQueryKey[] = [
   'search',
   'jobNumber',
   'customer',
   'status',
+  'mydepartments',
   'sort',
   'order',
 ];
@@ -288,11 +313,13 @@ const filters = reactive<{
   jobNumber: string;
   customer: string | null;
   status: FilterStatus;
+  myDepartments: boolean;
 }>({
   search: '',
   jobNumber: '',
   customer: null,
   status: 'not_closed',
+  myDepartments: false,
 });
 
 // Job# stays pinned while the table scrolls sideways on narrow screens.
@@ -430,6 +457,19 @@ watch(
   },
 );
 
+watch(
+  () => filters.myDepartments,
+  () => {
+    syncFiltersToQuery();
+  },
+);
+
+watch(partDepartmentIds, (next, previous) => {
+  if (filters.myDepartments && next.join(',') !== previous?.join(',')) void applyFilters();
+});
+
+void loadDepartmentMachineTypes();
+
 watch(() => filters.search, triggerFilterSync);
 
 watch(() => filters.jobNumber, triggerFilterSync);
@@ -443,6 +483,7 @@ function applyRouteFilters() {
   filters.search = firstQueryValue(route.query.search) ?? '';
   filters.jobNumber = firstQueryValue(route.query.jobNumber) ?? '';
   filters.customer = firstQueryValue(route.query.customer) ?? null;
+  filters.myDepartments = firstQueryValue(route.query.mydepartments) === 'true';
 
   const routeStatus = firstQueryValue(route.query.status);
   filters.status =
@@ -481,6 +522,11 @@ async function applyFilters() {
     jobNumber: hasJobNumberFilter ? normalizedJobNumber : undefined,
     customer: filters.customer || undefined,
     status: hasJobNumberFilter || filters.status === 'all' ? undefined : filters.status,
+    // A job number finds that job whatever its department, as it does whatever its status.
+    departments:
+      hasJobNumberFilter || !filters.myDepartments || !hasDepartmentFilter.value
+        ? undefined
+        : partDepartmentIds.value.join(',') || 'none',
     sort: sortBy.value[0]?.key || undefined,
     order: sortBy.value[0]?.order || undefined,
   });
@@ -491,6 +537,7 @@ async function clearFilters() {
   filters.jobNumber = '';
   filters.customer = null;
   filters.status = 'not_closed';
+  filters.myDepartments = false;
   sortBy.value = [];
   syncFiltersToQuery();
 }
@@ -524,6 +571,7 @@ function buildFilterQuery() {
     ...(trimmedJobNumber ? { jobNumber: trimmedJobNumber } : {}),
     ...(filters.customer ? { customer: filters.customer } : {}),
     ...(trimmedJobNumber || filters.status === 'not_closed' ? {} : { status: filters.status }),
+    ...(filters.myDepartments ? { mydepartments: 'true' } : {}),
     ...(sortBy.value[0]?.key ? { sort: sortBy.value[0].key, order: sortBy.value[0].order } : {}),
   };
 }
@@ -684,6 +732,10 @@ function statusLabel(status: JobStatus) {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.jobs-department-toggle {
+  flex: none;
 }
 
 .parts-summary-row {

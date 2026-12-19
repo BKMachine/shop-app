@@ -682,6 +682,15 @@ async function listMachineDashboard(): Promise<MachineJobDashboardResponse> {
 
 async function list(query: JobListQuery = {}): Promise<JobListResponse> {
   const filter = buildListFilter(query);
+  // Jobs whose part has a routing op in one of the departments; ids that aren't any match none.
+  if (query.departments !== undefined) {
+    const departments = query.departments
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    const partIds = await Part.distinct('_id', { 'routing.department': { $in: departments } });
+    filter.$and = [{ part: { $in: partIds } }];
+  }
   const limit = clampLimit(query.limit, 50, 200);
   const offset = clampOffset(query.offset);
   const sortField = getSortField(query);

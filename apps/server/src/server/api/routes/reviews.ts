@@ -50,9 +50,22 @@ router.get('/reviews', async (req, res, next) => {
   }
 });
 
-router.get('/reviews/count', async (_req, res, next) => {
+/** `?departments=` the `_id`s the department filter shows, comma separated; none counts all. */
+const CountQuery = z.object({
+  departments: z
+    .string()
+    .max(5000)
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : value.split(',').filter((id) => isValidId(id)),
+    ),
+});
+
+router.get('/reviews/count', async (req, res, next) => {
+  const { success, data } = CountQuery.safeParse(req.query);
+  if (!success) return next(new HttpError(400, 'departments is a list of department ids.'));
   try {
-    res.status(200).json(await ReviewService.counts());
+    res.status(200).json(await ReviewService.counts(data.departments));
   } catch (err) {
     next(err);
   }

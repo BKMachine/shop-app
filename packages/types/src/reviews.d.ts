@@ -87,6 +87,9 @@ declare global {
     jobId: string | null;
     taskId: string;
     machine: string;
+    /** The machine's department `_id` and name, for the department filter; null and '' if none. */
+    departmentId: string | null;
+    department: string;
     partId: string;
     part: string;
     /** The part's picture, or '' if it has none. */

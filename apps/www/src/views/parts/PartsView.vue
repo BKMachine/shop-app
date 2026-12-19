@@ -21,6 +21,18 @@
           label="Show Subcomponents"
           @update:model-value="syncFiltersToQuery"
         />
+        <!-- Narrows to parts the app bar's departments can run, when the filter leaves some out. -->
+        <v-checkbox
+          v-if="hasDepartmentFilter"
+          v-model="onlyMyDepartments"
+          class="parts-sub-toggle mr-2"
+          color="primary"
+          density="compact"
+          hide-details
+          :label="`Only ${departmentFilterLabel}`"
+          title="Only parts with a routing op these departments' machines can run, which takes in departments with the same machine type (3 Axis, Robodrill and DT are all mills)"
+          @update:model-value="syncFiltersToQuery"
+        />
         <v-menu :close-on-content-click="false" location="bottom end">
           <template #activator="{ props: activatorProps }">
             <v-icon
@@ -205,6 +217,12 @@ import PartsAdjustStockDialog from '@/components/parts/PartsAdjustStockDialog.vu
 import RateBandsKey from '@/components/parts/RateBandsKey.vue';
 import { useDocumentScrollLock } from '@/lib/useDocumentScrollLock';
 import router from '@/router';
+import {
+  departmentFilterLabel,
+  hasDepartmentFilter,
+  loadDepartmentMachineTypes,
+  partDepartmentIds,
+} from '@/state/departmentFilter';
 import { isAdmin } from '@/state/device';
 import { usePartStore } from '@/stores/parts_store';
 
@@ -226,11 +244,19 @@ const sortBy = ref<Array<{ key: string; order: 'asc' | 'desc' }>>([{ key: 'part'
 const search = ref('');
 const selectedCustomerId = ref<string | null>(null);
 const showSubComponents = ref(false);
+const onlyMyDepartments = ref(false);
 const isTotalValueVisible = ref(false);
 const missingImageIds = ref<Record<string, boolean>>({});
 const visibleHeaderKeys = ref<string[]>([]);
 const tableRef = ref<InstanceType<typeof InfiniteScrollDataTable> | null>(null);
-const FILTER_QUERY_KEYS = ['search', 'customer', 'subcomponents', 'sort', 'order'] as const;
+const FILTER_QUERY_KEYS = [
+  'search',
+  'customer',
+  'subcomponents',
+  'mydepartments',
+  'sort',
+  'order',
+] as const;
 const isFilterQueryKey = (key: string): key is (typeof FILTER_QUERY_KEYS)[number] =>
   FILTER_QUERY_KEYS.includes(key as (typeof FILTER_QUERY_KEYS)[number]);
 
@@ -401,12 +427,25 @@ async function fetchParts() {
     search: search.value || undefined,
     customer: selectedCustomerId.value || undefined,
     includeSubcomponents: showSubComponents.value || undefined,
+    departments: departmentsParam(),
     sort: sortBy.value[0]?.key || undefined,
     order: sortBy.value[0]?.order || undefined,
     limit: listPageSize,
     offset: 0,
   });
 }
+
+/** The department `_id`s to narrow to, or 'none' when the filter shows no department. */
+function departmentsParam(): string | undefined {
+  if (!onlyMyDepartments.value || !hasDepartmentFilter.value) return undefined;
+  return partDepartmentIds.value.join(',') || 'none';
+}
+
+void loadDepartmentMachineTypes();
+
+watch(partDepartmentIds, (next, previous) => {
+  if (onlyMyDepartments.value && next.join(',') !== previous?.join(',')) void fetchParts();
+});
 
 function updateSortBy(value: Array<{ key: string; order: 'asc' | 'desc' }>) {
   if (partStore.listLoading || partStore.listLoadingMore) return;
@@ -517,6 +556,7 @@ function applyRouteFilters() {
   search.value = firstQueryValue(route.query.search) ?? '';
   selectedCustomerId.value = firstQueryValue(route.query.customer) ?? null;
   showSubComponents.value = firstQueryValue(route.query.subcomponents) === 'true';
+  onlyMyDepartments.value = firstQueryValue(route.query.mydepartments) === 'true';
   const sortKey = firstQueryValue(route.query.sort) ?? 'part';
   const sortOrder = firstQueryValue(route.query.order) === 'desc' ? 'desc' : 'asc';
   sortBy.value = [{ key: sortKey, order: sortOrder }];
@@ -538,6 +578,7 @@ function clearAllFilters() {
   search.value = '';
   selectedCustomerId.value = null;
   showSubComponents.value = false;
+  onlyMyDepartments.value = false;
   sortBy.value = [{ key: 'part', order: 'asc' }];
   syncFiltersToQuery();
 }
@@ -552,6 +593,7 @@ function buildFilterQuery() {
     ...(search.value ? { search: search.value } : {}),
     ...(selectedCustomerId.value ? { customer: selectedCustomerId.value } : {}),
     ...(showSubComponents.value ? { subcomponents: 'true' } : {}),
+    ...(onlyMyDepartments.value ? { mydepartments: 'true' } : {}),
     ...(sortBy.value[0]?.key ? { sort: sortBy.value[0].key, order: sortBy.value[0].order } : {}),
   };
 }

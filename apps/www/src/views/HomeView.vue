@@ -99,63 +99,6 @@
                   />
                   <v-tooltip activator="parent" location="bottom">{{ idleTimerLabel }}</v-tooltip>
                 </v-btn>
-                <v-menu :close-on-content-click="false" location="bottom end">
-                  <template #activator="{ props: activatorProps }">
-                    <v-badge
-                      :class="[
-                        'machine-section__department-filter',
-                        {
-                          'machine-section__department-filter--active': hasDepartmentFilter,
-                        },
-                      ]"
-                      color="primary"
-                      dot
-                      location="top end"
-                      :model-value="hasDepartmentFilter"
-                      offset-x="-3"
-                      offset-y="1"
-                      size="xs-small"
-                    >
-                      <v-icon
-                        v-bind="activatorProps"
-                        aria-label="Filter departments"
-                        :color="isDarkTheme ? 'grey-lighten-1' : 'grey-darken-2'"
-                        icon="mdi-domain-switch"
-                        size="24"
-                      />
-                    </v-badge>
-                  </template>
-
-                  <v-list density="compact" min-width="260">
-                    <v-list-subheader>Included Departments</v-list-subheader>
-                    <v-list-item v-if="departmentOptions.length" density="compact">
-                      <template #prepend>
-                        <v-checkbox-btn
-                          :indeterminate="hasDepartmentFilter"
-                          :model-value="areAllDepartmentsIncluded"
-                          @update:model-value="toggleAllDepartments($event)"
-                        />
-                      </template>
-                      <v-list-item-title>All Departments</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item
-                      v-for="department in departmentOptions"
-                      :key="department"
-                      density="compact"
-                    >
-                      <template #prepend>
-                        <v-checkbox-btn
-                          :model-value="includedDepartmentKeys.includes(department)"
-                          @update:model-value="toggleDepartment(department, $event)"
-                        />
-                      </template>
-                      <v-list-item-title>{{ department }}</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item v-if="!departmentOptions.length" density="compact">
-                      <v-list-item-title>No departments available</v-list-item-title>
-                    </v-list-item>
-                  </v-list>
-                </v-menu>
                 <v-select
                   v-model="machineSortMode"
                   :base-color="isDarkTheme ? 'grey-lighten-1' : 'grey-darken-3'"
@@ -368,11 +311,11 @@ import logo from '@/assets/img/bk_logo.png';
 import JobDueChip from '@/components/jobs/JobDueChip.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
 import { dueDateColor, STALE_DUE_DAYS } from '@/lib/job_dates';
-import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
 import { isAppScanReady, useIdleHomeRedirectEnabled } from '@/state/app_focus';
+import { isDepartmentNameShown } from '@/state/departmentFilter';
 
 function focusForScanning() {
   window.focus();
@@ -384,7 +327,6 @@ const partImages = usePartImagesStore();
 
 const MACHINE_SORT_STORAGE_KEY = 'home-machine-sort-mode';
 const IDLE_PANEL_OPEN_STORAGE_KEY = 'home-idle-panel-open';
-const INCLUDED_DEPARTMENTS_STORAGE_KEY = 'home-included-departments';
 const MACHINE_SORT_OPTIONS = [
   { label: 'Due Date', value: 'dueDate' },
   { label: 'Name', value: 'machineName' },
@@ -414,32 +356,9 @@ const hasLoadedDashboard = ref(false);
 const idlePanelOpen = ref(readIdlePanelOpen());
 const dashboard = ref<MachineJobDashboardResponse>({ active: [], idle: [] });
 const machineSortMode = ref<MachineSortMode>(readMachineSortMode());
-const includedDepartmentKeys = ref<string[]>(readIncludedDepartments());
-const departmentOptions = ref<string[]>([]);
-const departmentOptionsLoaded = ref(false);
-const hasDepartmentFilter = computed(() => {
-  return (
-    departmentOptions.value.length > 0 &&
-    includedDepartmentKeys.value.length !== departmentOptions.value.length
-  );
-});
-const areAllDepartmentsIncluded = computed(() => {
-  return (
-    departmentOptions.value.length > 0 &&
-    includedDepartmentKeys.value.length === departmentOptions.value.length
-  );
-});
 const filteredDashboard = computed<MachineJobDashboardResponse>(() => {
-  const includedDepartments = new Set(includedDepartmentKeys.value);
-  const shouldFilter = departmentOptions.value.length > 0;
-  const matchesDepartment = (machine: MachineJobDashboardRow) => {
-    if (!shouldFilter) return true;
-
-    const department = machine.department?.trim() || '';
-    if (department && !departmentOptions.value.includes(department)) return true;
-    if (!department) return includedDepartments.size === 0;
-    return includedDepartments.has(department);
-  };
+  const matchesDepartment = (machine: MachineJobDashboardRow) =>
+    isDepartmentNameShown(machine.department);
 
   return {
     active: dashboard.value.active.filter(matchesDepartment),
@@ -526,39 +445,6 @@ function readIdlePanelOpen(): boolean {
   if (typeof window === 'undefined') return false;
 
   return window.localStorage.getItem(IDLE_PANEL_OPEN_STORAGE_KEY) === 'true';
-}
-
-function readIncludedDepartments(): string[] {
-  if (typeof window === 'undefined') return [];
-
-  const storedValue = window.localStorage.getItem(INCLUDED_DEPARTMENTS_STORAGE_KEY);
-  if (!storedValue) return [];
-
-  try {
-    const parsedValue = JSON.parse(storedValue);
-    return Array.isArray(parsedValue)
-      ? parsedValue.filter((value): value is string => typeof value === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function toggleDepartment(department: string, included: boolean | null) {
-  if (included) {
-    includedDepartmentKeys.value = [...new Set([...includedDepartmentKeys.value, department])].sort(
-      (left, right) => left.localeCompare(right),
-    );
-    return;
-  }
-
-  includedDepartmentKeys.value = includedDepartmentKeys.value.filter(
-    (value) => value !== department,
-  );
-}
-
-function toggleAllDepartments(included: boolean | null) {
-  includedDepartmentKeys.value = included ? [...departmentOptions.value] : [];
 }
 
 function compareMachineDueDate(left: MachineJobDashboardRow, right: MachineJobDashboardRow) {
@@ -662,38 +548,12 @@ async function fetchMachineDashboard() {
   }
 }
 
-async function fetchDepartmentOptions() {
-  try {
-    departmentOptions.value = await fetchMachineDepartmentOptions();
-  } catch (error) {
-    departmentOptions.value = [];
-    console.warn('Unable to load machine department options.', error);
-  } finally {
-    departmentOptionsLoaded.value = true;
-  }
-}
-
-function syncIncludedDepartments(options: string[]) {
-  if (!departmentOptionsLoaded.value) return;
-
-  if (!options.length) {
-    includedDepartmentKeys.value = [];
-    return;
-  }
-
-  const nextIncluded = includedDepartmentKeys.value.filter((department) =>
-    options.includes(department),
-  );
-  includedDepartmentKeys.value = nextIncluded.length ? nextIncluded : [...options];
-}
-
 function refreshMachineDashboard() {
   void fetchMachineDashboard();
 }
 
 onMounted(() => {
   void fetchMachineDashboard();
-  void fetchDepartmentOptions();
   socket.on('job', refreshMachineDashboard);
   socket.on('jobDeleted', refreshMachineDashboard);
   socket.on('part', refreshMachineDashboard);
@@ -719,24 +579,6 @@ watch(machineSortMode, (value) => {
 watch(idlePanelOpen, (value) => {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(IDLE_PANEL_OPEN_STORAGE_KEY, String(value));
-});
-
-watch(
-  departmentOptions,
-  (options) => {
-    syncIncludedDepartments(options);
-  },
-  { immediate: true },
-);
-
-watch(departmentOptionsLoaded, (loaded) => {
-  if (!loaded) return;
-  syncIncludedDepartments(departmentOptions.value);
-});
-
-watch(includedDepartmentKeys, (value) => {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(INCLUDED_DEPARTMENTS_STORAGE_KEY, JSON.stringify(value));
 });
 </script>
 
@@ -901,15 +743,6 @@ watch(includedDepartmentKeys, (value) => {
 .machine-section__sort {
   width: 156px;
   color: var(--home-ink-soft);
-}
-
-.machine-section__department-filter {
-  margin-right: 0;
-  transition: margin-right 180ms ease;
-}
-
-.machine-section__department-filter--active {
-  margin-right: 4px;
 }
 
 .machine-section__eyebrow {
