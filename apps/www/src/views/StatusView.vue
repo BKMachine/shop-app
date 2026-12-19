@@ -68,6 +68,7 @@
           >
             <div class="department-performance__label">{{ entry.department }}</div>
             <div class="department-performance__value-row">
+              <span aria-hidden="true" class="department-performance__dot" />
               <div class="department-performance__value">
                 {{ formatDepartmentPercent(entry.greenPercent) }}
               </div>
@@ -913,11 +914,12 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 }
 
 .department-performance__box {
-  backdrop-filter: blur(8px);
-  border: 1px solid transparent;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
+  border-bottom: 4px solid var(--department-tone);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  color: rgb(var(--v-theme-on-surface));
   display: flex;
   flex-direction: column;
   font-variant-numeric: tabular-nums;
@@ -926,40 +928,50 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   letter-spacing: 0.02em;
   flex: 1 1 auto;
   min-width: 0;
-  padding: 6px 10px 8px;
+  padding: 6px 10px 5px;
   text-align: center;
+}
+
+.department-performance__dot {
+  background: var(--department-tone);
+  border-radius: 50%;
+  flex: none;
+  height: 8px;
+  width: 8px;
 }
 
 .department-performance__trend {
   align-items: center;
-  backdrop-filter: blur(4px);
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   display: flex;
   flex: 0 0 auto;
   height: 16px;
   justify-content: center;
-  width: 16px;
+  width: 12px;
 }
 
 .department-performance__value-row {
   align-items: center;
   display: flex;
-  gap: 4px;
+  gap: 5px;
   justify-content: center;
 }
 
+.department-performance__trend--up {
+  color: rgb(var(--v-theme-rateOk));
+}
+
+.department-performance__trend--down {
+  color: rgb(var(--v-theme-rateLow));
+}
+
 .department-performance__trend--steady {
-  opacity: 0.92;
+  color: rgba(var(--v-theme-on-surface), 0.45);
 }
 
 .department-performance__trend-glyph {
   display: block;
   font-size: 0.62rem;
   line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   transform: translateY(0.5px);
 }
 
@@ -969,9 +981,8 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
   letter-spacing: 0.05em;
   line-height: 1;
   max-width: 100%;
-  opacity: 0.9;
+  opacity: 0.7;
   overflow: hidden;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -980,36 +991,24 @@ function isTotalDepartmentPerformance(entry: DepartmentPerformanceEntry): boolea
 .department-performance__value {
   font-size: 0.85rem;
   line-height: 1;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
-/* One blue scale, deep for busy and pale for quiet. Match .status-legend__swatch--* in
-   StatusLegend.vue. */
+/* The cost summary's rate colors, red for quiet up to blue for busy. Match
+   .status-legend__swatch--* in StatusLegend.vue. */
 .department-performance__box--high {
-  background: #1a4fa8;
-  border-color: rgba(255, 255, 255, 0.2);
+  --department-tone: rgb(var(--v-theme-rateGood));
 }
 
 .department-performance__box--good {
-  background: #3d7be0;
-  border-color: rgba(255, 255, 255, 0.18);
+  --department-tone: rgb(var(--v-theme-rateOk));
 }
 
 .department-performance__box--fair {
-  background: #93b8f2;
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #0d2a5c;
+  --department-tone: rgb(var(--v-theme-rateWarn));
 }
 
 .department-performance__box--low {
-  background: #dce8fb;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #0d2a5c;
-}
-
-.department-performance__box--fair *,
-.department-performance__box--low * {
-  text-shadow: none;
+  --department-tone: rgb(var(--v-theme-rateLow));
 }
 
 @media (max-width: 700px) {

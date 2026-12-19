@@ -123,19 +123,19 @@ const spindleBands = [
 
 /* Match .department-performance__box--* in StatusView.vue. */
 .status-legend__swatch--high {
-  background: #1a4fa8;
+  background: rgb(var(--v-theme-rateGood));
 }
 
 .status-legend__swatch--good {
-  background: #3d7be0;
+  background: rgb(var(--v-theme-rateOk));
 }
 
 .status-legend__swatch--fair {
-  background: #93b8f2;
+  background: rgb(var(--v-theme-rateWarn));
 }
 
 .status-legend__swatch--low {
-  background: #dce8fb;
+  background: rgb(var(--v-theme-rateLow));
 }
 
 .status-legend__sample {
