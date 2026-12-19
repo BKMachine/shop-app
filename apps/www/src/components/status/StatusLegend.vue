@@ -27,8 +27,11 @@
           Time since the tile last changed color
         </li>
         <li>
-          <span class="status-legend__sample status-legend__sample--incomplete">Job</span>
-          Job line tinted orange: the part needs more cost data
+          <span class="status-legend__sample status-legend__sample--incomplete">
+            <v-icon class="status-legend__no-cost" icon="mdi-currency-usd-off" size="13" />
+            Job
+          </span>
+          Orange outline with a no-$ icon: the part needs more cost data
         </li>
         <li>
           <v-icon class="status-legend__mismatch" icon="mdi-calendar-alert" size="18" />
@@ -166,9 +169,16 @@ const spindleBands = [
   font-variant-numeric: tabular-nums;
 }
 
+/* Match .job-row--incomplete in MachineTile.vue. */
 .status-legend__sample--incomplete {
-  border-radius: 4px;
-  background: #b4782a;
+  gap: 2px;
+  padding: 0 6px 0 4px;
+  border: 2px solid #ffb84d;
+  background: rgba(18, 18, 18, 0.85);
+}
+
+.status-legend__no-cost {
+  color: #ffb84d;
 }
 
 .status-legend__sample--trend {

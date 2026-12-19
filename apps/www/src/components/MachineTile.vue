@@ -50,6 +50,12 @@
                         { 'extra-jobs-chip--incomplete': anyJobHasIncompleteData },
                       ]"
                     >
+                      <v-icon
+                        v-if="anyJobHasIncompleteData"
+                        class="no-cost-icon"
+                        icon="mdi-currency-usd-off"
+                        size="13"
+                      />
                       {{ jobs.length }}
                       jobs
                     </span>
@@ -62,6 +68,12 @@
                       :class="['job-row', { 'job-row--incomplete': job.partHasIncompleteData }]"
                       :title="job.partHasIncompleteData ? 'Part needs more cost data' : undefined"
                     >
+                      <v-icon
+                        v-if="job.partHasIncompleteData"
+                        class="no-cost-icon"
+                        icon="mdi-currency-usd-off"
+                        size="13"
+                      />
                       <span class="job-row__label">Job:</span>
                       <span class="other-jobs-menu__job-number">
                         <RouterLink
@@ -97,6 +109,12 @@
                 :class="['job-row', { 'job-row--incomplete': hasIncompletePartData }]"
                 :title="hasIncompletePartData ? 'Part needs more cost data' : undefined"
               >
+                <v-icon
+                  v-if="hasIncompletePartData"
+                  class="no-cost-icon"
+                  icon="mdi-currency-usd-off"
+                  size="13"
+                />
                 <span class="job-row__label">Job:</span>
                 <RouterLink
                   v-if="data.jobId"
@@ -492,11 +510,21 @@ const rapid = computed(() => {
   line-height: 1;
 }
 
-/* Dark + amber (not solid amber) so it still stands out on yellow tiles. */
-.extra-jobs-chip--incomplete {
-  border-color: #f0a830;
-  background: rgba(18, 18, 18, 0.68);
-  color: #d7ecff;
+/* "Part needs more cost data" looks the same on the chip, the job line and the hover list: a dark
+   pill with an amber outline and a no-$ icon. The dark fill and the icon keep it readable on the
+   orange tiles, where an amber outline alone would disappear. Matches the legend sample. */
+.extra-jobs-chip--incomplete,
+.job-row--incomplete {
+  padding: 1px 6px 1px 4px;
+  border: 2px solid #ffb84d;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.78);
+  color: #fff;
+}
+
+.no-cost-icon {
+  margin-right: 2px;
+  color: #ffb84d;
 }
 
 .other-jobs-menu {
@@ -537,14 +565,6 @@ const rapid = computed(() => {
   /* Fill the tile without widening it: tiles size to their content, and a long part would. */
   min-width: 100%;
   width: 0;
-}
-
-.job-row--incomplete {
-  padding: 2px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  background: rgba(18, 18, 18, 0.68);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.16);
 }
 
 .job-row__label,
@@ -662,17 +682,5 @@ const rapid = computed(() => {
   min-width: 4.6ch;
   font-size: 12px; /* match the link so `ch` is measured in the same font size */
   font-variant-numeric: tabular-nums;
-}
-
-.other-jobs-menu .job-row--incomplete {
-  background: rgba(232, 154, 35, 0.22);
-  border-color: rgba(232, 154, 35, 0.75);
-  box-shadow: none;
-}
-
-.machine.online.status-green .job-row--incomplete,
-.machine.online.status-yellow .job-row--incomplete {
-  background: rgba(22, 22, 22, 0.78);
-  border-color: rgba(255, 255, 255, 0.34);
 }
 </style>
