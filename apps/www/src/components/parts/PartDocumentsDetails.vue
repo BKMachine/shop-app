@@ -2,8 +2,8 @@
   <div class="part-documents-details">
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
-        <h3 class="text-h6">Part Documents</h3>
-        <p class="text-medium-emphasis text-body-2">{{ documentCountLabel }}</p>
+        <h3 class="text-title-large">Part Documents</h3>
+        <p class="text-medium-emphasis text-body-medium">{{ documentCountLabel }}</p>
       </div>
 
       <div class="d-flex align-center ga-2">
@@ -51,7 +51,7 @@
                   <div class="document-card__title text-truncate">
                     {{ document.originalName || document.filename }}
                   </div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     {{ formatDocumentSubtitle(document) }}
                   </div>
                 </div>

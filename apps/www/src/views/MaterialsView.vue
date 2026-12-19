@@ -50,7 +50,7 @@
                     <v-btn value="stock">Stock</v-btn>
                     <v-btn value="piece">Piece</v-btn>
                   </v-btn-toggle>
-                  <div class="text-caption text-medium-emphasis mt-1">
+                  <div class="text-body-small text-medium-emphasis mt-1">
                     {{
                       isPiece
                         ? 'Pre-formed blank (molding, casting, ...) used one or more per part'

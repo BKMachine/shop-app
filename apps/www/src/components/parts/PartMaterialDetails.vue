@@ -2,15 +2,15 @@
   <v-row v-if="hasSubComponents">
     <v-col cols="12">
       <v-card variant="outlined">
-        <v-card-title class="text-subtitle-1">Sub-Component Material Summary</v-card-title>
+        <v-card-title class="text-body-large">Sub-Component Material Summary</v-card-title>
         <v-card-text>
-          <div class="text-body-2 text-medium-emphasis mb-4">
+          <div class="text-body-medium text-medium-emphasis mb-4">
             Material cost for this assembly is derived from its attached sub-components.
           </div>
           <v-table class="rounded bg-transparent" density="compact">
             <tbody>
               <tr v-for="component in subComponentMaterialRows" :key="component._id">
-                <td class="text-body-2 assembly-row-1">
+                <td class="text-body-medium assembly-row-1">
                   <div class="sub-component-line">
                     <span class="sub-component-name-block">
                       <span class="sub-component-name-row">
@@ -56,7 +56,7 @@
                     >
                       ${{ formatCost(component.materialSubtotal) }}
                     </v-chip>
-                    <div class="text-caption text-medium-emphasis cost-subtotal">
+                    <div class="text-body-small text-medium-emphasis cost-subtotal">
                       ${{ formatCost(component.materialCost) }}
                       / part
                     </div>
@@ -69,7 +69,7 @@
         <v-divider />
         <v-card-text class="py-3">
           <div class="d-flex align-center justify-space-between flex-wrap ga-3">
-            <div class="text-body-2 text-medium-emphasis">
+            <div class="text-body-medium text-medium-emphasis">
               {{ subComponentMaterialRows.length }}
               sub-component{{ subComponentMaterialRows.length === 1 ? '' : 's' }}
             </div>
@@ -236,7 +236,7 @@
               type="button"
               @click="miscMaterialSettingsOpen = !miscMaterialSettingsOpen"
             >
-              <span class="text-caption font-weight-medium">Misc</span>
+              <span class="text-body-small font-weight-medium">Misc</span>
               <v-icon
                 :icon="miscMaterialSettingsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
                 size="small"
@@ -262,13 +262,13 @@
 
     <v-col cols="6">
       <v-card color="blue-grey" variant="tonal">
-        <v-card-title class="text-subtitle-2 pa-3 pb-2"> Yield Summary </v-card-title>
+        <v-card-title class="text-title-small pa-3 pb-2"> Yield Summary </v-card-title>
         <v-card-text>
           <v-table v-if="isPiece" class="rounded bg-transparent" density="compact">
             <tbody>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Material</td>
-                <td class="text-body-2">{{ selectedMaterial?.description }}</td>
+                <td class="text-medium-emphasis text-body-small row-1">Material</td>
+                <td class="text-body-medium">{{ selectedMaterial?.description }}</td>
                 <td class="text-right">
                   <v-chip class="yield-chip" color="success" size="small" variant="elevated">
                     {{ effectiveBlanksPerPart }}
@@ -286,8 +286,8 @@
           >
             <tbody>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Full Bar</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Full Bar</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.fullBarLength) }}" ÷
                   {{ formatDimension(partsPerBarDetails.materialLength) }}"
                 </td>
@@ -299,8 +299,8 @@
                 </td>
               </tr>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Waste</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Waste</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.fullBarLength) }}" − ({{
                     partsPerBarDetails.totalParts
                   }}
@@ -318,8 +318,8 @@
           <v-table v-else class="rounded bg-transparent" density="compact">
             <tbody>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Full Bar</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Full Bar</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.fullBarLength) }}" ÷
                   {{ formatDimension(partsPerBarDetails.barLength) }}"
                 </td>
@@ -331,8 +331,8 @@
                 </td>
               </tr>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Cut Bar</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Cut Bar</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.barLength) }}" −
                   {{ formatDimension(partsPerBarDetails.remnantLength) }}" =
                   {{ formatDimension(partsPerBarDetails.usablePerSubBar) }}" usable
@@ -345,8 +345,8 @@
                 </td>
               </tr>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Remainder</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Remainder</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.remainderLength) }}" −
                   {{ formatDimension(partsPerBarDetails.remnantLength) }}" =
                   {{ formatDimension(partsPerBarDetails.usableRemainder) }}" usable
@@ -359,8 +359,8 @@
                 </td>
               </tr>
               <tr>
-                <td class="text-medium-emphasis text-caption font-weight-bold">Total</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small font-weight-bold">Total</td>
+                <td class="text-body-medium">
                   ({{ partsPerBarDetails.subBars }}
                   × {{ partsPerBarDetails.partsPerSubBar }}) +
                   {{ partsPerBarDetails.remainderParts }}
@@ -373,8 +373,8 @@
                 </td>
               </tr>
               <tr>
-                <td class="text-medium-emphasis text-caption row-1">Waste</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-small row-1">Waste</td>
+                <td class="text-body-medium">
                   {{ formatDimension(partsPerBarDetails.fullBarLength) }}" − ({{
                     partsPerBarDetails.totalParts
                   }}
@@ -394,7 +394,7 @@
         <v-card-text class="py-2">
           <div
             v-if="part.customerSuppliedMaterial"
-            class="text-medium-emphasis text-caption mb-2 d-flex align-center ga-2"
+            class="text-medium-emphasis text-body-small mb-2 d-flex align-center ga-2"
           >
             <v-chip color="info" size="small" variant="tonal">Customer Supplied</v-chip>
             Material cost excluded from part cost summary.
@@ -402,8 +402,8 @@
           <v-table class="rounded bg-transparent" density="compact">
             <tbody>
               <tr>
-                <td class="text-medium-emphasis text-body-2 row-1">Material Cost:</td>
-                <td class="text-body-2">
+                <td class="text-medium-emphasis text-body-medium row-1">Material Cost:</td>
+                <td class="text-body-medium">
                   <div v-if="isPiece" class="d-flex align-center ga-2">
                     <v-chip color="accent" variant="tonal"
                       >${{ formatCost(billableMaterialCost) }}

@@ -2,8 +2,8 @@
   <div class="part-notes-details">
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
-        <h3 class="text-h6">Setup Notes</h3>
-        <p class="text-medium-emphasis text-body-2">{{ noteCountLabel }}</p>
+        <h3 class="text-title-large">Setup Notes</h3>
+        <p class="text-medium-emphasis text-body-medium">{{ noteCountLabel }}</p>
       </div>
 
       <v-btn
@@ -75,7 +75,9 @@
                 >
                   {{ priorityMeta[note.priority].label }}
                 </v-chip>
-                <div class="note-card__timestamp text-caption">{{ formatNoteTimestamp(note) }}</div>
+                <div class="note-card__timestamp text-body-small">
+                  {{ formatNoteTimestamp(note) }}
+                </div>
               </div>
 
               <div class="note-card__actions">
@@ -105,7 +107,7 @@
               </template>
             </div>
 
-            <div class="note-card__footer text-caption">
+            <div class="note-card__footer text-body-small">
               <span class="note-card__meta-pill">
                 <v-icon icon="mdi-account-circle-outline" size="14" start />
                 {{ note.createdByDisplayName }}

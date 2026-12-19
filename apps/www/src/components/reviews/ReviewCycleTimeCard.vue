@@ -27,14 +27,14 @@
           <span v-if="part?.revision" class="review-card__muted"> Rev {{ part.revision }}</span>
           <span class="review-card__op"> · {{ opLabel }}</span>
         </div>
-        <div v-if="part" class="review-card__part text-body-2 text-medium-emphasis">
+        <div v-if="part" class="review-card__part text-body-medium text-medium-emphasis">
           {{ [part.description, part.customer].filter(Boolean).join(' · ') }}
           <span v-if="part.price" class="review-card__money">
             · {{ formatMoney(part.price) }} each · {{ formatMoney(part.shopRate) }}/h
           </span>
         </div>
-        <div v-else class="review-card__part text-body-2 text-warning">The part is gone</div>
-        <div class="review-card__where text-caption text-medium-emphasis">
+        <div v-else class="review-card__part text-body-medium text-warning">The part is gone</div>
+        <div class="review-card__where text-body-small text-medium-emphasis">
           <v-icon icon="mdi-timer-cog-outline" size="14" />
           {{ data.machines.join(', ') }} · {{ jobsLabel }} · {{ rangeLabel }}
         </div>

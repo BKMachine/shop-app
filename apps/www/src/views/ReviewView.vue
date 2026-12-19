@@ -3,8 +3,8 @@
     <v-card class="review" rounded="lg">
       <div class="review__toolbar">
         <div>
-          <div class="text-h6">Review</div>
-          <div class="text-caption text-medium-emphasis">
+          <div class="text-title-large">Review</div>
+          <div class="text-body-small text-medium-emphasis">
             Things the app noticed that may need putting right
           </div>
         </div>
@@ -67,7 +67,7 @@
               <router-link :to="{ name: 'viewPart', params: { id: item.data.partId } }">
                 {{ item.title }}
               </router-link>
-              <div v-if="item.part?.description" class="text-caption text-medium-emphasis">
+              <div v-if="item.part?.description" class="text-body-small text-medium-emphasis">
                 {{ [item.part.description, item.part.customer].filter(Boolean).join(' · ') }}
               </div>
             </td>

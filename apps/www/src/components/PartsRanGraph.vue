@@ -2,8 +2,8 @@
   <v-card class="parts-ran" rounded="lg">
     <div class="parts-ran__toolbar">
       <div>
-        <div class="text-h6">Production</div>
-        <div class="text-caption text-medium-emphasis">{{ rangeLabel }}</div>
+        <div class="text-title-large">Production</div>
+        <div class="text-body-small text-medium-emphasis">{{ rangeLabel }}</div>
       </div>
       <v-spacer />
       <v-btn-toggle
@@ -84,7 +84,7 @@
         variant="tonal"
       >
         <div class="font-weight-medium">{{ notice.title }}</div>
-        <div class="text-body-2">{{ notice.text }}</div>
+        <div class="text-body-medium">{{ notice.text }}</div>
       </v-alert>
     </div>
 
@@ -117,7 +117,7 @@
       <section v-if="isRange" class="parts-ran__section">
         <div class="parts-ran__section-title">
           Per day
-          <span class="text-caption text-medium-emphasis">Click a day to see its machines</span>
+          <span class="text-body-small text-medium-emphasis">Click a day to see its machines</span>
         </div>
         <div class="parts-ran__days">
           <Bar :key="`days-${chartTheme}`" :data="dayChartData" :options="dayChartOptions" />
@@ -136,7 +136,7 @@
           >
             {{ formatDay(selectedDay, 'cccc, LLL d') }}
           </v-chip>
-          <span v-else class="text-caption text-medium-emphasis">{{ rangeLabel }}</span>
+          <span v-else class="text-body-small text-medium-emphasis">{{ rangeLabel }}</span>
           <v-spacer />
           <v-btn-toggle
             v-model="machineView"

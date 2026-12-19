@@ -25,7 +25,7 @@
         <div class="mb-2 font-weight-bold">Sub-Component Cycle Summary</div>
         <v-card border class="mb-4" variant="tonal">
           <v-card-text>
-            <div class="text-body-2 text-medium-emphasis mb-3">
+            <div class="text-body-medium text-medium-emphasis mb-3">
               Cycle time for this assembly is derived from its attached sub-components plus its own
               routing below.
             </div>
@@ -37,7 +37,7 @@
               </colgroup>
               <tbody>
                 <tr v-for="component in subComponentCycleRows" :key="component._id">
-                  <td class="text-body-2 assembly-name-cell">
+                  <td class="text-body-medium assembly-name-cell">
                     <div class="sub-component-name-block">
                       <span class="sub-component-name-row">
                         <span class="sub-component-name">{{ component.part }}</span>
@@ -55,7 +55,7 @@
                       </span>
                     </div>
                   </td>
-                  <td class="text-body-2 text-medium-emphasis assembly-meta-cell">
+                  <td class="text-body-medium text-medium-emphasis assembly-meta-cell">
                     {{ component.operationCount }}
                     operation(s) x {{ component.qty }}
                   </td>
@@ -75,7 +75,7 @@
         <span class="font-weight-bold">{{
           hasSubComponents ? 'Assembly Routing' : 'Routing'
         }}</span>
-        <span v-if="routingEntries.length" class="text-body-2 text-medium-emphasis">
+        <span v-if="routingEntries.length" class="text-body-medium text-medium-emphasis">
           {{ routingSummary }}
         </span>
       </div>
@@ -286,7 +286,7 @@
 
     <v-col cols="12" lg="4" md="5">
       <v-sheet border class="pa-4 rounded-lg mb-6">
-        <div class="text-subtitle-1 font-weight-bold mb-3">Summary & Details</div>
+        <div class="text-body-large font-weight-bold mb-3">Summary & Details</div>
 
         <div class="summary-row mb-2">
           <span>Total Cycle Time</span>
@@ -321,7 +321,7 @@
 
         <v-divider class="mb-4" />
 
-        <div class="text-subtitle-2 font-weight-bold mb-2">Target Rate $/hr</div>
+        <div class="text-title-small font-weight-bold mb-2">Target Rate $/hr</div>
         <div class="d-flex justify-space-between align-center mb-2">
           <span class="text-medium-emphasis">Target</span>
           <v-chip :color="targetVisualTone" size="small" variant="flat"

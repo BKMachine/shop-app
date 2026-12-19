@@ -193,8 +193,8 @@
             <v-col cols="12">
               <div class="d-flex align-center justify-space-between flex-wrap ga-3 py-2">
                 <div>
-                  <div class="text-subtitle-2">Tool Image</div>
-                  <div class="text-body-2 text-medium-emphasis">
+                  <div class="text-title-small">Tool Image</div>
+                  <div class="text-body-medium text-medium-emphasis">
                     {{
                       tool.img
                         ? 'Manage the current tool image.'
@@ -223,7 +223,7 @@
                   </v-btn>
                 </div>
               </div>
-              <div v-if="!tool._id" class="text-body-2 text-medium-emphasis pt-2">
+              <div v-if="!tool._id" class="text-body-medium text-medium-emphasis pt-2">
                 Images stay staged while you are creating the tool. Saving the tool will attach the
                 current image.
               </div>
@@ -433,7 +433,7 @@
           <v-row>
             <v-col cols="12">
               <IsoMaterialSelector v-model="tool.isoMaterials" />
-              <div class="text-caption text-medium-emphasis pt-2">
+              <div class="text-body-small text-medium-emphasis pt-2">
                 Click each ISO group to cycle through Off, Acceptable, and Recommended.
               </div>
             </v-col>

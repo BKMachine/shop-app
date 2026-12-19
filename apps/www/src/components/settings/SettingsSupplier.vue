@@ -23,8 +23,8 @@
               <MissingImage v-else class="logo-preview__fallback" />
             </div>
             <div class="logo-section__content">
-              <div class="text-subtitle-2">Supplier Logo</div>
-              <div class="text-body-2 text-medium-emphasis">
+              <div class="text-title-small">Supplier Logo</div>
+              <div class="text-body-medium text-medium-emphasis">
                 {{
                   editingItem.logo ? 'Manage the current logo image.' : 'Add a single logo image.'
                 }}
@@ -49,7 +49,7 @@
                   Remove Image
                 </v-btn>
               </div>
-              <div v-if="!editingItem._id" class="text-body-2 text-medium-emphasis pt-2">
+              <div v-if="!editingItem._id" class="text-body-medium text-medium-emphasis pt-2">
                 Logos stay staged while you are creating the supplier. Saving will attach the
                 current logo.
               </div>
