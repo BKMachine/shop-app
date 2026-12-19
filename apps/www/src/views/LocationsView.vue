@@ -11,7 +11,7 @@
       <v-card class="locations-card" flat>
         <div class="locations-filters">
           <div class="location-filter-row">
-            <div class="text-subtitle-2">Show</div>
+            <div class="text-title-small">Show</div>
             <v-chip-group v-model="sourceFilter" color="primary" mandatory>
               <v-chip filter value="all">All</v-chip>
               <v-chip filter value="parts">Parts</v-chip>

@@ -1,7 +1,7 @@
 <template>
   <div class="iso-material-selector">
     <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
-      <div class="text-subtitle-2">{{ label }}</div>
+      <div class="text-title-small">{{ label }}</div>
       <div class="iso-material-legend">
         <span class="legend-swatch state-0">Off</span>
         <span class="legend-swatch state-1">Acceptable</span>

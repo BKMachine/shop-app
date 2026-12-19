@@ -2,7 +2,7 @@
   <div class="shop-map">
     <v-card class="shop-map__plan" rounded="lg">
       <div class="shop-map__toolbar">
-        <div class="text-h6">Shop Map</div>
+        <div class="text-title-large">Shop Map</div>
         <v-chip
           :color="connected ? 'success' : 'grey'"
           :prepend-icon="connected ? 'mdi-access-point' : 'mdi-access-point-off'"
@@ -147,7 +147,7 @@
         </svg>
       </div>
 
-      <div class="shop-map__legend text-caption">
+      <div class="shop-map__legend text-body-small">
         <span><span class="swatch swatch--node" /> Bluetooth node</span>
         <span
           ><span class="swatch swatch--radar" />
@@ -164,7 +164,7 @@
     <div class="shop-map__side">
       <v-card class="mb-4" rounded="lg">
         <div class="d-flex align-center pr-2">
-          <v-card-title class="text-subtitle-1 pb-0">Where is everyone</v-card-title>
+          <v-card-title class="text-body-large pb-0">Where is everyone</v-card-title>
           <v-spacer />
           <v-btn
             v-if="isAdmin"
@@ -202,7 +202,7 @@
             </template>
           </v-list-item>
         </v-list>
-        <div v-else class="pa-4 text-medium-emphasis text-body-2">
+        <div v-else class="pa-4 text-medium-emphasis text-body-medium">
           No one to look for yet. Add a person and pick their phone or tag (named in ESPresense).
         </div>
       </v-card>
@@ -275,12 +275,12 @@
             </v-list>
             <div
               v-else-if="knownOnly && snapshot.devices.length"
-              class="pa-4 text-medium-emphasis text-body-2"
+              class="pa-4 text-medium-emphasis text-body-medium"
             >
               None of the known devices heard in the last 30 seconds. A device is known once it is
               given a name in ESPresense.
             </div>
-            <div v-else class="pa-4 text-medium-emphasis text-body-2">
+            <div v-else class="pa-4 text-medium-emphasis text-body-medium">
               No Bluetooth devices heard in the last 30 seconds.
             </div>
           </v-window-item>

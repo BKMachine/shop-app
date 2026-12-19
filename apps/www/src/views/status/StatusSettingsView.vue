@@ -3,8 +3,8 @@
     <v-card class="mb-4" rounded="lg">
       <v-card-title class="status-settings__header">
         <div>
-          <div class="text-h5">Machine Settings</div>
-          <div class="text-body-2 text-medium-emphasis">
+          <div class="text-headline-small">Machine Settings</div>
+          <div class="text-body-medium text-medium-emphasis">
             Add new machines or update existing machine definitions for the status board.
           </div>
         </div>
@@ -52,7 +52,7 @@
               </v-list-item>
             </v-list>
 
-            <div v-else class="text-body-2 text-medium-emphasis">No machines found.</div>
+            <div v-else class="text-body-medium text-medium-emphasis">No machines found.</div>
           </v-card-text>
         </v-card>
       </v-col>

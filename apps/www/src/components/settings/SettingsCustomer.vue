@@ -23,8 +23,8 @@
               <MissingImage v-else class="logo-preview__fallback" />
             </div>
             <div class="logo-section__content">
-              <div class="text-subtitle-2">Customer Logo</div>
-              <div class="text-body-2 text-medium-emphasis">
+              <div class="text-title-small">Customer Logo</div>
+              <div class="text-body-medium text-medium-emphasis">
                 {{
                   editingItem.logo ? 'Manage the current logo image.' : 'Add a single logo image.'
                 }}
@@ -49,7 +49,7 @@
                   Remove Image
                 </v-btn>
               </div>
-              <div v-if="!editingItem._id" class="text-body-2 text-medium-emphasis pt-2">
+              <div v-if="!editingItem._id" class="text-body-medium text-medium-emphasis pt-2">
                 Logos stay staged while you are creating the customer. Saving will attach the
                 current logo.
               </div>
@@ -58,8 +58,8 @@
           <div class="color-section py-2">
             <ColorWheel v-model="editingColor" :size="148" />
             <div class="color-section__content">
-              <div class="text-subtitle-2">Schedule Colour</div>
-              <div class="text-body-2 text-medium-emphasis">
+              <div class="text-title-small">Schedule Colour</div>
+              <div class="text-body-medium text-medium-emphasis">
                 Tiles for this customer's jobs on the schedule use this colour.
               </div>
               <div class="d-flex align-center ga-3 pt-3">

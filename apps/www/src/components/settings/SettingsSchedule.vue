@@ -1,13 +1,13 @@
 <template>
   <div class="schedule-settings">
-    <p class="text-body-2 text-medium-emphasis">
+    <p class="text-body-medium text-medium-emphasis">
       New bookings start at an estimated length of qty × the part's cycle time for the machine's
       department, spread over the working day below at each department's utilization — the share of
       the day a machine is actually cutting.
     </p>
 
     <section class="schedule-settings__section">
-      <div class="text-subtitle-2">Working day</div>
+      <div class="text-title-small">Working day</div>
       <div class="schedule-settings__row">
         <v-select
           v-model="draft.workdayStartHour"
@@ -28,7 +28,7 @@
           label="Ends"
           variant="outlined"
         />
-        <span class="text-body-2">{{ hoursPerDay }} h per day</span>
+        <span class="text-body-medium">{{ hoursPerDay }} h per day</span>
       </div>
       <v-chip-group v-model="draft.workdays" column filter multiple selected-class="text-primary">
         <v-chip v-for="day in WEEKDAYS" :key="day.value" :value="day.value" variant="outlined">
@@ -38,7 +38,7 @@
     </section>
 
     <section class="schedule-settings__section">
-      <div class="text-subtitle-2">Utilization</div>
+      <div class="text-title-small">Utilization</div>
       <div class="schedule-settings__grid">
         <template v-for="row in utilizationRows" :key="row.id">
           <div class="schedule-settings__name">{{ row.name }}</div>
@@ -54,12 +54,12 @@
             variant="outlined"
             @update:model-value="setUtilization(row.id, $event)"
           />
-          <div class="text-body-2 text-medium-emphasis">
+          <div class="text-body-medium text-medium-emphasis">
             {{ formatHours((hoursPerDay * row.value) / 100) }} h cutting per day
           </div>
         </template>
       </div>
-      <div class="text-body-2 text-medium-emphasis">
+      <div class="text-body-medium text-medium-emphasis">
         Departments added later start at the default.
       </div>
     </section>

@@ -2,8 +2,8 @@
   <div class="part-images-details">
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
-        <h3 class="text-h6">Part Images</h3>
-        <p class="text-medium-emphasis text-body-2">{{ imageCountLabel }}</p>
+        <h3 class="text-title-large">Part Images</h3>
+        <p class="text-medium-emphasis text-body-medium">{{ imageCountLabel }}</p>
       </div>
 
       <v-btn
@@ -56,7 +56,7 @@
               >
                 Main
               </v-chip>
-              <v-card-subtitle class="text-caption py-2 px-2 text-truncate">
+              <v-card-subtitle class="text-body-small py-2 px-2 text-truncate">
                 {{ formatImageDate(image.createdAt) }}
               </v-card-subtitle>
               <div class="thumb-card__actions px-2 pb-2">

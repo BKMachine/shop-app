@@ -8,7 +8,7 @@
     <v-card rounded="lg">
       <v-card-title>Calibrate {{ deviceName }}</v-card-title>
       <v-card-text>
-        <p class="text-body-2 mb-4">
+        <p class="text-body-medium mb-4">
           Phones and tags send at different strengths, so each one needs measuring once. Hold it
           still at the distance below from a node, then press Measure.
         </p>
@@ -23,7 +23,7 @@
           label="Node"
           variant="outlined"
         />
-        <div class="text-caption text-medium-emphasis mt-3 mb-1">Distance from the node</div>
+        <div class="text-body-small text-medium-emphasis mt-3 mb-1">Distance from the node</div>
         <v-btn-toggle
           v-model="distanceFt"
           color="primary"
@@ -37,11 +37,11 @@
             {{ option.title }}
           </v-btn>
         </v-btn-toggle>
-        <div class="text-caption text-medium-emphasis mt-1 mb-4">
+        <div class="text-body-small text-medium-emphasis mt-1 mb-4">
           3 ft is the most accurate. Very close up, the signal swings with how it is held.
         </div>
 
-        <div class="text-body-2 mb-3">Right now: <strong>{{ liveLine }}</strong></div>
+        <div class="text-body-medium mb-3">Right now: <strong>{{ liveLine }}</strong></div>
 
         <template v-if="phase === 'measuring'">
           <v-progress-linear
@@ -51,7 +51,7 @@
             :model-value="progress"
             rounded
           />
-          <div class="text-caption mb-2">Listening… {{ samples.length }} readings so far</div>
+          <div class="text-body-small mb-2">Listening… {{ samples.length }} readings so far</div>
         </template>
         <v-alert v-if="problem" density="compact" type="warning" variant="tonal">
           {{ problem }}

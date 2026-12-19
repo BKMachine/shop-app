@@ -130,8 +130,8 @@
             <div class="production-tab">
               <div class="production-tab__header">
                 <div>
-                  <div class="text-h6">Production Tasks</div>
-                  <div class="text-body-2 text-medium-emphasis">
+                  <div class="text-title-large">Production Tasks</div>
+                  <div class="text-body-medium text-medium-emphasis">
                     Start work on a machine, then end each task when that machine run is complete.
                   </div>
                 </div>
@@ -157,11 +157,11 @@
               </div>
 
               <template v-else>
-                <div v-if="machinesLoading" class="text-body-2 text-medium-emphasis">
+                <div v-if="machinesLoading" class="text-body-medium text-medium-emphasis">
                   Loading machines...
                 </div>
 
-                <div v-if="machinesLoadFailed" class="text-body-2 text-error">
+                <div v-if="machinesLoadFailed" class="text-body-medium text-error">
                   Unable to load machines. Check the status API connection and try again.
                 </div>
 
@@ -182,14 +182,14 @@
                     <v-card-text>
                       <div class="production-entry__header mb-4">
                         <div>
-                          <div class="text-subtitle-1 font-weight-medium">
+                          <div class="text-body-large font-weight-medium">
                             Task {{ index + 1 }}
                             <span v-if="task.op" class="production-entry__op">
                               {{ formatRoutingOp(task.op) }}
                               <template v-if="task.operation"> · {{ task.operation }}</template>
                             </span>
                           </div>
-                          <div class="text-body-2 text-medium-emphasis">
+                          <div class="text-body-medium text-medium-emphasis">
                             {{ task.machineName }}
                             • {{ machineTypeLabel(task.machineType) }}
                           </div>
@@ -253,7 +253,7 @@
                         <div
                           v-for="(run, runIndex) in task.runs"
                           :key="runIndex"
-                          class="production-entry__value text-body-2"
+                          class="production-entry__value text-body-medium"
                         >
                           {{ runIndex + 1 }}. {{ formatTaskDateTime(run.startedAt) }} –
                           {{ run.endedAt ? formatTaskDateTime(run.endedAt) : 'In progress' }}
@@ -300,7 +300,7 @@
                 <div class="shipment-section__header">
                   <div>
                     <div class="text-title-large">Planned Shipments</div>
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-medium text-medium-emphasis">
                       One row per PO line. Ship copies a row into Recorded Shipments.
                     </div>
                   </div>
@@ -478,7 +478,7 @@
                 <div class="shipment-section__header">
                   <div>
                     <div class="text-title-large">Recorded Shipments</div>
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-medium text-medium-emphasis">
                       What actually shipped. Fix the PO or line ID here if it differs from the plan.
                     </div>
                   </div>
@@ -549,7 +549,7 @@
                       @input="keepDigitsInInput"
                       @update:model-value="updateShipmentRecord(index, { qty: digitsOnly($event) })"
                     />
-                    <div class="shipment-table__status text-body-2 text-medium-emphasis">
+                    <div class="shipment-table__status text-body-medium text-medium-emphasis">
                       {{ shipmentRecordFillsLabel(index) }}
                     </div>
                     <div class="shipment-table__actions">
@@ -563,7 +563,7 @@
                     </div>
                   </div>
                 </div>
-                <div v-else class="shipment-section__empty text-body-2 text-medium-emphasis">
+                <div v-else class="shipment-section__empty text-body-medium text-medium-emphasis">
                   Nothing recorded yet. Use Ship on a planned row, or Add Shipment for one that
                   wasn't planned.
                 </div>
@@ -758,7 +758,7 @@
             </v-col>
           </v-row>
 
-          <div v-if="selectedStartTaskMachine" class="text-body-2 mt-4">
+          <div v-if="selectedStartTaskMachine" class="text-body-medium mt-4">
             Selected machine: {{ selectedStartTaskMachine.displayName }}
           </div>
 

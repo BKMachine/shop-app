@@ -12,8 +12,8 @@
           @dragover.prevent="isDragging = true"
           @drop.prevent="onDrop"
         >
-          <div class="text-subtitle-1">Drop PDF here</div>
-          <div class="text-body-2 mt-1">or click to browse</div>
+          <div class="text-body-large">Drop PDF here</div>
+          <div class="text-body-medium mt-1">or click to browse</div>
         </div>
         <input
           ref="fileInput"
@@ -30,7 +30,7 @@
     <v-row v-if="pdfBlobUrl">
       <v-col cols="12" md="7">
         <v-card style="height: 100%;" variant="outlined">
-          <v-card-title class="d-flex align-center py-2 text-body-1">
+          <v-card-title class="d-flex align-center py-2 text-body-large">
             <v-icon class="mr-2" icon="mdi-file-pdf-box" size="20" />
             {{ fileName }}
             <v-spacer />
@@ -55,7 +55,7 @@
               type="application/pdf"
             >
               <div class="pa-6 text-center">
-                <p class="text-body-2 mb-3">PDF preview not available in this browser.</p>
+                <p class="text-body-medium mb-3">PDF preview not available in this browser.</p>
                 <v-btn :href="pdfBlobUrl" prepend-icon="mdi-open-in-new" target="_blank">
                   Open PDF
                 </v-btn>
@@ -70,7 +70,7 @@
         <v-alert v-if="error" class="mb-3" type="error" variant="tonal">{{ error }}</v-alert>
 
         <div v-if="previews.length > 0" class="d-flex align-center justify-space-between mb-2">
-          <div class="text-caption text-medium-emphasis">
+          <div class="text-body-small text-medium-emphasis">
             {{ visibleEntries.length }}
             visible
             <template v-if="hiddenResolvedCount > 0"> · {{ hiddenResolvedCount }} hidden</template>
@@ -87,7 +87,7 @@
 
         <div
           v-if="!uploading && previews.length === 0"
-          class="text-body-2 text-medium-emphasis pa-2"
+          class="text-body-medium text-medium-emphasis pa-2"
         >
           No recognized materials found in this PDF.
         </div>
@@ -104,7 +104,7 @@
 
         <div
           v-if="!uploading && visibleEntries.length === 0"
-          class="text-caption text-medium-emphasis mb-3"
+          class="text-body-small text-medium-emphasis mb-3"
         >
           Use “Show completed” above to toggle finished cards.
         </div>
@@ -112,7 +112,7 @@
         <v-card v-for="entry in visibleEntries" :key="entry.index" class="mb-4" variant="outlined">
           <div :style="{ height: '4px', background: resultColor(entry.result, entry.index) }" />
 
-          <v-card-title class="text-subtitle-1 pt-3">
+          <v-card-title class="text-body-large pt-3">
             {{ materialTitle(entry.result) }}
           </v-card-title>
 
@@ -123,10 +123,10 @@
                 :key="li"
                 class="parsed-line-row mb-1"
               >
-                <span class="line-label text-caption text-medium-emphasis mr-1"
+                <span class="line-label text-body-small text-medium-emphasis mr-1"
                   >{{ lineEntry.label }}:</span
                 >
-                <code class="text-caption line-value">
+                <code class="text-body-small line-value">
                   <template
                     v-for="(seg, si) in segmentLine(lineEntry.line, lineEntry.highlights)"
                     :key="si"
@@ -147,7 +147,10 @@
 
             <v-divider class="mb-3" />
 
-            <div v-if="entry.result.parsed.unitType === 'lb'" class="cost-math text-caption mb-3">
+            <div
+              v-if="entry.result.parsed.unitType === 'lb'"
+              class="cost-math text-body-small mb-3"
+            >
               <span class="text-medium-emphasis"
                 >{{ formatNum(entry.result.parsed.weight) }}
                 lbs</span
@@ -168,7 +171,7 @@
             </div>
             <div
               v-else-if="entry.result.parsed.unitType === 'ea'"
-              class="cost-math text-caption mb-3"
+              class="cost-math text-body-small mb-3"
             >
               <span class="text-medium-emphasis"
                 >{{ formatMoney(entry.result.parsed.rate) }}/bar</span
@@ -181,17 +184,19 @@
 
             <div class="d-flex align-center" style="gap: 16px;">
               <div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   {{ fromCostLabel(entry.index) }}
                 </div>
-                <div class="text-body-2">
+                <div class="text-body-medium">
                   {{ formatMoney(displayCurrentCost(entry.result, entry.index)) }}
                 </div>
               </div>
               <v-icon icon="mdi-arrow-right" size="small" />
               <div>
-                <div class="text-caption text-medium-emphasis">{{ toCostLabel(entry.index) }}</div>
-                <div class="text-body-2 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis">
+                  {{ toCostLabel(entry.index) }}
+                </div>
+                <div class="text-body-medium font-weight-bold">
                   {{ formatMoney(entry.result.proposedCostPerFoot) }}
                 </div>
               </div>

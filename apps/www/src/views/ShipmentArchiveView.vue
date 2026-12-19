@@ -65,8 +65,8 @@
       <div v-else class="shipment-batches">
         <section v-for="group in groupedShipments" :key="group.key" class="shipment-batch">
           <div class="shipment-batch__header">
-            <h2 class="text-subtitle-1">{{ group.label }}</h2>
-            <span class="text-caption text-medium-emphasis"
+            <h2 class="text-body-large">{{ group.label }}</h2>
+            <span class="text-body-small text-medium-emphasis"
               >{{ group.items.length }}
               shipment(s)</span
             >
@@ -199,8 +199,8 @@
 
           <div class="temp-gallery-header">
             <div>
-              <h3 class="text-subtitle-1">Temp Images</h3>
-              <p class="text-body-2 text-medium-emphasis">
+              <h3 class="text-body-large">Temp Images</h3>
+              <p class="text-body-medium text-medium-emphasis">
                 Selected images become the shipment photo set.
               </p>
             </div>
@@ -231,7 +231,7 @@
                 @click="toggleTempImage(image.id)"
               >
                 <v-img aspect-ratio="1" class="temp-image-card__img" cover :src="image.url" />
-                <v-card-subtitle class="text-caption text-truncate pa-2">
+                <v-card-subtitle class="text-body-small text-truncate pa-2">
                   {{ formatShortDate(image.createdAt) }}
                 </v-card-subtitle>
               </v-card>
@@ -239,7 +239,7 @@
           </v-row>
         </v-card-text>
         <v-card-actions>
-          <div class="text-body-2 text-medium-emphasis">
+          <div class="text-body-medium text-medium-emphasis">
             {{ selectedTempImageIds.length }}
             selected
           </div>

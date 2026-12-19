@@ -217,7 +217,7 @@
                     placeholder="Start typing to search..."
                     variant="outlined"
                   />
-                  <div class="text-body-2 text-medium-emphasis mt-3">
+                  <div class="text-body-medium text-medium-emphasis mt-3">
                     Pick existing parts to treat as sub-components for this assembly.
                   </div>
                   <draggable
@@ -305,7 +305,7 @@
                       </v-list>
                     </template>
                   </draggable>
-                  <div v-else class="text-body-2 text-medium-emphasis mt-3">
+                  <div v-else class="text-body-medium text-medium-emphasis mt-3">
                     No sub-components added yet.
                   </div>
                 </v-expansion-panel-text>
@@ -320,7 +320,7 @@
                   </div>
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>
-                  <div v-if="!part._id" class="text-body-2 text-medium-emphasis">
+                  <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
                     Save this part first to look up parent assemblies.
                   </div>
                   <v-list
@@ -366,7 +366,7 @@
                       </template>
                     </v-list-item>
                   </v-list>
-                  <div v-else class="text-body-2 text-medium-emphasis">
+                  <div v-else class="text-body-medium text-medium-emphasis">
                     No parent components found for this part.
                   </div>
                 </v-expansion-panel-text>
@@ -479,19 +479,19 @@
               </div>
             </v-card-title>
             <v-card-text>
-              <div v-if="isAssembly" class="text-body-2 text-medium-emphasis mb-3">
+              <div v-if="isAssembly" class="text-body-medium text-medium-emphasis mb-3">
                 Jobs can't be made for an assembly. Make jobs for its sub-components instead.
               </div>
-              <div v-if="!part._id" class="text-body-2 text-medium-emphasis">
+              <div v-if="!part._id" class="text-body-medium text-medium-emphasis">
                 Save this part first to view related jobs.
               </div>
               <div v-else-if="partJobsLoading" class="d-flex justify-center py-6">
                 <v-progress-circular color="primary" indeterminate />
               </div>
-              <div v-else-if="partJobsError" class="text-body-2 text-error">
+              <div v-else-if="partJobsError" class="text-body-medium text-error">
                 {{ partJobsError }}
               </div>
-              <div v-else-if="!partJobs.length" class="text-body-2 text-medium-emphasis">
+              <div v-else-if="!partJobs.length" class="text-body-medium text-medium-emphasis">
                 No jobs found for this part yet.
               </div>
               <InfiniteScrollDataTable

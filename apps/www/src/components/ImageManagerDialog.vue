@@ -83,7 +83,7 @@
               </div>
               <div
                 v-if="validImageUrl && urlPreviewLoading"
-                class="text-medium-emphasis text-body-2"
+                class="text-medium-emphasis text-body-medium"
               >
                 Checking image preview...
               </div>
@@ -96,7 +96,7 @@
                   @load="onUrlPreviewLoad"
                 />
               </div>
-              <div v-if="validImageUrl && urlPreviewError" class="text-error text-body-2">
+              <div v-if="validImageUrl && urlPreviewError" class="text-error text-body-medium">
                 The URL did not load as an image in preview.
               </div>
 
@@ -146,10 +146,10 @@
               <v-row v-else dense>
                 <v-col cols="12">
                   <div class="d-flex align-center justify-space-between mb-3">
-                    <div v-if="canSelectMultiple" class="text-body-2 text-medium-emphasis">
+                    <div v-if="canSelectMultiple" class="text-body-medium text-medium-emphasis">
                       Selected temp images: {{ selectedTempImageIds.length }}
                     </div>
-                    <div v-else class="text-body-2 text-medium-emphasis">
+                    <div v-else class="text-body-medium text-medium-emphasis">
                       Select one image to assign.
                     </div>
                     <div class="d-flex align-center gap-2">
@@ -190,7 +190,7 @@
                       </v-btn>
                     </div>
                   </div>
-                  <div v-if="assignSuccess" class="text-success text-body-2 mb-2">
+                  <div v-if="assignSuccess" class="text-success text-body-medium mb-2">
                     {{
                       canStageForUnsavedEntity
                         ? 'Staged selected image(s).'
@@ -199,12 +199,12 @@
                   </div>
                   <div
                     v-if="canStageForUnsavedEntity"
-                    class="text-medium-emphasis text-body-2 mb-2"
+                    class="text-medium-emphasis text-body-medium mb-2"
                   >
                     Staged images will be attached when you save this
                     {{ props.entityType || 'item' }}.
                   </div>
-                  <div v-else-if="!entityId" class="text-warning text-body-2 mb-2">
+                  <div v-else-if="!entityId" class="text-warning text-body-medium mb-2">
                     Save first to assign selected images.
                   </div>
                 </v-col>
@@ -222,7 +222,7 @@
                       class="image-card__busy-overlay"
                     >
                       <v-progress-circular color="primary" indeterminate />
-                      <div class="text-caption mt-2">
+                      <div class="text-body-small mt-2">
                         {{
                           backgroundRemovalId === img.id
                             ? backgroundRemovalLabel
@@ -246,7 +246,7 @@
                       width="100%"
                     />
 
-                    <v-card-subtitle class="image-card__date text-caption mt-1 px-2">
+                    <v-card-subtitle class="image-card__date text-body-small mt-1 px-2">
                       {{ formatImageDate(img.createdAt) }}
                     </v-card-subtitle>
 
@@ -469,10 +469,10 @@
               <v-row v-else dense>
                 <v-col cols="12">
                   <div class="d-flex align-center justify-space-between mb-3">
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-medium text-medium-emphasis">
                       Item images: {{ itemImages.length }}
                     </div>
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-medium text-medium-emphasis">
                       Copy an item image to Temp Gallery for editing.
                     </div>
                   </div>
@@ -481,7 +481,7 @@
                   <v-card class="image-card pa-3 position-relative" elevation="2" hover>
                     <div v-if="itemCopyBusyImageId === img.id" class="image-card__busy-overlay">
                       <v-progress-circular color="primary" indeterminate />
-                      <div class="text-caption mt-2">Copying to Temp Gallery...</div>
+                      <div class="text-body-small mt-2">Copying to Temp Gallery...</div>
                     </div>
                     <v-img
                       aspect-ratio="1"
@@ -491,7 +491,7 @@
                       width="100%"
                     />
 
-                    <v-card-subtitle class="image-card__date text-caption mt-1 px-2">
+                    <v-card-subtitle class="image-card__date text-body-small mt-1 px-2">
                       {{ formatImageDate(img.createdAt) }}
                     </v-card-subtitle>
 

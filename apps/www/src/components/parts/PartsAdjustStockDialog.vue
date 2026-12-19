@@ -11,7 +11,7 @@
   <v-card-text class="pa-6">
     <!-- Quick Adjustment Buttons -->
     <div class="mb-2">
-      <p class="text-caption text-uppercase font-weight-bold opacity-75 mb-2">
+      <p class="text-body-small text-uppercase font-weight-bold opacity-75 mb-2">
         {{ set ? 'Quick Set' : 'Quick Adjust' }}
       </p>
       <div class="button-group">
@@ -76,7 +76,7 @@
 
     <!-- Input and Stock Display -->
     <div class="stock-section">
-      <div class="text-caption text-uppercase font-weight-bold opacity-75 mb-2 mt-8">
+      <div class="text-body-small text-uppercase font-weight-bold opacity-75 mb-2 mt-8">
         {{ set ? 'New Stock' : 'Adjustment' }}
       </div>
       <v-row>
@@ -93,12 +93,12 @@
         <v-col class="d-flex flex-column justify-center" cols="4">
           <div class="stock-display-card">
             <div class="stock-value">
-              <p class="text-caption opacity-75">Current</p>
+              <p class="text-body-small opacity-75">Current</p>
               <p class="current-stock">{{ part.stock }}</p>
             </div>
             <v-icon class="transition-arrow" color="#8b5cf6" icon="mdi-arrow-down" size="x-large" />
             <div class="stock-value">
-              <p class="text-caption opacity-75">New</p>
+              <p class="text-body-small opacity-75">New</p>
               <p
                 class="new-stock"
                 :class="{
