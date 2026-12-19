@@ -49,9 +49,9 @@ const text = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
+  height: 24px;
   padding: 0 8px 0 7px;
-  border-radius: 11px;
+  border-radius: 12px;
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
