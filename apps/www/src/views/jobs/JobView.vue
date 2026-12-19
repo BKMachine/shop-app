@@ -2652,16 +2652,18 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   }
 
   /* Recorded keeps a narrow Fills column. Dates get the short year at this width. */
+  /* Fixed action widths: each row is its own grid, so an auto column would be empty (0 wide)
+     in the header and push every header label out of line with its column. */
   .shipment-columns .shipment-table__head,
   .shipment-columns .shipment-table__row {
-    grid-template-columns: 1.75rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem 2.75rem auto;
+    grid-template-columns: 2.25rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem 2.75rem 2.25rem;
     column-gap: 6px;
   }
 
   /* Planned folds its status into the row number, and Ship becomes an icon. */
   .shipment-columns .shipment-table--planned .shipment-table__head,
   .shipment-columns .shipment-table--planned .shipment-table__row {
-    grid-template-columns: 1.75rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem auto;
+    grid-template-columns: 2.25rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem 4.5rem;
   }
 
   .shipment-columns .shipment-table--planned .shipment-table__head > span:nth-child(6),
@@ -2674,8 +2676,18 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
     --v-field-padding-end: 6px;
   }
 
+  /* Number in a right-aligned slot, check in its own slot after it, so numbers stay lined up
+     with or without a check, in both tables. */
   .shipment-columns .shipment-table__index {
-    gap: 1px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14px;
+    column-gap: 2px;
+    justify-items: end;
+  }
+
+  .shipment-columns .shipment-table__head > span:first-child {
+    padding-right: 16px;
+    text-align: right;
   }
 
   .shipment-columns .shipment-table__index-icon {
