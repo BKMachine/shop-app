@@ -1,9 +1,9 @@
 <template>
-  <!-- The shop's logo (from bk_logo.svg) inlined so it can turn while data loads: either the
-    whole logo turns, or only the gear turns behind the still lettering. -->
+  <!-- The shop's logo (from bk_logo.svg) inlined so its gear can turn while data loads, behind
+    lettering that stays still and readable. -->
   <svg
     aria-label="Loading"
-    :class="['bk-spinner', `bk-spinner--${spin}`]"
+    class="bk-spinner"
     :height="size"
     role="progressbar"
     viewBox="0 0 750 756"
@@ -53,20 +53,14 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    /** 'all' turns the whole logo; 'cog' turns only the gear, leaving the lettering still. */
-    spin?: 'all' | 'cog';
     size?: number | string;
   }>(),
-  { spin: 'all', size: 96 },
+  { size: 96 },
 );
 </script>
 
 <style scoped>
-.bk-spinner--all {
-  animation: bk-spin 1.6s linear infinite;
-}
-
-.bk-spinner--cog .bk-spinner__cog {
+.bk-spinner__cog {
   transform-box: view-box;
   transform-origin: 375px 378px;
   animation: bk-spin 2.4s linear infinite;
@@ -79,8 +73,7 @@ withDefaults(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bk-spinner--all,
-  .bk-spinner--cog .bk-spinner__cog {
+  .bk-spinner__cog {
     animation-duration: 8s;
   }
 }

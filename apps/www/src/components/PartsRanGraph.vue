@@ -65,7 +65,7 @@
     <!-- Everything under the toolbar, so the range can still be changed while it loads. -->
     <div class="parts-ran__body">
       <div v-if="loading" class="parts-ran__loading">
-        <BkLogoSpinner :spin="spinnerStyle" />
+        <BkLogoSpinner />
       </div>
 
       <v-alert v-if="loadError" class="mx-4 mb-2" density="compact" type="warning" variant="tonal">
@@ -294,7 +294,6 @@ import {
 import { DateTime } from 'luxon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bar } from 'vue-chartjs';
-import { useRoute } from 'vue-router';
 import { useTheme } from 'vuetify';
 import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import { themedColor } from '@/lib/colors';
@@ -383,9 +382,6 @@ const customTo = ref(today.value);
 const rows = ref<PartsRanRow[]>([]);
 const machines = ref<MachineInfo[]>([]);
 const loading = ref(false);
-// Trying out two spinners: the whole logo turning, or ?spinner=cog for only the gear.
-const route = useRoute();
-const spinnerStyle = computed(() => (route.query.spinner === 'cog' ? 'cog' : 'all'));
 const loadError = ref('');
 const hiddenDepartments = ref<Set<string>>(new Set());
 const selectedDay = ref<string | null>(null);
