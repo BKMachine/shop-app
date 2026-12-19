@@ -478,10 +478,12 @@ import {
 } from '@repo/utilities/schedule';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useTheme } from 'vuetify';
 import ScheduleEntryDialog from '@/components/schedule/ScheduleEntryDialog.vue';
 import ScheduleLegend from '@/components/schedule/ScheduleLegend.vue';
 import ScheduleMismatchIcon from '@/components/schedule/ScheduleMismatchIcon.vue';
 import ScheduleTile from '@/components/schedule/ScheduleTile.vue';
+import { themedColor } from '@/lib/colors';
 import { dueDateColor } from '@/lib/job_dates';
 import { fetchMachineDepartmentOptions } from '@/lib/machineDepartments';
 import {
@@ -1308,12 +1310,14 @@ function refreshBacklog() {
   }, BACKLOG_REFRESH_DEBOUNCE_MS);
 }
 
+const theme = useTheme();
+
 const customerColors = computed(
   () => new Map(customerStore.customers.map((customer) => [customer._id, customer.color])),
 );
 
 function colorForCustomer(customerId: string) {
-  return customerColor(customerColors.value.get(customerId));
+  return themedColor(customerColor(customerColors.value.get(customerId)), theme.current.value.dark);
 }
 
 /** An op's cycle minutes; null for an untimed op or one without a time. */

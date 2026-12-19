@@ -14,7 +14,7 @@
           v-if="darkPreview"
           class="color-setting__swatch color-setting__swatch--dark"
           :style="{ background: themedColor(color || defaultColor || '#cccccc', true) }"
-          title="Dark mode: dark colours are lightened to stay visible"
+          title="Dark mode: lightened if too dark to see"
         />
         <v-text-field
           v-model="hexInput"

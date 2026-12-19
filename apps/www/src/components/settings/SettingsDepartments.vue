@@ -22,7 +22,7 @@
           <ColorSetting
             v-model="editingItem.color"
             dark-preview
-            description="The Reports chart uses this colour. Dark mode lightens dark colours so they stay visible."
+            description="The Reports chart uses this colour. Dark mode lightens colours too dark to see."
             title="Department Colour"
           />
         </v-form>

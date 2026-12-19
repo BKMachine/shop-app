@@ -82,6 +82,8 @@
 <script setup lang="ts">
 import { diffDays, scheduleDueTone, scheduleEnd } from '@repo/utilities/schedule';
 import { computed, ref, watch } from 'vue';
+import { useTheme } from 'vuetify';
+import { themedColor } from '@/lib/colors';
 import { customerColor, formatDay } from '@/lib/schedule';
 import { useCustomerStore } from '@/stores/customer_store';
 import { usePartImagesStore } from '@/stores/part_images_store';
@@ -118,11 +120,12 @@ watch(partImage, () => {
 });
 
 const customerStore = useCustomerStore();
+const theme = useTheme();
 
 const color = computed(() => {
   const { customerId } = props.entry.job;
   const customer = customerStore.customers.find((candidate) => candidate._id === customerId);
-  return customerColor(customer?.color);
+  return themedColor(customerColor(customer?.color), theme.current.value.dark);
 });
 const dueTone = computed(() => scheduleDueTone(props.entry, props.entry.job.dueDate));
 const isDone = computed(

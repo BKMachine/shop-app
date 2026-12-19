@@ -58,8 +58,9 @@
           <ColorSetting
             v-model="editingColor"
             clearable
+            dark-preview
             :default-color="DEFAULT_CUSTOMER_COLOR"
-            description="Tiles for this customer's jobs on the schedule use this colour."
+            description="Tiles for this customer's jobs on the schedule use this colour. Dark mode lightens colours too dark to see."
             title="Schedule Colour"
           />
           <v-text-field
