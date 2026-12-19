@@ -120,16 +120,17 @@ export function cycleTimeData(op: OpCycleTimes): CycleTimeReviewData {
 }
 
 /**
- * What to warn about a running task, if anything: its time changed partway, or it is steadily
- * off the routing on as many counts as a review needs. A task with no routing time isn't warned
- * about; it is raised for review once it ends.
+ * What to warn about a running task, if anything: its time changed partway, or, on as many
+ * steady counts as a review needs, it is off the routing or its op has no routing time.
  */
 export function cycleTimeWarning(task: RunningTaskCycleTimes): CycleTimeWarningBase | null {
   const kind = task.jump
     ? 'jump'
-    : isRaisable(task) && task.fit === 'mismatch'
-      ? 'off-routing'
-      : null;
+    : !isRaisable(task)
+      ? null
+      : task.fit === 'missing'
+        ? 'missing'
+        : 'off-routing';
   if (!kind) return null;
   return {
     kind,
@@ -152,10 +153,22 @@ export function cycleTimeWarning(task: RunningTaskCycleTimes): CycleTimeWarningB
   };
 }
 
-/** Jumps first, as they are the likeliest to need putting right, then by machine. */
+const WARNING_ORDER: Record<CycleTimeWarningKind, number> = {
+  jump: 0,
+  'off-routing': 1,
+  missing: 2,
+};
+
+/**
+ * Jumps first, as they are the likeliest to need putting right, then tasks off the routing, then
+ * those with no routing time; each by machine.
+ */
 export function compareWarnings(a: CycleTimeWarningBase, b: CycleTimeWarningBase): number {
-  if (a.kind !== b.kind) return a.kind === 'jump' ? -1 : 1;
-  return a.machine.localeCompare(b.machine, undefined, { numeric: true }) || a.job - b.job;
+  return (
+    WARNING_ORDER[a.kind] - WARNING_ORDER[b.kind] ||
+    a.machine.localeCompare(b.machine, undefined, { numeric: true }) ||
+    a.job - b.job
+  );
 }
 
 export type CycleTimePlan = 'create' | 'update' | 'reopen' | 'resolve' | 'none';

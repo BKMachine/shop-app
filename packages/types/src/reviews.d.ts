@@ -68,9 +68,10 @@ declare global {
 
   /**
    * Why a running task's cycle time looks wrong: its time changed partway (`jump`), as when the
-   * next job runs before the task is ended, or it is steadily off the routing (`off-routing`).
+   * next job runs before the task is ended, it is steadily off the routing (`off-routing`), or
+   * its op has no routing time to go by (`missing`).
    */
-  type CycleTimeWarningKind = 'jump' | 'off-routing';
+  type CycleTimeWarningKind = 'jump' | 'off-routing' | 'missing';
 
   /**
    * A running task whose machine time suggests something may be wrong, to put right while it

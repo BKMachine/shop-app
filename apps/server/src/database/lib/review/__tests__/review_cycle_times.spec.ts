@@ -134,21 +134,26 @@ describe('running task warnings', () => {
     ).toBeNull();
   });
 
-  it('leave a task with no routing time for its review once it ends', () => {
-    expect(cycleTimeWarning(task({ fit: 'missing', minutes: null }))).toBeNull();
+  it('are given for a steady run with no routing time to go by', () => {
+    expect(cycleTimeWarning(task({ fit: 'missing', minutes: null }))).toMatchObject({
+      kind: 'missing',
+      suggestedPartsPerCount: 1,
+    });
+    expect(cycleTimeWarning(task({ fit: 'missing', minutes: null, counts: 4 }))).toBeNull();
   });
 
-  it('list jumps first, then by machine', () => {
+  it('list jumps first, then those off the routing, then those with no time, each by machine', () => {
+    const missing = cycleTimeWarning(task({ machine: 'S1', fit: 'missing', minutes: null }));
     const off = (machine: string) =>
       cycleTimeWarning(
         task({ machine, fit: 'mismatch', minutesPerCount: 6, low: 5.95, high: 6.05 }),
       );
-    const list = [off('S10'), off('S2'), cycleTimeWarning(task({ machine: 'S9', jump }))];
+    const list = [missing, off('S10'), off('S2'), cycleTimeWarning(task({ machine: 'S9', jump }))];
     expect(
       list
         .filter((each) => each !== null)
         .sort(compareWarnings)
         .map((each) => each.machine),
-    ).toEqual(['S9', 'S2', 'S10']);
+    ).toEqual(['S9', 'S2', 'S10', 'S1']);
   });
 });
