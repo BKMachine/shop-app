@@ -36,10 +36,18 @@ declare global {
     suggestedPartsPerCount: number;
   }
 
-  /** What was put into the routing when a cycle time review was applied. */
+  /**
+   * Why a review was dismissed: `wrong-job` when the machine was counted against the wrong job
+   * (a task not ended and started at a changeover, or the schedule not updated), `one-off` when
+   * both the machine and the routing are right and that run was just different.
+   */
+  type ReviewDismissReason = 'wrong-job' | 'one-off';
+
+  /** What was put into the routing when a cycle time review was applied, or why it was dismissed. */
   interface CycleTimeResolution {
     minutes?: number;
     partsPerCount?: number;
+    reason?: ReviewDismissReason;
   }
 
   /** The part a review is about, as the review page shows it. */

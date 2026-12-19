@@ -38,6 +38,8 @@ const ApplyCycleTime = z
     message: 'Give the minutes, the parts a count, or both.',
   });
 
+const Dismiss = z.strictObject({ reason: z.enum(['wrong-job', 'one-off']).optional() });
+
 router.get('/reviews', async (req, res, next) => {
   const { success, data } = ListQuery.safeParse(req.query);
   if (!success) return next(new HttpError(400, 'status is open or closed.'));
@@ -81,8 +83,10 @@ router.post('/reviews/:id/dismiss', async (req, res, next) => {
   narrowKnownDevice(req);
   const { id } = req.params;
   if (!isValidId(id)) return next(new HttpError(400, 'Invalid review id.'));
+  const { success, data } = Dismiss.safeParse(req.body ?? {});
+  if (!success) return next(new HttpError(400, 'reason is wrong-job or one-off.'));
   try {
-    res.status(200).json(await ReviewService.dismiss(id, resolvingDevice(req)));
+    res.status(200).json(await ReviewService.dismiss(id, resolvingDevice(req), data.reason));
   } catch (err) {
     next(err);
   }

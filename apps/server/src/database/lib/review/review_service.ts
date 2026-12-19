@@ -164,9 +164,13 @@ async function applyCycleTime(
   return toItem(doc);
 }
 
-async function dismiss(id: string, device: ResolvingDevice): Promise<ReviewItem> {
+async function dismiss(
+  id: string,
+  device: ResolvingDevice,
+  reason?: ReviewDismissReason,
+): Promise<ReviewItem> {
   const doc = await findOpen(id);
-  close(doc, 'dismissed', device);
+  close(doc, 'dismissed', device, reason ? ({ reason } satisfies CycleTimeResolution) : null);
   await doc.save();
   announce();
   return toItem(doc);

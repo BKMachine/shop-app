@@ -5,7 +5,7 @@
         <div>
           <div class="text-title-large">Review</div>
           <div class="text-body-small text-medium-emphasis">
-            Things the app noticed that may need putting right
+            Machine cycle times that don't match the routing. Pick what's right for each.
           </div>
         </div>
         <v-spacer />
@@ -28,7 +28,7 @@
           variant="text"
           @click="refreshNow"
         >
-          Check now
+          Check machines now
         </v-btn>
       </div>
 
@@ -38,7 +38,7 @@
 
       <div v-if="tab === 'open'" class="review__list">
         <div v-if="!loading && !items.length" class="review__empty text-medium-emphasis">
-          Nothing to review.
+          Nothing to review. Every machine's cycle time matches its routing.
         </div>
         <ReviewCycleTimeCard
           v-for="item in items"
@@ -170,14 +170,19 @@ async function reopen(item: ReviewItem) {
   }
 }
 
+const DISMISS_REASONS: Record<ReviewDismissReason, string> = {
+  'wrong-job': "another job's cycles were counted",
+  'one-off': 'both right, a one-off run',
+};
+
 /** What was done with a closed review, in a few words. */
 function outcome(item: ReviewItem): string {
   if (item.status === 'resolved') return 'the routing fits now';
-  if (item.status === 'dismissed') return '';
-  const { minutes, partsPerCount } = item.resolution ?? {};
+  const { minutes, partsPerCount, reason } = item.resolution ?? {};
+  if (item.status === 'dismissed') return reason ? DISMISS_REASONS[reason] : '';
   return [
-    minutes !== undefined ? `routing ${formatCycle(minutes)}` : '',
-    partsPerCount !== undefined ? `${partsPerCount} parts a count` : '',
+    minutes !== undefined ? `routing ${formatCycle(minutes)} a part` : '',
+    partsPerCount !== undefined ? `${partsPerCount} parts a cycle` : '',
   ]
     .filter(Boolean)
     .join(', ');
