@@ -25,6 +25,16 @@
 
       <div class="review-warnings__text">
         <div class="review-warnings__line">
+          <v-chip
+            class="review-warnings__chip"
+            :color="chipOf(warning).color"
+            density="comfortable"
+            label
+            size="x-small"
+            variant="tonal"
+          >
+            {{ chipOf(warning).text }}
+          </v-chip>
           <b>{{ warning.machine }}</b>
           on job #{{ warning.job }} ·
           <router-link
@@ -139,6 +149,15 @@ function imageOf(warning: CycleTimeWarning): string {
 
 function opLabel(warning: CycleTimeWarning): string {
   return warning.op === null ? warning.operation : `op ${warning.op}`;
+}
+
+/** The likeliest cause, at a glance, as the row's chip names it. */
+function chipOf(warning: CycleTimeWarning): { text: string; color: string } {
+  if (warning.kind === 'missing') return { text: 'No routing time', color: 'info' };
+  if (warning.kind === 'off-routing' && warning.suggestedPartsPerCount > 1) {
+    return { text: `${warning.suggestedPartsPerCount} parts per cycle?`, color: 'primary' };
+  }
+  return { text: 'Wrong job?', color: 'error' };
 }
 
 /** The task's time a cycle as it runs now: since the jump, when it had one. */
@@ -276,6 +295,12 @@ async function setPartsPerCount(warning: CycleTimeWarning) {
 .review-warnings__part:hover,
 .review-warnings__part:focus-visible {
   text-decoration: underline;
+}
+
+.review-warnings__chip {
+  margin-right: 6px;
+  font-weight: 600;
+  vertical-align: 1px;
 }
 
 .review-warnings__why {
