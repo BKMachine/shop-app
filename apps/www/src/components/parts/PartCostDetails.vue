@@ -125,21 +125,7 @@
                 @focus="onCycleFocus(element.rowId, element.operation.time)"
                 @keydown.enter.prevent="onCycleBlur(element.rowId, index)"
                 @update:model-value="onCycleInput(element.rowId, $event)"
-              >
-                <!-- Set from the review page when the machine counts once for several parts. -->
-                <template v-if="(element.operation.partsPerCount ?? 1) > 1" #append-inner>
-                  <v-chip
-                    class="routing-row__per-count"
-                    closable
-                    size="x-small"
-                    :title="`Each count on the machine is ${element.operation.partsPerCount} parts of this op. Close to count each part again.`"
-                    variant="tonal"
-                    @click:close="element.operation.partsPerCount = 1"
-                  >
-                    ×{{ element.operation.partsPerCount }}
-                  </v-chip>
-                </template>
-              </v-text-field>
+              />
               <v-btn
                 :aria-pressed="Boolean(element.operation.noCycleTime)"
                 class="routing-row__action routing-row__no-time"
@@ -898,10 +884,6 @@ function onAdditionalCostsUpdate(value: string, rowId: string, idx: number) {
 
 .routing-row__time {
   grid-area: time;
-}
-
-.routing-row__per-count {
-  flex-shrink: 0;
 }
 
 /* Neutral circle behind the row's icon buttons; the clock's warning tonal style overrides it. */

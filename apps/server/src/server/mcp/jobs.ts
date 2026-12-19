@@ -118,7 +118,7 @@ export default function registerJobTools(server: McpServer): void {
     {
       title: 'Get job',
       description:
-        "A job's full details: the summary fields plus notes, material ordered and on-hand dates, the shipment schedule, shipments made, the machines it ran on with each run's start and end time, and its bookings on the machine schedule (as find_bookings gives them). A task or run with no end is still running. Job dates are calendar dates (YYYY-MM-DD); machine run times are timestamps.",
+        "A job's full details: the summary fields plus notes, material ordered and on-hand dates, the shipment schedule, shipments made, the machines it ran on with each run's start and end time and the parts each machine cycle made (partsPerCycle, from the setup), and its bookings on the machine schedule (as find_bookings gives them). A task or run with no end is still running. Job dates are calendar dates (YYYY-MM-DD); machine run times are timestamps.",
       inputSchema: GetJobInput,
       annotations: { readOnlyHint: true },
     },
@@ -149,6 +149,7 @@ export default function registerJobTools(server: McpServer): void {
         machineTime: (job.productionTasks ?? []).map((task) => ({
           machine: task.machineName,
           machineType: task.machineType,
+          partsPerCycle: task.partsPerCount ?? 1,
           startedAt: task.startedAt,
           endedAt: task.endedAt ?? null,
           runs: (task.runs ?? []).map(({ startedAt, endedAt }) => ({

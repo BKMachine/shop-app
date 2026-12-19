@@ -2,13 +2,7 @@ import JobService from '../database/lib/job/job_service.js';
 import machines from '../machines/index.js';
 import { queryRows } from './influx.js';
 import { buildPartsRanChangesQuery, countedParts } from './partsRan.js';
-import {
-  type CountedParts,
-  CYCLE_TOLERANCE,
-  fitCycle,
-  minutesPerCount,
-  type TaskSpan,
-} from './partsValue.js';
+import { type CountedParts, CYCLE_TOLERANCE, fitCycle, type TaskSpan } from './partsValue.js';
 
 /**
  * The machine time each routing op has taken a count lately, from the counts machines made while
@@ -25,6 +19,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How a routing op's minutes compare with what the machines took. */
 export type CycleTimeFit = 'fits' | 'mismatch' | 'missing';
 
+/** A job's task whose counts an op's machine time was taken from. */
+export interface CycleTimeTask {
+  job: number;
+  /** The task's id within its job. */
+  taskId: string;
+  machine: string;
+  /** Parts each count stood for on the task. */
+  partsPerCount: number;
+  counts: number;
+}
+
 export interface OpCycleTimes {
   partId: string;
   part: string;
@@ -33,6 +38,11 @@ export interface OpCycleTimes {
   operation: string;
   /** The routing's minutes a part, or null when it has none. */
   minutes: number | null;
+  /**
+   * Parts a cycle of the tasks with the most counts. The times a count below are at it: each
+   * count is taken a part at a time, by its own task's parts a cycle, so tasks set to different
+   * ones compare.
+   */
   partsPerCount: number;
   fit: CycleTimeFit;
   /** Counts with a known machine time, which the times are taken from. */
@@ -46,6 +56,7 @@ export interface OpCycleTimes {
   /** When the first and last of the counts ran, as ISO times. */
   firstAt: string;
   lastAt: string;
+  tasks: CycleTimeTask[];
 }
 
 /** The range asked for can't be used, which is the caller's mistake rather than a failure. */
@@ -65,6 +76,23 @@ function weightedQuantile(sorted: Sample[], share: number): number {
     if (seen >= share * total) return sample.minutes;
   }
   return sorted.at(-1)?.minutes ?? 0;
+}
+
+/** The parts a cycle most of the counts were made at; the smaller one when two tie. */
+function mostCountedPartsPerCount(tasks: CycleTimeTask[]): number {
+  const counts = new Map<number, number>();
+  for (const task of tasks) {
+    counts.set(task.partsPerCount, (counts.get(task.partsPerCount) ?? 0) + task.counts);
+  }
+  let best = 1;
+  let bestCounts = -1;
+  for (const [parts, total] of [...counts.entries()].sort((a, b) => a[0] - b[0])) {
+    if (total > bestCounts) {
+      best = parts;
+      bestCounts = total;
+    }
+  }
+  return best;
 }
 
 /** The single open op a stretch's counts plainly belong to, if there is one. */
@@ -89,7 +117,14 @@ export function summarizeCycleTimes(
 
   const byOp = new Map<
     string,
-    { span: TaskSpan; samples: Sample[]; machines: Set<string>; jobs: Set<number>; at: number[] }
+    {
+      span: TaskSpan;
+      samples: Sample[];
+      machines: Set<string>;
+      jobs: Set<number>;
+      at: number[];
+      tasks: Map<string, CycleTimeTask>;
+    }
   >();
   for (const entry of counted) {
     if (!(entry.timed > 0) || !(entry.timedMs > 0)) continue;
@@ -103,23 +138,38 @@ export function summarizeCycleTimes(
     const key = `${span.partId} ${span.routingId}`;
     let op = byOp.get(key);
     if (!op) {
-      op = { span, samples: [], machines: new Set(), jobs: new Set(), at: [] };
+      op = { span, samples: [], machines: new Set(), jobs: new Set(), at: [], tasks: new Map() };
       byOp.set(key, op);
     }
-    op.samples.push({ minutes: machineMinutes, weight: entry.timed });
-    op.machines.add(machineName(entry.machineId));
+    // A part at a time, by the parts a cycle the count's own task was set to.
+    op.samples.push({ minutes: machineMinutes / span.partsPerCount, weight: entry.timed });
+    const machine = machineName(entry.machineId);
+    op.machines.add(machine);
     op.jobs.add(span.job);
     op.at.push(entry.at);
+    const taskKey = `${span.job} ${span.taskId}`;
+    const task = op.tasks.get(taskKey) ?? {
+      job: span.job,
+      taskId: span.taskId,
+      machine,
+      partsPerCount: span.partsPerCount,
+      counts: 0,
+    };
+    task.counts += entry.timed;
+    op.tasks.set(taskKey, task);
   }
 
-  return [...byOp.values()].map(({ span, samples, machines: names, jobs, at }) => {
+  return [...byOp.values()].map(({ span, samples, machines: names, jobs, at, tasks }) => {
+    const taskList = [...tasks.values()].sort(
+      (a, b) => a.job - b.job || a.machine.localeCompare(b.machine),
+    );
+    const partsPerCount = mostCountedPartsPerCount(taskList);
     const sorted = [...samples].sort((a, b) => a.minutes - b.minutes);
-    const middle = weightedQuantile(sorted, 0.5);
-    const routing = minutesPerCount(span);
+    const perPart = weightedQuantile(sorted, 0.5);
     const fit: CycleTimeFit =
-      routing === null
+      span.minutes === null
         ? 'missing'
-        : Math.abs(middle - routing) / routing <= CYCLE_TOLERANCE + 1e-9
+        : Math.abs(perPart - span.minutes) / span.minutes <= CYCLE_TOLERANCE + 1e-9
           ? 'fits'
           : 'mismatch';
     return {
@@ -129,16 +179,17 @@ export function summarizeCycleTimes(
       op: span.op,
       operation: span.operation,
       minutes: span.minutes,
-      partsPerCount: span.partsPerCount,
+      partsPerCount,
       fit,
       counts: samples.reduce((sum, sample) => sum + sample.weight, 0),
-      minutesPerCount: middle,
-      low: weightedQuantile(sorted, 0.25),
-      high: weightedQuantile(sorted, 0.75),
+      minutesPerCount: perPart * partsPerCount,
+      low: weightedQuantile(sorted, 0.25) * partsPerCount,
+      high: weightedQuantile(sorted, 0.75) * partsPerCount,
       machines: [...names].sort(),
       jobs: [...jobs].sort((a, b) => a - b),
       firstAt: new Date(Math.min(...at)).toISOString(),
       lastAt: new Date(Math.max(...at)).toISOString(),
+      tasks: taskList,
     };
   });
 }

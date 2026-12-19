@@ -49,6 +49,7 @@ const productionTaskSchema = z.strictObject({
   startedAt: z.coerce.date(),
   endedAt: z.coerce.date().nullish(),
   runs: z.array(productionTaskRunSchema).optional(),
+  partsPerCount: z.number().int().min(1).max(1000).optional(),
 });
 const shipmentScheduleEntrySchema = z.strictObject({
   shipDate: z.preprocess(coerceJobDate, z.coerce.date()),
@@ -141,6 +142,24 @@ router.get('/jobs', async (req, res, next) => {
 router.get('/jobs/part-ids', async (_req, res, next) => {
   try {
     res.status(200).json(await Jobs.listPartIds());
+  } catch (e) {
+    next(e);
+  }
+});
+
+const PartsPerCountQuery = z.object({
+  part: mongoObjectId,
+  op: z.coerce.number().int().positive().optional(),
+});
+
+// The parts a cycle the part's latest task for an op was set to, which a new one starts at
+router.get('/jobs/parts-per-count', async (req, res, next) => {
+  const { success, data } = PartsPerCountQuery.safeParse(req.query);
+  if (!success) return next(new HttpError(400, 'Give the part id, and the op if there is one.'));
+  try {
+    res
+      .status(200)
+      .json({ partsPerCount: await Jobs.lastPartsPerCount(data.part, data.op ?? null) });
   } catch (e) {
     next(e);
   }

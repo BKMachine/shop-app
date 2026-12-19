@@ -11,8 +11,6 @@ export interface PartRoutingDoc {
   /** Cycle time in minutes. */
   time: number;
   noCycleTime?: boolean;
-  /** Parts each step of the machine's part counter stands for on this op. 1 when unset. */
-  partsPerCount?: number;
 }
 
 export interface PartDoc {
@@ -29,9 +27,7 @@ const schema = new Schema<PartDoc>(
   {
     part: String,
     price: Number,
-    routing: [
-      { op: Number, operation: String, time: Number, noCycleTime: Boolean, partsPerCount: Number },
-    ],
+    routing: [{ op: Number, operation: String, time: Number, noCycleTime: Boolean }],
     subComponentIds: [{ partId: Schema.Types.ObjectId, qty: Number }],
     derived: { shopRate: Number },
   },

@@ -10,6 +10,17 @@ declare global {
    */
   type ReviewStatus = 'open' | 'applied' | 'dismissed' | 'resolved';
 
+  /** A job's task whose machine counts a cycle time review was taken from. */
+  interface CycleTimeReviewTask {
+    job: number;
+    /** The task's id within the job. */
+    taskId: string;
+    machine: string;
+    /** Parts each count stood for on the task. */
+    partsPerCount: number;
+    counts: number;
+  }
+
   /** A routing op whose cycle time doesn't fit, or is missing from, what its machines take a count. */
   interface CycleTimeReviewData {
     partId: string;
@@ -20,6 +31,7 @@ declare global {
     operation: string;
     /** The routing's minutes a part when last checked, or null when it had none. */
     minutes: number | null;
+    /** Parts a cycle the tasks were set to (the most counted one's); the times a count are at it. */
     partsPerCount: number;
     fit: 'mismatch' | 'missing';
     /** Counts with a known machine time the times come from. */
@@ -34,6 +46,8 @@ declare global {
     lastAt: string;
     /** Parts a count looks to stand for, from how many routing cycles a count takes; 1 if none. */
     suggestedPartsPerCount: number;
+    /** The tasks the counts came from. Absent on reviews last checked before tasks were kept. */
+    tasks?: CycleTimeReviewTask[];
   }
 
   /**
@@ -43,7 +57,10 @@ declare global {
    */
   type ReviewDismissReason = 'wrong-job' | 'one-off';
 
-  /** What was put into the routing when a cycle time review was applied, or why it was dismissed. */
+  /**
+   * What a cycle time review put right when applied: the routing's minutes a part, the parts a
+   * cycle on the tasks the counts came from, or both. Or why it was dismissed.
+   */
   interface CycleTimeResolution {
     minutes?: number;
     partsPerCount?: number;

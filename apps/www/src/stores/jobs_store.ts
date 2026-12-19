@@ -36,6 +36,7 @@ function normalizeProductionTasksValue(tasks: JobProductionTask[] | undefined) {
           })),
         }
       : {}),
+    ...(task.partsPerCount ? { partsPerCount: task.partsPerCount } : {}),
   }));
 }
 

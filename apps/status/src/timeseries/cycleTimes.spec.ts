@@ -21,6 +21,7 @@ function span(fields: Partial<TaskSpan>): TaskSpan {
     from: 0,
     to: Number.POSITIVE_INFINITY,
     job: 156,
+    taskId: 't1',
     partId: 'p1',
     part: 'HUB',
     op: 10,
@@ -63,9 +64,35 @@ describe('cycle times by op', () => {
     });
   });
 
-  it('fits an op whose counts stand for several parts', () => {
+  it('fits an op whose task says each count stands for several parts', () => {
     const [op] = summarizeCycleTimes([counted(HOUR, 10, 5.8)], [span({ partsPerCount: 2 })], name);
-    expect(op?.fit).toBe('fits');
+    expect(op).toMatchObject({
+      fit: 'fits',
+      partsPerCount: 2,
+      minutesPerCount: 5.8,
+      tasks: [{ job: 156, taskId: 't1', machine: 'ML3', partsPerCount: 2, counts: 10 }],
+    });
+  });
+
+  it('takes each count a part at a time by its own task, so 1-up and 2-up runs compare', () => {
+    const oneUp = span({ job: 150, taskId: 'a', from: 0, to: 10 * HOUR });
+    const twoUp = span({ job: 156, taskId: 'b', from: 10 * HOUR, partsPerCount: 2 });
+    const [op] = summarizeCycleTimes(
+      [counted(HOUR, 10, 2.5), counted(11 * HOUR, 30, 5)],
+      [oneUp, twoUp],
+      name,
+    );
+
+    expect(op).toMatchObject({ fit: 'fits', partsPerCount: 2, minutesPerCount: 5 });
+    expect(op?.tasks).toEqual([
+      expect.objectContaining({ job: 150, partsPerCount: 1, counts: 10 }),
+      expect.objectContaining({ job: 156, partsPerCount: 2, counts: 30 }),
+    ]);
+  });
+
+  it('shows a 2-up run left at 1 a cycle as twice the routing, at 1 a cycle', () => {
+    const [op] = summarizeCycleTimes([counted(HOUR, 10, 5)], [span({})], name);
+    expect(op).toMatchObject({ fit: 'mismatch', partsPerCount: 1, minutesPerCount: 5 });
   });
 
   it('marks an op with no routing time as missing', () => {

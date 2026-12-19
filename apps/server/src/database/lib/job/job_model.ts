@@ -52,6 +52,8 @@ const productionTaskSchema = new Schema<JobProductionTaskDocumentFields>(
     startedAt: { type: Date, required: true },
     endedAt: { type: Date, default: null },
     runs: { type: [productionTaskRunSchema], default: undefined },
+    // Parts each machine count stands for, from the setup; unset on older tasks (1 a cycle).
+    partsPerCount: { type: Number, min: 1, default: undefined },
   },
   {
     _id: false,

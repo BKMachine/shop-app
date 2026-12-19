@@ -224,6 +224,22 @@
                           <div class="production-entry__label">Duration</div>
                           <div class="production-entry__value">{{ formatTaskDuration(task) }}</div>
                         </div>
+                        <div>
+                          <div class="production-entry__label">Parts a cycle</div>
+                          <div class="production-entry__value production-entry__parts">
+                            {{ task.partsPerCount ?? 1 }}
+                            <v-btn
+                              :aria-label="`Change parts a cycle for task ${index + 1}`"
+                              density="comfortable"
+                              :disabled="productionTaskLoading"
+                              icon="mdi-pencil-outline"
+                              size="small"
+                              title="Change parts a cycle"
+                              variant="text"
+                              @click="requestPartsPerCount(task.id)"
+                            />
+                          </div>
+                        </div>
                         <div class="production-entry__action">
                           <v-btn
                             v-if="!task.endedAt"
@@ -805,6 +821,19 @@
               </v-list-item>
             </template>
           </v-select>
+
+          <v-text-field
+            v-if="selectedStartTaskMachine"
+            v-model="startTaskPartsPerCount"
+            class="mt-4 production-dialog__parts"
+            :hint="startTaskPartsHint"
+            inputmode="numeric"
+            label="Parts a cycle"
+            min="1"
+            persistent-hint
+            :rules="[partsPerCountRule]"
+            type="number"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -816,6 +845,48 @@
             @click="confirmStartTask"
           >
             Start Task
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      max-width="420"
+      :model-value="Boolean(partsTaskId)"
+      @update:model-value="!$event && closePartsDialog()"
+    >
+      <v-card>
+        <v-card-title>Parts a cycle</v-card-title>
+        <v-card-text>
+          <div v-if="pendingPartsTask" class="production-dialog__details mb-4">
+            {{ taskSummary(pendingPartsTask) }}
+          </div>
+          <v-text-field
+            v-model="partsInput"
+            class="production-dialog__parts"
+            hint="Each count this task's machine makes is counted as this many parts, the ones already made too."
+            inputmode="numeric"
+            label="Parts a cycle"
+            min="1"
+            persistent-hint
+            :rules="[partsPerCountRule]"
+            type="number"
+            @keydown.enter.prevent="confirmPartsPerCount"
+          />
+          <div v-if="draftIsAltered" class="text-medium-emphasis mt-3">
+            Unsaved changes on this page will be discarded.
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="closePartsDialog">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            :disabled="!canConfirmPartsPerCount"
+            :loading="productionTaskLoading"
+            @click="confirmPartsPerCount"
+          >
+            Save
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -970,6 +1041,11 @@ const endTaskConfirmTaskId = ref<string | null>(null);
 const endTaskFinalForJob = ref(false);
 const endTaskActualProductionQty = ref('');
 const reopenTaskConfirmTaskId = ref<string | null>(null);
+const startTaskPartsPerCount = ref<string | number>(1);
+// What the part's last task for the chosen op was set to, which the field starts at.
+const startTaskPartsFromLast = ref(1);
+const partsTaskId = ref<string | null>(null);
+const partsInput = ref<string | number>(1);
 const job = ref<Job | null>(null);
 const draft = ref(createEmptyDraft());
 const createRouteHydrationKey = ref<string | null>(null);
@@ -1151,6 +1227,17 @@ const pendingReopenTaskMachineBusyJobNumber = computed(() => {
   if (machine.runningTaskJobNumber === job.value?.jobNumber) return null;
   return machine.runningTaskJobNumber;
 });
+const pendingPartsTask = computed(
+  () => productionTasks.value.find((task) => task.id === partsTaskId.value) || null,
+);
+const canConfirmPartsPerCount = computed(() => {
+  const parts = partsPerCountValue(partsInput.value);
+  return (
+    !productionTaskLoading.value &&
+    parts !== null &&
+    parts !== (pendingPartsTask.value?.partsPerCount ?? 1)
+  );
+});
 const canConfirmReopenProductionTask = computed(
   () =>
     !productionTaskLoading.value &&
@@ -1168,7 +1255,15 @@ const canOpenStartTaskDialog = computed(
     job.value?.status !== 'closed',
 );
 const canConfirmStartTask = computed(
-  () => canOpenStartTaskDialog.value && Boolean(selectedStartTaskMachine.value),
+  () =>
+    canOpenStartTaskDialog.value &&
+    Boolean(selectedStartTaskMachine.value) &&
+    partsPerCountValue(startTaskPartsPerCount.value) !== null,
+);
+const startTaskPartsHint = computed(() =>
+  startTaskPartsFromLast.value > 1
+    ? `This op's last task made ${startTaskPartsFromLast.value} a cycle.`
+    : 'Parts each machine cycle makes, such as 2 on a 2-up fixture.',
 );
 const selectedStartTaskOp = ref<number | null>(null);
 const jobRouting = computed<RoutingOperation[]>(() => {
@@ -1243,6 +1338,25 @@ watch(
     selectedStartTaskOp.value = suggestedStartTaskOp.value?.op ?? null;
   },
 );
+
+// Starts at what the part's last task for the op was set to, as a setup is usually used again.
+watch([startTaskDialog, selectedStartTaskOp], async ([open, op]) => {
+  const part = job.value?.part;
+  const partId = part && typeof part === 'object' ? part._id : part;
+  if (!open || !partId) return;
+  let parts = 1;
+  try {
+    const { data } = await api.get<{ partsPerCount: number }>('/jobs/parts-per-count', {
+      params: { part: partId, ...(op ? { op } : {}) },
+    });
+    parts = partsPerCountValue(data.partsPerCount) ?? 1;
+  } catch {
+    // Left at 1, which the operator can change.
+  }
+  if (!startTaskDialog.value || selectedStartTaskOp.value !== op) return;
+  startTaskPartsFromLast.value = parts;
+  startTaskPartsPerCount.value = parts;
+});
 
 watch(
   () => route.fullPath,
@@ -2175,6 +2289,24 @@ function closeStartTaskDialog() {
   startTaskDialog.value = false;
   resetStartTaskMachineSelection();
   selectedStartTaskOp.value = null;
+  startTaskPartsPerCount.value = 1;
+  startTaskPartsFromLast.value = 1;
+}
+
+/** A whole number of parts a cycle from 1, or null when the field doesn't hold one. */
+function partsPerCountValue(value: string | number | null | undefined): number | null {
+  const parts = Number(value);
+  return Number.isInteger(parts) && parts >= 1 && parts <= 1000 ? parts : null;
+}
+
+function partsPerCountRule(value: string | number) {
+  return partsPerCountValue(value) !== null || 'A whole number from 1.';
+}
+
+/** The task's machine and op, as its card heads it. */
+function taskSummary(task: JobProductionTask) {
+  const op = task.op ? [formatRoutingOp(task.op), task.operation].filter(Boolean).join(' · ') : '';
+  return [task.machineName, op].filter(Boolean).join(': ');
 }
 
 async function confirmStartTask() {
@@ -2191,6 +2323,7 @@ async function confirmStartTask() {
       ...startTaskOperationFields(),
       startedAt: currentTimestampValue(),
       endedAt: null,
+      partsPerCount: partsPerCountValue(startTaskPartsPerCount.value) ?? 1,
     },
   ];
   const nextDraft = applyJobStatus(jobToDraft(job.value), 'in_process');
@@ -2310,6 +2443,43 @@ async function confirmReopenProductionTask() {
     job.value = updatedJob;
     draft.value = jobToDraft(updatedJob);
     closeReopenTaskDialog();
+  } finally {
+    productionTaskLoading.value = false;
+  }
+}
+
+function requestPartsPerCount(taskId: string) {
+  const task = productionTasks.value.find((currentTask) => currentTask.id === taskId);
+  if (!task || productionTaskLoading.value) return;
+
+  partsInput.value = task.partsPerCount ?? 1;
+  partsTaskId.value = taskId;
+}
+
+function closePartsDialog() {
+  partsTaskId.value = null;
+}
+
+async function confirmPartsPerCount() {
+  const parts = partsPerCountValue(partsInput.value);
+  if (!job.value || !pendingPartsTask.value || parts === null || !canConfirmPartsPerCount.value) {
+    return;
+  }
+
+  const nextTasks = productionTasks.value.map((task) =>
+    task.id === pendingPartsTask.value?.id ? { ...task, partsPerCount: parts } : task,
+  );
+
+  productionTaskLoading.value = true;
+  try {
+    const updatedJob = await jobsStore.update({
+      ...toJobPayload(jobToDraft(job.value), nextTasks),
+      _id: job.value._id,
+      jobNumber: job.value.jobNumber,
+    });
+    job.value = updatedJob;
+    draft.value = jobToDraft(updatedJob);
+    closePartsDialog();
   } finally {
     productionTaskLoading.value = false;
   }
@@ -2848,7 +3018,7 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
 
 .production-entry__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
   gap: 16px;
   align-items: end;
 }
@@ -2864,6 +3034,22 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
 .production-entry__value {
   margin-top: 6px;
   font-weight: 600;
+}
+
+.production-entry__parts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The edit button sits on the value's line without making it taller. */
+.production-entry__parts .v-btn {
+  margin-block: -8px;
+}
+
+/* A narrow box for a small number; its hint keeps the dialog width. */
+.production-dialog__parts :deep(.v-input__control) {
+  max-width: 220px;
 }
 
 .production-entry__runs {

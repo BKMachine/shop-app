@@ -124,6 +124,7 @@
             <template #label>
               <span class="review-card__answer-body">
                 <b>Each cycle makes more than one part.</b>
+                <span>{{ jobsRan }}</span>
                 <v-text-field
                   v-model.number="partsInput"
                   aria-label="Parts a cycle"
@@ -407,11 +408,36 @@ const submitLabel = computed(() => {
   return 'Dismiss';
 });
 
-const submitNote = computed(() =>
-  dismissing.value
-    ? `Moves to Closed. It comes back only if the machine's time changes a lot.`
-    : `Changes ${opShort.value} in ${partName.value}'s routing.`,
-);
+/** The jobs the cycles came from, as "#150 and #155". */
+const jobsText = computed(() => {
+  const tasks = data.value.tasks ?? [];
+  const jobs = [...new Set(tasks.length ? tasks.map((task) => task.job) : data.value.jobs)];
+  const named = jobs.map((job) => `#${job}`);
+  return named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : named[0];
+});
+const jobsRan = computed(() => {
+  const tasks = data.value.tasks ?? [];
+  const many = new Set(tasks.length ? tasks.map((task) => task.job) : data.value.jobs).size > 1;
+  return `${many ? 'Jobs' : 'Job'} ${jobsText.value} ran`;
+});
+/** The tasks a parts a cycle answer changes, as the note under the button names them. */
+const tasksChanged = computed(() => {
+  const tasks = data.value.tasks ?? [];
+  const [task] = tasks;
+  if (tasks.length === 1 && task) return `job #${task.job}'s task on ${task.machine}`;
+  return `the tasks on job${tasks.length > 1 ? 's' : ''} ${jobsText.value}`;
+});
+
+const submitNote = computed(() => {
+  if (dismissing.value) {
+    return `Moves to Closed. It comes back only if the machine's time changes a lot.`;
+  }
+  const routing = `${opShort.value} in ${partName.value}'s routing`;
+  if (answer.value !== 'parts') return `Changes ${routing}.`;
+  return partsSetsMinutes.value
+    ? `Changes ${tasksChanged.value} and ${routing}.`
+    : `Changes ${tasksChanged.value}. The routing stays as it is.`;
+});
 
 const busy = ref(false);
 
@@ -450,7 +476,7 @@ function submit() {
         partsPerCount,
         ...(minutes ? { minutes } : {}),
       });
-      toastSuccess(`${title}: each cycle is ${partsPerCount} parts`);
+      toastSuccess(`${title}: ${partsPerCount} parts a cycle on ${jobsText.value}`);
       return item;
     });
     return;

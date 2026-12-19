@@ -269,6 +269,11 @@ declare global {
     endedAt?: string | Date | null;
     /** Individual start/stop periods; only present once a task has been reopened. */
     runs?: JobProductionTaskRun[];
+    /**
+     * Parts each machine count stands for on this task: the setup's parts a cycle, such as 2 on a
+     * 2-up fixture. Unset on tasks from before it was kept, which count 1 a cycle.
+     */
+    partsPerCount?: number;
   }
 
   interface JobShipmentScheduleEntry {

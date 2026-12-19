@@ -22,6 +22,8 @@ export interface OpCycleTimes {
   jobs: number[];
   firstAt: string;
   lastAt: string;
+  /** The tasks the counts came from; absent from a status app older than this. */
+  tasks?: CycleTimeReviewTask[];
 }
 
 /** Counts needed before an op's machine time is trusted enough to raise. */
@@ -83,6 +85,7 @@ export function cycleTimeData(op: OpCycleTimes): CycleTimeReviewData {
     firstAt: op.firstAt,
     lastAt: op.lastAt,
     suggestedPartsPerCount: suggestedPartsPerCount(op),
+    tasks: op.tasks ?? [],
   };
 }
 

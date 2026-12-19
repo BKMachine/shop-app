@@ -1,6 +1,7 @@
 import logger from '../../../logger.js';
 import HttpError from '../../../server/middleware/httpError.js';
 import { emit } from '../../../server/sockets.js';
+import JobService from '../job/job_service.js';
 import Part from '../part/part_model.js';
 import PartService from '../part/part_service.js';
 import {
@@ -127,9 +128,9 @@ function close(
 }
 
 /**
- * Puts a cycle time review into its part's routing: the op's minutes a part, how many parts each
- * count stands for, or both. The part is saved as any edit is, so its costs follow and it is
- * audited.
+ * Puts a cycle time review right: the op's minutes a part into its part's routing, the parts a
+ * cycle onto the job tasks its counts came from, or both. Each is saved as any edit is, so the
+ * part's costs follow, and both are audited.
  */
 async function applyCycleTime(
   id: string,
@@ -141,22 +142,37 @@ async function applyCycleTime(
   }
   const doc = await findOpen(id);
   const data = doc.data as CycleTimeReviewData;
-  const part = await PartService.findById(data.partId);
-  if (!part) throw new HttpError(404, 'The part is gone.');
-  const routing = part.routing ?? [];
-  const index = routing.findIndex((operation) => String(operation._id) === data.routingId);
-  if (index < 0) throw new HttpError(409, 'The op is no longer on the part’s routing.');
-
-  const operation = { ...routing[index] } as RoutingOperation;
-  if (change.minutes !== undefined) {
-    operation.time = change.minutes;
-    operation.noCycleTime = false;
+  const tasks = data.tasks ?? [];
+  if (change.partsPerCount !== undefined && !tasks.length) {
+    throw new HttpError(409, 'Check machines now first, so the review knows which tasks ran it.');
   }
-  if (change.partsPerCount !== undefined) operation.partsPerCount = change.partsPerCount;
-  const nextRouting = routing.map((entry, at) => (at === index ? operation : entry));
-  await PartService.update({ ...part, routing: nextRouting }, device.deviceId, {
-    preserveManagedMediaFields: true,
-  });
+
+  if (change.minutes !== undefined) {
+    const part = await PartService.findById(data.partId);
+    if (!part) throw new HttpError(404, 'The part is gone.');
+    const routing = part.routing ?? [];
+    const index = routing.findIndex((operation) => String(operation._id) === data.routingId);
+    if (index < 0) throw new HttpError(409, 'The op is no longer on the part’s routing.');
+    const operation: RoutingOperation = {
+      ...(routing[index] as RoutingOperation),
+      time: change.minutes,
+      noCycleTime: false,
+    };
+    const nextRouting = routing.map((entry, at) => (at === index ? operation : entry));
+    await PartService.update({ ...part, routing: nextRouting }, device.deviceId, {
+      preserveManagedMediaFields: true,
+    });
+  }
+  if (change.partsPerCount !== undefined) {
+    for (const task of tasks) {
+      await JobService.setTaskPartsPerCount(
+        task.job,
+        task.taskId,
+        change.partsPerCount,
+        device.deviceId,
+      );
+    }
+  }
 
   close(doc, 'applied', device, change);
   await doc.save();

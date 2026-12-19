@@ -135,6 +135,10 @@ class MockJobQuery extends Array<ReturnType<typeof createJobDoc>> {
     return this;
   }
 
+  lean(): JobRecord[] {
+    return this.workingRecords.map((record) => cloneValue(record));
+  }
+
   override sort(
     compareFn?:
       | ((a: ReturnType<typeof createJobDoc>, b: ReturnType<typeof createJobDoc>) => number)
@@ -191,6 +195,17 @@ function matchesRegex(value: unknown, query: { $regex: string; $options: string 
   return new RegExp(query.$regex, query.$options).test(String(value ?? ''));
 }
 
+/** Enough of $elemMatch for the queries jobs make: plain values (null matches unset) and $gte. */
+function elemMatches(entry: Record<string, unknown>, match: Record<string, unknown>): boolean {
+  return Object.entries(match).every(([field, condition]) => {
+    const actual = entry[field];
+    if (condition && typeof condition === 'object' && '$gte' in condition) {
+      return typeof actual === 'number' && actual >= (condition as { $gte: number }).$gte;
+    }
+    return condition === null ? actual == null : actual === condition;
+  });
+}
+
 function jobMatchesQuery(record: JobRecord, query?: Record<string, unknown>): boolean {
   if (!query) return true;
 
@@ -212,6 +227,12 @@ function jobMatchesQuery(record: JobRecord, query?: Record<string, unknown>): bo
     }
 
     const actualValue = getNestedValue(record as unknown as Record<string, unknown>, key);
+    if (value && typeof value === 'object' && '$elemMatch' in value) {
+      const match = (value as { $elemMatch: Record<string, unknown> }).$elemMatch;
+      const entries = Array.isArray(actualValue) ? (actualValue as Record<string, unknown>[]) : [];
+      if (!entries.some((entry) => elemMatches(entry, match))) return false;
+      continue;
+    }
     if (value && typeof value === 'object' && '$regex' in value) {
       if (!matchesRegex(actualValue, value as { $regex: string; $options: string })) {
         return false;
@@ -749,6 +770,100 @@ test('update stores material ordered and material on hand timestamps', async () 
 
   expect(updated.materialOrderedOn).toEqual(new Date('2026-07-16T12:00:00.000Z'));
   expect(updated.materialOnHandOn).toEqual(new Date('2026-07-17T12:00:00.000Z'));
+});
+
+function taskJob(id: string, jobNumber: number, productionTasks: JobProductionTask[]) {
+  return {
+    _id: id,
+    jobNumber,
+    customer: CUSTOMER_ID_1 as unknown as Customer,
+    part: PART_ID_1 as unknown as Part,
+    qty: 3,
+    status: 'in_process' as const,
+    dueDate: null,
+    startedOn: null,
+    completedOn: null,
+    customerPo: '',
+    priority: 'normal' as const,
+    notes: '',
+    customerName: 'Acme',
+    partNumber: 'PART-100',
+    partDescription: 'Widget',
+    partRevision: 'A',
+    productionTasks,
+    createdAt: new Date('2026-07-15T00:00:00.000Z'),
+    updatedAt: new Date('2026-07-15T00:00:00.000Z'),
+  };
+}
+
+const millTask = (fields: Partial<JobProductionTask>): JobProductionTask => ({
+  id: 'task',
+  machineId: 'machine-1',
+  machineName: 'VF-2',
+  machineType: 'mill',
+  op: 20,
+  operation: 'Mill flats',
+  startedAt: new Date('2026-07-16T14:00:00.000Z'),
+  endedAt: null,
+  ...fields,
+});
+
+test("a task just started takes the parts a cycle of the part's last task for that op", async () => {
+  customerStore.set(CUSTOMER_ID_1, buildCustomer());
+  partStore.set(PART_ID_1, buildPart());
+  jobStore.set(
+    'job-0',
+    taskJob('job-0', 1000, [
+      millTask({ id: 'older', partsPerCount: 4, startedAt: new Date('2026-07-01T14:00:00Z') }),
+      millTask({ id: 'latest', partsPerCount: 2, startedAt: new Date('2026-07-10T14:00:00Z') }),
+    ]),
+  );
+  jobStore.set('job-1', taskJob('job-1', 1001, []));
+
+  const { default: JobService } = await loadJobService();
+  const updated = await JobService.update(
+    {
+      _id: 'job-1',
+      jobNumber: 1001,
+      customer: CUSTOMER_ID_1,
+      part: PART_ID_1,
+      qty: 3,
+      status: 'in_process',
+      productionTasks: [millTask({ id: 'op20' }), millTask({ id: 'op30', op: 30 })],
+    },
+    'device-1',
+  );
+
+  expect(updated.productionTasks?.map((task) => [task.id, task.partsPerCount])).toEqual([
+    ['op20', 2],
+    ['op30', 1],
+  ]);
+});
+
+test("a save that leaves a task's parts a cycle out keeps the one it had", async () => {
+  customerStore.set(CUSTOMER_ID_1, buildCustomer());
+  partStore.set(PART_ID_1, buildPart());
+  jobStore.set('job-1', taskJob('job-1', 1001, [millTask({ id: 'running', partsPerCount: 3 })]));
+
+  const { default: JobService } = await loadJobService();
+  const save = (task: JobProductionTask) =>
+    JobService.update(
+      {
+        _id: 'job-1',
+        jobNumber: 1001,
+        customer: CUSTOMER_ID_1,
+        part: PART_ID_1,
+        qty: 3,
+        status: 'in_process',
+        productionTasks: [task],
+      },
+      'device-1',
+    );
+
+  const kept = await save(millTask({ id: 'running' }));
+  expect(kept.productionTasks?.[0]?.partsPerCount).toBe(3);
+  const changed = await save(millTask({ id: 'running', partsPerCount: 1 }));
+  expect(changed.productionTasks?.[0]?.partsPerCount).toBe(1);
 });
 
 test('update stores production tasks on the job', async () => {

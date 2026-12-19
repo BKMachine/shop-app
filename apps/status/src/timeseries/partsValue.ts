@@ -12,9 +12,9 @@ import type { PartDoc, PartRoutingDoc } from '../database/lib/part/part_model.js
  * fits none are still valued, at the op closest to it, but marked so the routing or the counter can
  * be checked.
  *
- * An op can say each count is several parts (`partsPerCount`), for a program that counts once a
- * cycle on a fixture or bar pull making more than one. Its counts are valued as that many parts,
- * and a count takes that many of its routing minutes.
+ * A task can say each count is several parts (`partsPerCount`), for a setup that makes more than
+ * one a cycle, such as a 2-up fixture or a bar pull. Its counts are valued as that many parts, and
+ * a count takes that many of the op's routing minutes.
  */
 
 /** A part's machine time fits an op within this share of the op's routing minutes. */
@@ -40,6 +40,8 @@ export interface TaskSpan {
   /** Infinity while it is still running. */
   to: number;
   job: number;
+  /** The task's id within its job. */
+  taskId: string;
   /** The part's id, or '' if the job's part is gone. */
   partId: string;
   part: string;
@@ -51,7 +53,7 @@ export interface TaskSpan {
   minutes: number | null;
   /** The op is marked as having no cycle time, such as deburr or inspection. */
   noCycleTime: boolean;
-  /** Parts each count stands for on the op. */
+  /** Parts each count stands for on the task, from its setup. */
   partsPerCount: number;
   /** Null when the part has no price or cycle time, or the op isn't on its routing any more. */
   unitValue: number | null;
@@ -121,9 +123,9 @@ export function taskMinutes(
   return op ? opMinutes(op) || null : null;
 }
 
-/** Parts each count stands for on a routing op, 1 when unset. */
-export function partsPerCount(op: Pick<PartRoutingDoc, 'partsPerCount'> | null): number {
-  const parts = Math.floor(Number(op?.partsPerCount));
+/** Parts each count stands for on a task, from its setup; 1 when unset. */
+export function taskPartsPerCount(task: Pick<JobTaskDoc, 'partsPerCount'>): number {
+  const parts = Math.floor(Number(task.partsPerCount));
   return Number.isFinite(parts) && parts >= 1 ? parts : 1;
 }
 
@@ -198,6 +200,7 @@ export function taskSpans(
           from: new Date(run.startedAt).valueOf(),
           to: run.endedAt ? new Date(run.endedAt).valueOf() : Number.POSITIVE_INFINITY,
           job: job.jobNumber,
+          taskId: task.id ?? '',
           partId: part ? partId : '',
           part: part?.part ?? job.partNumber ?? '',
           op: task.op ?? null,
@@ -205,7 +208,7 @@ export function taskSpans(
           routingId: op?._id?.toString() ?? null,
           minutes,
           noCycleTime: Boolean(op?.noCycleTime),
-          partsPerCount: partsPerCount(op),
+          partsPerCount: taskPartsPerCount(task),
           unitValue,
         });
       }

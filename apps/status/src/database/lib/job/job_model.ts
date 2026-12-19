@@ -10,12 +10,16 @@ export interface JobTaskRunDoc {
 }
 
 export interface JobTaskDoc {
+  /** The task's id within its job. */
+  id?: string;
   machineId: string;
   op?: number | null;
   operation?: string | null;
   startedAt: Date;
   endedAt?: Date | null;
   runs?: JobTaskRunDoc[];
+  /** Parts each count stands for, from the setup; unset on older tasks, which count 1. */
+  partsPerCount?: number;
 }
 
 export interface JobDoc {
@@ -30,12 +34,14 @@ const runSchema = new Schema<JobTaskRunDoc>({ startedAt: Date, endedAt: Date }, 
 
 const taskSchema = new Schema<JobTaskDoc>(
   {
+    id: String,
     machineId: String,
     op: Number,
     operation: String,
     startedAt: Date,
     endedAt: Date,
     runs: { type: [runSchema], default: undefined },
+    partsPerCount: Number,
   },
   { _id: false },
 );

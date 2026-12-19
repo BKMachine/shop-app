@@ -77,7 +77,7 @@ export default function registerPartTools(server: McpServer): void {
     {
       title: 'Get part',
       description:
-        "A part's full details: customer, stock and location, sale price, material and how it is cut, routing (operations in run order with op number, department and cycle minutes; ops flagged noCycleTime are not costed; partsPerCount is how many parts each step of the machine's part counter stands for on that op), additional costs, the assemblies it is used in and its sub-components. costs gives the per-part material cost, total cycle minutes and shop rate ($/hour after material), counting sub-components. Lengths are in inches.",
+        "A part's full details: customer, stock and location, sale price, material and how it is cut, routing (operations in run order with op number, department and cycle minutes; ops flagged noCycleTime are not costed), additional costs, the assemblies it is used in and its sub-components. costs gives the per-part material cost, total cycle minutes and shop rate ($/hour after material), counting sub-components. Lengths are in inches.",
       inputSchema: GetPartInput,
       annotations: { readOnlyHint: true },
     },
@@ -127,7 +127,6 @@ export default function registerPartTools(server: McpServer): void {
           department: routingDepartmentLabel(operation.department, departmentNameById) || null,
           minutes: operation.noCycleTime ? null : operation.time,
           noCycleTime: Boolean(operation.noCycleTime),
-          partsPerCount: operation.partsPerCount ?? 1,
         })),
         additionalCosts: part.additionalCosts.map(({ name, cost, url }) => ({
           name,

@@ -1,5 +1,5 @@
 import { hasIncompleteMachineDashboardPartData } from '@repo/utilities/parts';
-import { isValidObjectId } from 'mongoose';
+import { isValidObjectId, type Types } from 'mongoose';
 import { emit } from '../../../server/sockets.js';
 import { getEntityIdOrNull } from '../../../utilities/entities.js';
 import escapeRegExp from '../../../utilities/escapeRegExp.js';
@@ -55,11 +55,20 @@ function normalizeStatus(value: unknown): JobStatus {
   return 'open';
 }
 
+/** Parts a count as given: a whole number from 1, or undefined when not given or not one. */
+function normalizePartsPerCount(value: unknown): number | undefined {
+  const parts = Number(value);
+  return Number.isInteger(parts) && parts >= 1 && parts <= 1000 ? parts : undefined;
+}
+
 function normalizeProductionTasks(
   tasks: JobProductionTask[] | undefined,
   fallbackTasks: JobProductionTask[] = [],
 ): JobProductionTask[] {
   const sourceTasks = Array.isArray(tasks) ? tasks : fallbackTasks;
+  // A save that leaves a task's parts a cycle out, such as from a page loaded before it was kept,
+  // keeps the one it had.
+  const keptPartsPerCount = new Map(fallbackTasks.map((task) => [task.id, task.partsPerCount]));
 
   return sourceTasks.map((task) => {
     const id = normalizeText(task.id);
@@ -81,6 +90,9 @@ function normalizeProductionTasks(
     }
 
     const runs = normalizeProductionTaskRuns(id, task.runs);
+    const partsPerCount =
+      normalizePartsPerCount(task.partsPerCount) ??
+      normalizePartsPerCount(keptPartsPerCount.get(id));
 
     return {
       id,
@@ -91,6 +103,7 @@ function normalizeProductionTasks(
       startedAt: runs?.[0]?.startedAt ?? startedAt,
       endedAt: runs ? (runs[runs.length - 1]?.endedAt ?? null) : normalizeDate(task.endedAt),
       ...(runs ? { runs } : {}),
+      ...(partsPerCount ? { partsPerCount } : {}),
     };
   });
 }
@@ -220,6 +233,50 @@ function hasOpenProductionTasks(tasks: JobProductionTask[]) {
   return tasks.some((task) => !task.endedAt);
 }
 
+/** The parts a cycle the part's latest task for an op was set to, or 1 if none was. */
+async function lastPartsPerCount(partId: string, op: number | null): Promise<number> {
+  if (!isValidObjectId(partId)) return 1;
+  const jobs = await Job.find(
+    {
+      part: partId,
+      productionTasks: { $elemMatch: { op: op ?? null, partsPerCount: { $gte: 1 } } },
+    },
+    { productionTasks: 1 },
+  ).lean();
+  let latest: { at: number; parts: number } | null = null;
+  for (const job of jobs) {
+    for (const task of job.productionTasks ?? []) {
+      const parts = normalizePartsPerCount(task.partsPerCount);
+      if ((task.op ?? null) !== op || !parts) continue;
+      const at = new Date(task.startedAt).valueOf();
+      if (!latest || at > latest.at) latest = { at, parts };
+    }
+  }
+  return latest?.parts ?? 1;
+}
+
+/**
+ * Gives each task just started that doesn't say its parts a cycle the one the part's last task for
+ * the same op used, as a setup is usually used again; 1 when there is none.
+ */
+async function withStartingPartsPerCount(
+  tasks: JobProductionTask[],
+  fallbackTasks: JobProductionTask[],
+  partId: string,
+): Promise<JobProductionTask[]> {
+  const existing = new Set(fallbackTasks.map((task) => task.id));
+  const started = new Set(tasks.filter((task) => !existing.has(task.id) && !task.partsPerCount));
+  if (!started.size) return tasks;
+  const byOp = new Map<number | null, number>();
+  for (const task of started) {
+    const op = task.op ?? null;
+    if (!byOp.has(op)) byOp.set(op, await lastPartsPerCount(partId, op));
+  }
+  return tasks.map((task) =>
+    started.has(task) ? { ...task, partsPerCount: byOp.get(task.op ?? null) ?? 1 } : task,
+  );
+}
+
 function hasAddedProductionTasks(
   tasks: JobProductionTask[],
   fallbackTasks: JobProductionTask[] = [],
@@ -293,7 +350,11 @@ async function buildPayload(
   );
 
   const requestedStatus = normalizeStatus(data.status);
-  const productionTasks = normalizeProductionTasks(data.productionTasks, fallbackProductionTasks);
+  const productionTasks = await withStartingPartsPerCount(
+    normalizeProductionTasks(data.productionTasks, fallbackProductionTasks),
+    fallbackProductionTasks,
+    partId,
+  );
   const addedProductionTasks = hasAddedProductionTasks(productionTasks, fallbackProductionTasks);
 
   if (previousStatus === 'closed' && addedProductionTasks) {
@@ -738,6 +799,67 @@ async function update(data: JobUpdate, deviceId: string): Promise<JobDoc> {
   if (!updatedJob) throw new Error(`Unable to update job document id: ${data._id}`);
 
   await AuditService.addJobAudit(oldJob, updatedJob, deviceId);
+/**
+ * Sets how many parts each machine count stands for on one of a job's tasks, as a cycle time
+ * review does. Audited as any edit to the job is. False when the job or task is gone.
+ */
+async function setTaskPartsPerCount(
+  jobNumber: number,
+  taskId: string,
+  partsPerCount: number,
+  deviceId: string,
+): Promise<boolean> {
+  const oldJob = await Job.findOne({ jobNumber }).populate('customer').populate('part');
+  if (!oldJob?.productionTasks?.some((task) => task.id === taskId)) return false;
+  const updatedJob = await Job.findOneAndUpdate(
+    { _id: oldJob._id, 'productionTasks.id': taskId },
+    { $set: { 'productionTasks.$.partsPerCount': partsPerCount } },
+    { returnDocument: 'after' },
+  )
+    .populate('customer')
+    .populate('part');
+  if (!updatedJob) return false;
+
+  await AuditService.addJobAudit(oldJob, updatedJob, deviceId);
+  emit('job', updatedJob);
+  return true;
+}
+
+/**
+ * Copies the parts a count routing ops used to keep onto their jobs' tasks that don't say one, as
+ * the task now keeps it. Run at startup; returns how many tasks were given one.
+ */
+async function seedTaskPartsPerCount(): Promise<number> {
+  // Read raw: the routing no longer has the field.
+  const parts = await Part.collection
+    .find<{ _id: Types.ObjectId; routing?: (RoutingOperation & { partsPerCount?: number })[] }>(
+      { 'routing.partsPerCount': { $gt: 1 } },
+      { projection: { routing: 1 } },
+    )
+    .toArray();
+  let given = 0;
+  for (const part of parts) {
+    const routing = part.routing ?? [];
+    const jobs = await Job.find({ part: part._id }, { productionTasks: 1 }).lean();
+    for (const job of jobs) {
+      for (const task of job.productionTasks ?? []) {
+        if (task.partsPerCount || task.op == null) continue;
+        const op =
+          routing.find((candidate) => candidate.op === task.op) ??
+          routing.find((candidate) => task.operation && candidate.operation === task.operation);
+        const partsPerCount = normalizePartsPerCount(op?.partsPerCount);
+        if (!partsPerCount || partsPerCount < 2) continue;
+        await Job.updateOne(
+          { _id: job._id, 'productionTasks.id': task.id },
+          { $set: { 'productionTasks.$.partsPerCount': partsPerCount } },
+        );
+        given++;
+      }
+    }
+  }
+  return given;
+}
+
   emit('job', updatedJob);
   return updatedJob;
 }
@@ -755,6 +877,9 @@ async function remove(id: string, deviceId: string): Promise<boolean> {
 
 /** Every job's part id, by job id. */
 async function listPartIds(): Promise<Record<string, string>> {
+  lastPartsPerCount,
+  setTaskPartsPerCount,
+  seedTaskPartsPerCount,
   const jobs = await Job.find({}, { part: 1 }).lean();
   return Object.fromEntries(
     jobs.filter((job) => job.part).map((job) => [String(job._id), String(job.part)]),
