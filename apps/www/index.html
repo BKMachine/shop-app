@@ -13,6 +13,12 @@
     <meta name="apple-mobile-web-app-title" content="BK Shop" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>BK Machine</title>
+    <!-- Vuetify 4 puts its CSS in cascade layers, and the first stylesheet to name a layer fixes
+         its priority. Component CSS loads before vuetify/styles, so without this line the reset
+         layer outranked the components and every button took its parent's font size. -->
+    <style>
+    @layer vuetify-core, vuetify-components, vuetify-overrides, vuetify-utilities, vuetify-final;
+    </style>
   </head>
   <body>
     <div id="app"></div>

@@ -7,12 +7,7 @@
       </div>
 
       <div class="header-actions">
-        <v-btn
-          class="header-action-btn"
-          color="primary"
-          prepend-icon="mdi-truck-check-outline"
-          @click="openCreateDialog"
-        >
+        <v-btn color="primary" prepend-icon="mdi-truck-check-outline" @click="openCreateDialog">
           New Shipment
         </v-btn>
       </div>
@@ -1173,10 +1168,6 @@ function endOfDayIso(value: string) {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.header-action-btn {
-  font-size: 0.875rem;
 }
 
 .shipment-archive {
