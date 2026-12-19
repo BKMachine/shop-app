@@ -9,6 +9,8 @@ const deviceSchema = new Schema<DeviceFields>(
     isLan: { type: Boolean, default: false },
     /** Can open the reports page (production value per machine); admins always can. */
     canViewReports: { type: Boolean, default: false },
+    /** Can work the review queue (approve or dismiss what the app noticed); admins always can. */
+    canReview: { type: Boolean, default: false },
     approved: { type: Boolean, default: true },
     blocked: { type: Boolean, default: false },
 

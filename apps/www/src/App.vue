@@ -11,7 +11,29 @@
       </v-app-bar-title>
       <div class="app-bar__actions">
         <v-btn
+          v-if="canReview"
+          :aria-label="`Review (${openReviewCount} waiting)`"
+          class="app-bar__review"
+          density="comfortable"
+          icon
+          :title="`Review: ${openReviewCount} waiting`"
+          :to="{ name: 'review' }"
+          variant="text"
+        >
+          <v-badge
+            class="app-bar__review-badge"
+            color="warning"
+            :content="openReviewCount"
+            :model-value="openReviewCount > 0"
+            :offset-x="-4"
+            :offset-y="-3"
+          >
+            <v-icon icon="mdi-clipboard-check-outline" />
+          </v-badge>
+        </v-btn>
+        <v-btn
           aria-label="Assistant"
+          density="comfortable"
           href="https://assistant.bkmachine.net"
           icon="mdi-robot-outline"
           rel="noopener noreferrer"
@@ -28,6 +50,7 @@
         />
         <v-btn
           :aria-label="themeToggleLabel"
+          density="comfortable"
           :icon="themeToggleIcon"
           :title="themeToggleLabel"
           variant="text"
@@ -51,6 +74,14 @@
         <v-list-item link prepend-icon="mdi-truck-check-outline" :to="{ name: 'shipments' }">
           Shipments
         </v-list-item>
+        <v-list-item
+          v-if="canViewReports"
+          link
+          prepend-icon="mdi-chart-box-outline"
+          :to="{ name: 'reports' }"
+        >
+          Reports
+        </v-list-item>
         <v-list-item v-if="isLan" link prepend-icon="mdi-pulse" :to="{ name: 'status' }">
           Status
         </v-list-item>
@@ -61,25 +92,6 @@
             <div v-show="devOpen">
               <v-list-item link prepend-icon="mdi-test-tube" :to="{ name: 'test' }">
                 WIP
-              </v-list-item>
-              <v-list-item
-                v-if="canViewReports"
-                link
-                prepend-icon="mdi-chart-box-outline"
-                :to="{ name: 'reports' }"
-              >
-                Reports
-              </v-list-item>
-              <v-list-item
-                v-if="isAdmin"
-                link
-                prepend-icon="mdi-clipboard-check-outline"
-                :to="{ name: 'review' }"
-              >
-                Review
-                <template v-if="openReviewCount" #append>
-                  <v-badge color="warning" :content="openReviewCount" inline />
-                </template>
               </v-list-item>
               <v-list-item
                 v-if="isAdmin"
@@ -104,14 +116,7 @@
             variant="text"
             @click="devOpen = !devOpen"
           >
-            <v-badge
-              color="warning"
-              dot
-              :model-value="isAdmin && !devOpen && openReviewCount > 0"
-              title="Items waiting for review"
-            >
-              <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
-            </v-badge>
+            <v-icon :icon="devOpen ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="small" />
           </v-btn>
         </template>
         <v-list-item link prepend-icon="mdi-calculator" :to="{ name: 'calculator' }">
@@ -167,7 +172,7 @@ import {
   startAppFocusTracking,
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
-import { canViewReports, currentDeviceReady, deviceState } from '@/state/device';
+import { canReview, canViewReports, currentDeviceReady, deviceState } from '@/state/device';
 import { followReviewCount, openReviewCount } from '@/state/reviews';
 import { useJobScanDestination } from '@/state/scannerSettings';
 import { useCustomerStore } from '@/stores/customer_store';
@@ -409,14 +414,16 @@ const isLan = computed<boolean>(() => Boolean(deviceState.current?.isLan));
 
 const isAdmin = computed<boolean>(() => Boolean(deviceState.current?.isAdmin));
 
-// Only admins can see or act on the review queue.
-watch(isAdmin, (admin) => admin && followReviewCount(), { immediate: true });
+// Only admins and devices flagged to review can see or act on the review queue.
+watch(canReview, (reviewer) => reviewer && followReviewCount(), { immediate: true });
 
 /** Pages such as wall displays that show without the app bar and menu. */
 const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.bare));
 </script>
 
 <style scoped>
+/* One 36px slot per icon (comfortable icon buttons) and a 4px gap, so a button and a plain
+   indicator sit evenly, 40px apart. */
 .app-bar__actions {
   display: flex;
   align-items: center;
@@ -424,7 +431,21 @@ const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.ba
 }
 
 .app-bar__scan-indicator {
+  width: 36px;
   transition: color 120ms ease;
+}
+
+/* The round button would clip the badge that sits over its edge. */
+.app-bar__review {
+  overflow: visible;
+}
+
+/* A small count on the icon's corner (placed by the badge's offsets), clear of the next icon. */
+.app-bar__review-badge :deep(.v-badge__badge) {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
 }
 
 .dev-toggle {

@@ -542,6 +542,8 @@ declare global {
     isLan: boolean;
     /** Can open the reports page (production value per machine); admins always can. */
     canViewReports?: boolean;
+    /** Can work the review queue (approve or dismiss what the app noticed); admins always can. */
+    canReview?: boolean;
     approved: boolean;
     blocked: boolean;
     firstSeenAt: Date;

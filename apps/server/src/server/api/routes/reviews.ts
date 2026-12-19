@@ -6,8 +6,8 @@ import HttpError from '../../middleware/httpError.js';
 import {
   type KnownDeviceRequest,
   narrowKnownDevice,
-  requireAdmin,
   requireKnownDevice,
+  requireReviewer,
 } from '../../middleware/knownDevices.js';
 
 /**
@@ -18,10 +18,10 @@ function resolvingDevice(req: KnownDeviceRequest): { deviceId: string; displayNa
   return { deviceId: req.deviceId, displayName: req.device.displayName };
 }
 
-/** The review queue: things the app noticed, for an admin to approve or dismiss. */
+/** The review queue: things the app noticed, for an admin or a device flagged to review to approve or dismiss. */
 const router: Router = Router();
 
-router.use('/reviews', requireKnownDevice, requireAdmin);
+router.use('/reviews', requireKnownDevice, requireReviewer);
 
 const ListQuery = z.object({ status: z.enum(['open', 'closed']).default('open') });
 

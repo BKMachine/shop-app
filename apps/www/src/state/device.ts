@@ -24,6 +24,11 @@ export const canViewReports = computed(() =>
   Boolean(deviceState.current?.isAdmin || deviceState.current?.canViewReports),
 );
 
+/** The device may work the review queue: an admin, or a device flagged for it. */
+export const canReview = computed(() =>
+  Boolean(deviceState.current?.isAdmin || deviceState.current?.canReview),
+);
+
 let currentDeviceRequest: Promise<void> | null = null;
 
 export function fetchCurrentDevice(): Promise<void> {

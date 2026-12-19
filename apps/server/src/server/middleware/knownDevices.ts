@@ -136,6 +136,18 @@ export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/**
+ * Requires the known device to be an admin or flagged to work the review queue, sending a 403
+ * response otherwise. Must run after `requireKnownDevice` in the middleware chain.
+ */
+export function requireReviewer(req: Request, _res: Response, next: NextFunction) {
+  if (!req.device?.isAdmin && !req.device?.canReview) {
+    return next(new HttpError(403, 'Forbidden: review access required.'));
+  }
+
+  next();
+}
+
 export function getClientIp(req: Request): string | null {
   const ip = req.ip || req.socket.remoteAddress || null;
   return ip ? normalizeIp(ip) : null;

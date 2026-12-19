@@ -39,6 +39,8 @@ declare module 'vue-router' {
     adminOnly?: boolean;
     /** Only for admin devices and those flagged to view reports; others are sent home. */
     reportsOnly?: boolean;
+    /** Only for admin devices and those flagged to review; others are sent home. */
+    reviewOnly?: boolean;
   }
 }
 
@@ -170,11 +172,12 @@ const router = createRouter({
       meta: { reportsOnly: true },
     },
     {
-      // Approves changes the app suggests to routings and the like, so only for admins.
+      // Approves changes the app suggests to routings and the like, so only for devices allowed
+      // to review.
       path: '/review',
       name: 'review',
       component: ReviewView,
-      meta: { adminOnly: true },
+      meta: { reviewOnly: true },
     },
     {
       path: '/activity',
@@ -202,12 +205,15 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (!to.meta.lanOnly && !to.meta.adminOnly && !to.meta.reportsOnly) return true;
+  if (!to.meta.lanOnly && !to.meta.adminOnly && !to.meta.reportsOnly && !to.meta.reviewOnly) {
+    return true;
+  }
   await currentDeviceReady();
   const device = deviceState.current;
   if (to.meta.lanOnly && !device?.isLan) return { name: 'home' };
   if (to.meta.adminOnly && !device?.isAdmin) return { name: 'home' };
   if (to.meta.reportsOnly && !device?.isAdmin && !device?.canViewReports) return { name: 'home' };
+  if (to.meta.reviewOnly && !device?.isAdmin && !device?.canReview) return { name: 'home' };
   return true;
 });
 
