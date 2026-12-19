@@ -1513,6 +1513,11 @@ watch(includedDepartmentKeys, (value) => {
     flex-direction: column;
   }
 
+  /* Full card width, so Due sits at the right edge under its label instead of hugging Qty. */
+  .machine-card__body-main {
+    align-self: stretch;
+  }
+
   .machine-card__image-wrap {
     width: 100%;
     max-width: 84px;
