@@ -48,6 +48,74 @@ declare global {
     suggestedPartsPerCount: number;
     /** The tasks the counts came from. Absent on reviews last checked before tasks were kept. */
     tasks?: CycleTimeReviewTask[];
+    /**
+     * Counts left out for being on the far side of a change in their task's time, such as the
+     * next job's counted on a task ended late.
+     */
+    leftOut?: number;
+  }
+
+  /** Where a task's machine time a count changed for good, partway through it. */
+  interface CycleTimeJump {
+    /** When the first count after the change ran, as an ISO time. */
+    at: string;
+    /** The middle machine time a count before and after it, in minutes. */
+    before: number;
+    after: number;
+    countsBefore: number;
+    countsAfter: number;
+  }
+
+  /**
+   * Why a running task's cycle time looks wrong: its time changed partway (`jump`), as when the
+   * next job runs before the task is ended, or it is steadily off the routing (`off-routing`).
+   */
+  type CycleTimeWarningKind = 'jump' | 'off-routing';
+
+  /**
+   * A running task whose machine time suggests something may be wrong, to put right while it
+   * runs. Worked out again at every check, so it goes once it no longer applies, and becomes a
+   * review if it still does when the task ends.
+   */
+  interface CycleTimeWarning {
+    kind: CycleTimeWarningKind;
+    /** The job and task, which name it. */
+    key: string;
+    job: number;
+    /** The job's id, to link to it; null if the job is gone. */
+    jobId: string | null;
+    taskId: string;
+    machine: string;
+    partId: string;
+    part: string;
+    /** The part's picture, or '' if it has none. */
+    image: string;
+    op: number | null;
+    operation: string;
+    /** The routing's minutes a part, or null when it has none. */
+    minutes: number | null;
+    /** Parts each count stands for on the task; the times a count are at it. */
+    partsPerCount: number;
+    counts: number;
+    /** The middle machine time a count so far, in minutes. */
+    minutesPerCount: number;
+    firstAt: string;
+    lastAt: string;
+    /** Parts a count looks to stand for, from how many routing cycles a count takes; 1 if none. */
+    suggestedPartsPerCount: number;
+    jump: CycleTimeJump | null;
+  }
+
+  interface ReviewWarnings {
+    warnings: CycleTimeWarning[];
+    /** When the machines were last checked, or null before the first check. */
+    checkedAt: string | null;
+  }
+
+  /** Reviews waiting for an answer, and warnings about running tasks. */
+  interface ReviewCounts {
+    open: number;
+    warnings: number;
   }
 
   /**
@@ -112,6 +180,10 @@ declare global {
     updated: number;
     reopened: number;
     resolved: number;
+    /** Open reviews taken back, as their op now only has tasks still running. */
+    withdrawn: number;
+    /** Warnings about running tasks after the check. */
+    warnings: number;
   }
 }
 

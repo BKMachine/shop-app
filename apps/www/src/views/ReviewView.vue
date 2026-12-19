@@ -5,7 +5,8 @@
         <div>
           <div class="text-title-large">Review</div>
           <div class="text-body-small text-medium-emphasis">
-            Machine cycle times that don't match the routing. Pick what's right for each.
+            Machine cycle times that don't match the routing. Running tasks get a warning to put
+            right; ended ones need an answer.
           </div>
         </div>
         <v-spacer />
@@ -37,8 +38,10 @@
       </v-alert>
 
       <div v-if="tab === 'open'" class="review__list">
+        <ReviewWarnings v-if="warnings.length" :warnings="warnings" @changed="onWarningsChanged" />
+        <h2 v-if="warnings.length" class="review__section">Needs an answer (from ended tasks)</h2>
         <div v-if="!loading && !items.length" class="review__empty text-medium-emphasis">
-          Nothing to review. Every machine's cycle time matches its routing.
+          {{ emptyText }}
         </div>
         <ReviewCycleTimeCard
           v-for="item in items"
@@ -91,8 +94,9 @@
 
 <script setup lang="ts">
 import { DateTime } from 'luxon';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ReviewCycleTimeCard from '@/components/reviews/ReviewCycleTimeCard.vue';
+import ReviewWarnings from '@/components/reviews/ReviewWarnings.vue';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { formatCycle } from '@/plugins/utils';
@@ -114,6 +118,12 @@ const STATUS_COLORS: Record<ReviewStatus, string> = {
 
 const tab = ref<'open' | 'closed'>('open');
 const items = ref<ReviewItem[]>([]);
+const warnings = ref<CycleTimeWarning[]>([]);
+const emptyText = computed(() =>
+  warnings.value.length
+    ? "Nothing needs an answer. No ended task's cycle time is off its routing."
+    : "Nothing to review. Every machine's cycle time matches its routing.",
+);
 const loading = ref(false);
 const loadError = ref('');
 const refreshing = ref(false);
@@ -135,6 +145,21 @@ async function load() {
   }
 }
 
+async function loadWarnings() {
+  try {
+    const { data } = await api.get<ReviewWarnings>('/reviews/warnings');
+    warnings.value = data.warnings ?? [];
+  } catch {
+    // A server older than warnings has none to give; the reviews still load.
+    warnings.value = [];
+  }
+}
+
+function onWarningsChanged(result: ReviewWarnings) {
+  warnings.value = result.warnings;
+  void refreshReviewCount();
+}
+
 function onClosed(closed: ReviewItem) {
   items.value = items.value.filter((item) => item._id !== closed._id);
   void refreshReviewCount();
@@ -144,13 +169,13 @@ async function refreshNow() {
   refreshing.value = true;
   try {
     const { data } = await api.post<ReviewRefreshResult>('/reviews/refresh');
-    const changed = data.created + data.reopened + data.resolved;
-    toastSuccess(
-      changed
-        ? `${data.created} new, ${data.reopened} back, ${data.resolved} resolved`
-        : 'Nothing new to review',
-    );
-    await Promise.all([load(), refreshReviewCount()]);
+    const changed = data.created + data.reopened + data.resolved + (data.withdrawn ?? 0);
+    const warned = data.warnings ? `${data.warnings} warning${data.warnings === 1 ? '' : 's'}` : '';
+    const reviews = changed
+      ? `${data.created} new, ${data.reopened} back, ${data.resolved} resolved`
+      : 'Nothing new to review';
+    toastSuccess(warned ? `${reviews} · ${warned}` : reviews);
+    await Promise.all([load(), loadWarnings(), refreshReviewCount()]);
   } catch (error) {
     const body = (error as { response?: { data?: { error?: string; message?: string } } }).response
       ?.data;
@@ -194,6 +219,7 @@ function formatWhen(iso: string): string {
 
 function onReviewsChanged() {
   void load();
+  void loadWarnings();
 }
 
 watch(tab, () => {
@@ -203,6 +229,7 @@ watch(tab, () => {
 
 onMounted(() => {
   void load();
+  void loadWarnings();
   socket.on('reviews', onReviewsChanged);
 });
 
@@ -225,6 +252,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   padding: 0 16px 16px;
+}
+
+.review__section {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .review__empty {

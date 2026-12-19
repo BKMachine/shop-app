@@ -52,7 +52,37 @@ router.get('/reviews', async (req, res, next) => {
 
 router.get('/reviews/count', async (_req, res, next) => {
   try {
-    res.status(200).json({ open: await ReviewService.countOpen() });
+    res.status(200).json(await ReviewService.counts());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Running tasks whose cycle time looks wrong, from the last check
+router.get('/reviews/warnings', (_req, res) => {
+  res.status(200).json(ReviewService.listWarnings());
+});
+
+const WarningPartsPerCount = z.strictObject({
+  key: z.string().min(1).max(100),
+  partsPerCount: z.number().int().min(1).max(1000),
+});
+
+// Sets a warned-about running task's parts a cycle
+router.post('/reviews/warnings/parts-a-cycle', async (req, res, next) => {
+  narrowKnownDevice(req);
+  const { success, data } = WarningPartsPerCount.safeParse(req.body);
+  if (!success) return next(new HttpError(400, "Give the warning's key and the parts a cycle."));
+  try {
+    res
+      .status(200)
+      .json(
+        await ReviewService.setWarningPartsPerCount(
+          data.key,
+          data.partsPerCount,
+          resolvingDevice(req).deviceId,
+        ),
+      );
   } catch (err) {
     next(err);
   }

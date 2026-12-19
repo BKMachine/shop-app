@@ -1,14 +1,41 @@
 /// <reference types="jest" />
 
 import {
+  compareWarnings,
   cycleTimeData,
   cycleTimeKey,
   cycleTimeTitle,
+  cycleTimeWarning,
   isRaisable,
   type OpCycleTimes,
   planCycleTimeReview,
+  type RunningTaskCycleTimes,
   suggestedPartsPerCount,
 } from '../review_cycle_times.js';
+
+function task(fields: Partial<RunningTaskCycleTimes> = {}): RunningTaskCycleTimes {
+  return {
+    job: 155,
+    taskId: 't1',
+    machine: 'DT6',
+    partId: 'p1',
+    part: 'HUB',
+    routingId: 'r10',
+    op: 10,
+    operation: 'OP1',
+    minutes: 3,
+    partsPerCount: 1,
+    fit: 'fits',
+    counts: 40,
+    minutesPerCount: 3.05,
+    low: 3,
+    high: 3.1,
+    firstAt: '2026-12-17T08:00:00.000Z',
+    lastAt: '2026-12-17T20:00:00.000Z',
+    jump: null,
+    ...fields,
+  };
+}
 
 function op(fields: Partial<OpCycleTimes> = {}): OpCycleTimes {
   return {
@@ -73,5 +100,55 @@ describe('cycle time reviews', () => {
       expect(planCycleTimeReview(dismissed, op({ minutesPerCount: 7.5 }))).toBe('reopen');
       expect(planCycleTimeReview({ status: 'resolved' }, op())).toBe('reopen');
     });
+  });
+});
+
+describe('running task warnings', () => {
+  const jump = {
+    at: '2026-12-17T14:00:00.000Z',
+    before: 3,
+    after: 4.5,
+    countsBefore: 30,
+    countsAfter: 8,
+  };
+
+  it('are not given for a task that fits', () => {
+    expect(cycleTimeWarning(task())).toBeNull();
+  });
+
+  it("are given for a jump in a task's time, even one that fits so far", () => {
+    expect(cycleTimeWarning(task({ jump }))).toMatchObject({ kind: 'jump', key: '155:t1', jump });
+  });
+
+  it('are given for a steady run off the routing, with the parts a count it looks to make', () => {
+    const warning = cycleTimeWarning(
+      task({ fit: 'mismatch', minutesPerCount: 6, low: 5.95, high: 6.05 }),
+    );
+    expect(warning).toMatchObject({ kind: 'off-routing', suggestedPartsPerCount: 2 });
+  });
+
+  it('wait for enough steady counts before calling a task off the routing', () => {
+    expect(cycleTimeWarning(task({ fit: 'mismatch', counts: 4, minutesPerCount: 6 }))).toBeNull();
+    expect(
+      cycleTimeWarning(task({ fit: 'mismatch', minutesPerCount: 6, low: 3, high: 9 })),
+    ).toBeNull();
+  });
+
+  it('leave a task with no routing time for its review once it ends', () => {
+    expect(cycleTimeWarning(task({ fit: 'missing', minutes: null }))).toBeNull();
+  });
+
+  it('list jumps first, then by machine', () => {
+    const off = (machine: string) =>
+      cycleTimeWarning(
+        task({ machine, fit: 'mismatch', minutesPerCount: 6, low: 5.95, high: 6.05 }),
+      );
+    const list = [off('S10'), off('S2'), cycleTimeWarning(task({ machine: 'S9', jump }))];
+    expect(
+      list
+        .filter((each) => each !== null)
+        .sort(compareWarnings)
+        .map((each) => each.machine),
+    ).toEqual(['S9', 'S2', 'S10']);
   });
 });

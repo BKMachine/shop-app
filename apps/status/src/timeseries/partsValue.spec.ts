@@ -36,6 +36,7 @@ function span(fields: Partial<TaskSpan>): TaskSpan {
     to: Number.POSITIVE_INFINITY,
     job: 169,
     taskId: 't1',
+    running: true,
     partId: 'p1',
     part: 'HUB',
     op: 10,

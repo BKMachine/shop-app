@@ -1,15 +1,20 @@
 import logger from '../../../logger.js';
 import HttpError from '../../../server/middleware/httpError.js';
 import { emit } from '../../../server/sockets.js';
+import Job from '../job/job_model.js';
 import JobService from '../job/job_service.js';
 import Part from '../part/part_model.js';
 import PartService from '../part/part_service.js';
 import {
+  type CycleTimeWarningBase,
+  compareWarnings,
   cycleTimeData,
   cycleTimeKey,
   cycleTimeTitle,
+  cycleTimeWarning,
   type OpCycleTimes,
   planCycleTimeReview,
+  type RunningTaskCycleTimes,
 } from './review_cycle_times.js';
 import Review, { type ReviewDoc } from './review_model.js';
 
@@ -22,6 +27,10 @@ const STATUS_TIMEOUT_MS = 60 * 1000;
 
 let refreshTimer: NodeJS.Timeout | undefined;
 let firstTimer: NodeJS.Timeout | undefined;
+
+/** Warnings about running tasks from the last check, kept until the next. */
+let warnings: CycleTimeWarning[] = [];
+let warningsCheckedAt: Date | null = null;
 
 interface ResolvingDevice {
   deviceId: string;
@@ -101,8 +110,56 @@ async function list(status: 'open' | 'closed'): Promise<ReviewItem[]> {
   return withParts(docs.map(toItem));
 }
 
-function countOpen(): Promise<number> {
-  return Review.countDocuments({ status: 'open' });
+/** Reviews waiting for an answer, and warnings from the last check. */
+async function counts(): Promise<ReviewCounts> {
+  return { open: await Review.countDocuments({ status: 'open' }), warnings: warnings.length };
+}
+
+function listWarnings(): ReviewWarnings {
+  return { warnings, checkedAt: warningsCheckedAt?.toISOString() ?? null };
+}
+
+/**
+ * Sets the parts a cycle on a warning's running task, and drops the warning as put right. The
+ * next check raises it again if the task's time still doesn't fit.
+ */
+async function setWarningPartsPerCount(
+  key: string,
+  partsPerCount: number,
+  deviceId: string,
+): Promise<ReviewWarnings> {
+  const warning = warnings.find((each) => each.key === key);
+  if (!warning)
+    throw new HttpError(404, 'That warning is gone. Check machines now for the latest.');
+  const set = await JobService.setTaskPartsPerCount(
+    warning.job,
+    warning.taskId,
+    partsPerCount,
+    deviceId,
+  );
+  if (!set) throw new HttpError(404, `Job #${warning.job}'s task is gone.`);
+  warnings = warnings.filter((each) => each.key !== key);
+  announce();
+  return listWarnings();
+}
+
+/** Adds what the page shows beside each warning: a link to its job and its part's picture. */
+async function withWarningDetails(found: CycleTimeWarningBase[]): Promise<CycleTimeWarning[]> {
+  if (!found.length) return [];
+  const [jobs, parts] = await Promise.all([
+    Job.find(
+      { jobNumber: { $in: [...new Set(found.map((each) => each.job))] } },
+      { jobNumber: 1 },
+    ).lean(),
+    Part.find({ _id: { $in: [...new Set(found.map((each) => each.partId))] } }, { img: 1 }).lean(),
+  ]);
+  const jobIds = new Map(jobs.map((job) => [job.jobNumber, job._id.toString()]));
+  const images = new Map(parts.map((part) => [part._id.toString(), part.img ?? '']));
+  return found.map((each) => ({
+    ...each,
+    jobId: jobIds.get(each.job) ?? null,
+    image: images.get(each.partId) ?? '',
+  }));
 }
 
 async function findOpen(id: string): Promise<ReviewDoc> {
@@ -207,13 +264,25 @@ async function reopen(id: string): Promise<ReviewItem> {
   return toItem(doc);
 }
 
-async function fetchCycleTimes(baseUrl: string): Promise<OpCycleTimes[]> {
+/**
+ * Ops summed from ended tasks, and the tasks still running. A status app older than the split
+ * gives no running tasks, so nothing is warned about or taken back.
+ */
+async function fetchCycleTimes(
+  baseUrl: string,
+): Promise<{ ops: OpCycleTimes[]; running: RunningTaskCycleTimes[] }> {
   const url = new URL('api/stats/cycle-times', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
   url.searchParams.set('days', String(CYCLE_TIME_DAYS));
   const response = await fetch(url, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`the status app answered ${response.status}`);
-  const body = (await response.json()) as { ops?: OpCycleTimes[] };
-  return Array.isArray(body.ops) ? body.ops : [];
+  const body = (await response.json()) as {
+    ops?: OpCycleTimes[];
+    running?: RunningTaskCycleTimes[];
+  };
+  return {
+    ops: Array.isArray(body.ops) ? body.ops : [],
+    running: Array.isArray(body.running) ? body.running : [],
+  };
 }
 
 /** Brings the cycle time reviews up to date with what the machines have taken lately. */
@@ -221,8 +290,15 @@ async function refreshCycleTimes(): Promise<ReviewRefreshResult> {
   const baseUrl = process.env.STATUS_API_URL;
   if (!baseUrl)
     throw new HttpError(503, 'STATUS_API_URL is not set, so cycle times can’t be read.');
-  const ops = await fetchCycleTimes(baseUrl);
-  const result: ReviewRefreshResult = { created: 0, updated: 0, reopened: 0, resolved: 0 };
+  const { ops, running } = await fetchCycleTimes(baseUrl);
+  const result: ReviewRefreshResult = {
+    created: 0,
+    updated: 0,
+    reopened: 0,
+    resolved: 0,
+    withdrawn: 0,
+    warnings: 0,
+  };
   const now = new Date();
 
   const existing = await Review.find({ key: { $in: ops.map(cycleTimeKey) } });
@@ -271,16 +347,38 @@ async function refreshCycleTimes(): Promise<ReviewRefreshResult> {
     await doc.save();
   }
 
-  if (result.created || result.reopened || result.resolved) announce();
+  // An open review whose op now only has tasks still running goes back to being a warning, and
+  // is raised again once they end. It has no answer yet, so nothing is lost.
+  const endedKeys = new Set(ops.map(cycleTimeKey));
+  const runningOnly = [...new Set(running.map(cycleTimeKey))].filter((key) => !endedKeys.has(key));
+  if (runningOnly.length) {
+    const { deletedCount } = await Review.deleteMany({ key: { $in: runningOnly }, status: 'open' });
+    result.withdrawn = deletedCount;
+  }
+
+  const before = warnings.map((each) => `${each.kind} ${each.key}`).join();
+  warnings = await withWarningDetails(
+    running
+      .map(cycleTimeWarning)
+      .filter((each): each is CycleTimeWarningBase => each !== null)
+      .sort(compareWarnings),
+  );
+  warningsCheckedAt = now;
+  result.warnings = warnings.length;
+  const warningsChanged = warnings.map((each) => `${each.kind} ${each.key}`).join() !== before;
+
+  if (result.created || result.reopened || result.resolved || result.withdrawn || warningsChanged) {
+    announce();
+  }
   return result;
 }
 
 async function refreshQuietly(): Promise<void> {
   try {
     const result = await refreshCycleTimes();
-    if (result.created || result.reopened || result.resolved) {
+    if (result.created || result.reopened || result.resolved || result.withdrawn) {
       logger.info(
-        `Cycle time reviews: ${result.created} new, ${result.reopened} reopened, ${result.resolved} resolved.`,
+        `Cycle time reviews: ${result.created} new, ${result.reopened} reopened, ${result.resolved} resolved, ${result.withdrawn} back to warnings.`,
       );
     }
   } catch (error) {
@@ -305,7 +403,9 @@ function stopRefreshing(): void {
 
 export default {
   list,
-  countOpen,
+  counts,
+  listWarnings,
+  setWarningPartsPerCount,
   applyCycleTime,
   dismiss,
   reopen,

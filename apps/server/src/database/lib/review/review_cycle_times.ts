@@ -24,7 +24,34 @@ export interface OpCycleTimes {
   lastAt: string;
   /** The tasks the counts came from; absent from a status app older than this. */
   tasks?: CycleTimeReviewTask[];
+  /** Counts left out for being on the far side of a jump in their task's time. */
+  leftOut?: number;
 }
+
+/** A task still running and its machine time so far, as the status app gives it. */
+export interface RunningTaskCycleTimes {
+  job: number;
+  taskId: string;
+  machine: string;
+  partId: string;
+  part: string;
+  routingId: string;
+  op: number | null;
+  operation: string;
+  minutes: number | null;
+  partsPerCount: number;
+  fit: 'fits' | 'mismatch' | 'missing';
+  counts: number;
+  minutesPerCount: number;
+  low: number;
+  high: number;
+  firstAt: string;
+  lastAt: string;
+  jump: CycleTimeJump | null;
+}
+
+/** A warning before the page's details (the job's id and the part's picture) are added. */
+export type CycleTimeWarningBase = Omit<CycleTimeWarning, 'jobId' | 'image'>;
 
 /** Counts needed before an op's machine time is trusted enough to raise. */
 export const MIN_COUNTS = 10;
@@ -45,7 +72,9 @@ export function cycleTimeTitle(op: Pick<OpCycleTimes, 'part' | 'op' | 'operation
 }
 
 /** Whether an op's machine time is steady and plentiful enough to raise, and doesn't fit. */
-export function isRaisable(op: OpCycleTimes): boolean {
+export function isRaisable(
+  op: Pick<OpCycleTimes, 'fit' | 'counts' | 'low' | 'high' | 'minutesPerCount'>,
+): boolean {
   return (
     op.fit !== 'fits' &&
     op.counts >= MIN_COUNTS &&
@@ -86,7 +115,47 @@ export function cycleTimeData(op: OpCycleTimes): CycleTimeReviewData {
     lastAt: op.lastAt,
     suggestedPartsPerCount: suggestedPartsPerCount(op),
     tasks: op.tasks ?? [],
+    leftOut: op.leftOut ?? 0,
   };
+}
+
+/**
+ * What to warn about a running task, if anything: its time changed partway, or it is steadily
+ * off the routing on as many counts as a review needs. A task with no routing time isn't warned
+ * about; it is raised for review once it ends.
+ */
+export function cycleTimeWarning(task: RunningTaskCycleTimes): CycleTimeWarningBase | null {
+  const kind = task.jump
+    ? 'jump'
+    : isRaisable(task) && task.fit === 'mismatch'
+      ? 'off-routing'
+      : null;
+  if (!kind) return null;
+  return {
+    kind,
+    key: `${task.job}:${task.taskId}`,
+    job: task.job,
+    taskId: task.taskId,
+    machine: task.machine,
+    partId: task.partId,
+    part: task.part,
+    op: task.op,
+    operation: task.operation,
+    minutes: task.minutes,
+    partsPerCount: task.partsPerCount,
+    counts: task.counts,
+    minutesPerCount: task.minutesPerCount,
+    firstAt: task.firstAt,
+    lastAt: task.lastAt,
+    suggestedPartsPerCount: suggestedPartsPerCount(task),
+    jump: task.jump,
+  };
+}
+
+/** Jumps first, as they are the likeliest to need putting right, then by machine. */
+export function compareWarnings(a: CycleTimeWarningBase, b: CycleTimeWarningBase): number {
+  if (a.kind !== b.kind) return a.kind === 'jump' ? -1 : 1;
+  return a.machine.localeCompare(b.machine, undefined, { numeric: true }) || a.job - b.job;
 }
 
 export type CycleTimePlan = 'create' | 'update' | 'reopen' | 'resolve' | 'none';

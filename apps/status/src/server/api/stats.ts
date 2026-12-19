@@ -52,7 +52,7 @@ stats.get(
 
 const CycleDaysQuery = z.object({ days: z.coerce.number().default(14) });
 
-/** The machine time each routing op has taken a count over the last `days` days, by op. */
+/** Machine time a count over the last `days` days: ended tasks by op, running tasks each. */
 stats.get(
   '/cycle-times',
   zValidator('query', CycleDaysQuery, (result, c) => {
@@ -60,7 +60,7 @@ stats.get(
   }),
   async (c) => {
     try {
-      return c.json({ ops: await getCycleTimes(c.req.valid('query').days) });
+      return c.json(await getCycleTimes(c.req.valid('query').days));
     } catch (error) {
       if (error instanceof InvalidCycleDaysError) return c.json({ error: error.message }, 400);
       throw error;

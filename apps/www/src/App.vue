@@ -12,19 +12,19 @@
       <div class="app-bar__actions">
         <v-btn
           v-if="canReview"
-          :aria-label="`Review (${openReviewCount} waiting)`"
+          :aria-label="`Review (${reviewBadgeTitle})`"
           class="app-bar__review"
           density="comfortable"
           icon
-          :title="`Review: ${openReviewCount} waiting`"
+          :title="`Review: ${reviewBadgeTitle}`"
           :to="{ name: 'review' }"
           variant="text"
         >
           <v-badge
             class="app-bar__review-badge"
             color="warning"
-            :content="openReviewCount"
-            :model-value="openReviewCount > 0"
+            :content="reviewBadgeCount"
+            :model-value="reviewBadgeCount > 0"
             :offset-x="-4"
             :offset-y="-3"
           >
@@ -173,7 +173,12 @@ import {
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
 import { canReview, canViewReports, currentDeviceReady, deviceState } from '@/state/device';
-import { followReviewCount, openReviewCount } from '@/state/reviews';
+import {
+  followReviewCount,
+  openReviewCount,
+  reviewBadgeCount,
+  reviewWarningCount,
+} from '@/state/reviews';
 import { useJobScanDestination } from '@/state/scannerSettings';
 import { useCustomerStore } from '@/stores/customer_store';
 import { useMaterialsStore } from '@/stores/materials_store';
@@ -271,6 +276,13 @@ function toggleDrawer() {
 let idleHomeRedirectTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
 const isDarkTheme = computed(() => theme.global.name.value === 'dark');
+
+/** What the review badge counts, in words. */
+const reviewBadgeTitle = computed(() => {
+  const waiting = `${openReviewCount.value} waiting`;
+  const warnings = reviewWarningCount.value;
+  return warnings ? `${waiting}, ${warnings} warning${warnings === 1 ? '' : 's'}` : waiting;
+});
 
 const themeToggleIcon = computed(() => {
   return isDarkTheme.value ? 'mdi-weather-sunny' : 'mdi-weather-night';

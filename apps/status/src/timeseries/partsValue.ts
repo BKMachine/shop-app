@@ -42,6 +42,8 @@ export interface TaskSpan {
   job: number;
   /** The task's id within its job. */
   taskId: string;
+  /** The task is still open (a run going), so its counts so far aren't final. */
+  running: boolean;
   /** The part's id, or '' if the job's part is gone. */
   partId: string;
   part: string;
@@ -201,6 +203,7 @@ export function taskSpans(
           to: run.endedAt ? new Date(run.endedAt).valueOf() : Number.POSITIVE_INFINITY,
           job: job.jobNumber,
           taskId: task.id ?? '',
+          running: !task.endedAt,
           partId: part ? partId : '',
           part: part?.part ?? job.partNumber ?? '',
           op: task.op ?? null,
