@@ -155,17 +155,18 @@
       <v-card>
         <v-window v-model="tab" class="tab-window pa-4">
           <v-window-item value="general">
+            <!-- Phones: Part Number gets its own row, then a narrow Rev beside Customer. -->
             <v-row no-gutters>
-              <v-col cols="5">
+              <v-col cols="12" md="5">
                 <v-text-field
                   v-model="part.part"
-                  class="mr-2"
+                  class="mr-md-2"
                   label="Part Number"
                   :rules="[requiredRule]"
                 > </v-text-field>
               </v-col>
-              <v-col cols="1"> <v-text-field v-model="part.revision" label="Rev" /> </v-col>
-              <v-col cols="6">
+              <v-col cols="3" md="1"> <v-text-field v-model="part.revision" label="Rev" /> </v-col>
+              <v-col cols="9" md="6">
                 <CustomerSelect
                   v-model="part.customer"
                   class="ml-2"
