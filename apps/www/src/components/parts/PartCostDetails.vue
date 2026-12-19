@@ -316,7 +316,7 @@
         </div>
         <div class="summary-row mb-4">
           <span>Current Rate</span>
-          <b :class="`text-${currentRateTone}`"> ${{ formatCost(currentRate) }}/hr </b>
+          <b :class="currentRateTextClass"> ${{ formatCost(currentRate) }}/hr </b>
         </div>
 
         <v-divider class="mb-4" />
@@ -332,7 +332,7 @@
         <div class="target-slider-wrap mb-3">
           <div
             class="current-rate-indicator"
-            :class="`text-${currentRateTone}`"
+            :class="currentRateTextClass"
             :style="{ left: `calc(10px + (100% - 20px) * ${currentRateSliderPercent / 100})` }"
           >
             <span class="current-rate-label">Current</span>
@@ -378,14 +378,14 @@
         </div>
         <div class="summary-row mb-2">
           <span>Price Adjustment Needed</span>
-          <b :class="priceDeltaToTarget >= 0 ? 'text-rateOk' : 'text-rateLow'">
+          <b :class="priceDeltaToTarget > 0 ? 'text-rateLow' : 'text-rateOk'">
             {{ priceDeltaToTarget >= 0 ? '+' : '-' }}${{ formatCost(Math.abs(priceDeltaToTarget)) }}
             <span class="text-medium-emphasis">({{ priceDeltaPercentLabel }})</span>
           </b>
         </div>
         <div class="summary-row">
           <span>Cycle Time Change Needed</span>
-          <b :class="cycleTimeDeltaToTarget >= 0 ? 'text-rateLow' : 'text-rateOk'">
+          <b :class="cycleTimeDeltaToTarget > 0 ? 'text-rateLow' : 'text-rateOk'">
             {{
               `${cycleTimeDeltaToTarget >= 0 ? '-' : '+'}${formatCycle(Math.abs(cycleTimeDeltaToTarget))}`
             }}
@@ -637,6 +637,10 @@ const currentRate = computed(() => {
 const targetVisualTone = computed(() => getToneForRate(targetHourlyRate.value));
 
 const currentRateTone = computed(() => getToneForRate(currentRate.value));
+// The light purple fills pills and the slider; text gets a darker shade to stay readable.
+const currentRateTextClass = computed(() =>
+  currentRateTone.value === 'rateTurbo' ? 'text-rateTurboText' : `text-${currentRateTone.value}`,
+);
 
 const requiredAmountMinusCostsAtTarget = computed(() => {
   if (!effectiveTotalCycleTime.value) {

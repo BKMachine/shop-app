@@ -28,6 +28,8 @@ export default createVuetify({
           rateOk: '#4CAF50',
           rateGood: '#2196F3',
           rateTurbo: '#c084fc',
+          // Text-safe purple: #c084fc on the cream background is 2.6:1.
+          rateTurboText: '#7c3aed',
           dueOverdue: '#e53935',
           dueSevere: '#b71c1c',
         },
@@ -44,6 +46,7 @@ export default createVuetify({
           rateOk: '#81c784',
           rateGood: '#64b5f6',
           rateTurbo: '#d8b4fe',
+          rateTurboText: '#d8b4fe',
           dueOverdue: '#ef9a9a',
           dueSevere: '#ff5252',
         },
