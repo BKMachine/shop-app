@@ -10,6 +10,10 @@ const router: Router = Router();
 
 const DepartmentFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(40),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
 });
 
 const CreateDepartmentRequest = z.strictObject({

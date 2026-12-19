@@ -280,8 +280,9 @@ import { DateTime } from 'luxon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bar } from 'vue-chartjs';
 import { useTheme } from 'vuetify';
+import { themedColor } from '@/lib/colors';
 import { useChartTheme } from '@/lib/useChartTheme';
-import { statusApi } from '@/plugins/axios';
+import api, { statusApi } from '@/plugins/axios';
 
 Chart.register(...registerables);
 
@@ -349,24 +350,7 @@ const PRESETS: { title: string; value: Preset }[] = [
   { title: 'Custom', value: 'custom' },
 ];
 
-// Categorical slots in their fixed order, validated for colour-blind separation, light then dark.
-// Each department keeps one color, picked by name so adding a department can't reshuffle the
-// others. No red or green: those mean alarm/overdue and running/on track elsewhere in the app.
-// [light, dark]
-const DEPARTMENT_COLORS: Record<string, [string, string]> = {
-  '3 Axis': ['#257de0', '#338ced'],
-  DTs: ['#f47230', '#e76624'],
-  Lathe: ['#6a4ce2', '#9887ef'],
-  Robodrill: ['#f2a600', '#d28e05'],
-  Swiss: ['#ee7fac', '#e24d8b'],
-};
-// A department not listed above gets one of these, chosen from its name.
-const SPARE_COLORS: [string, string][] = [
-  ['#8c6d46', '#b08d63'],
-  ['#4f6d7a', '#7fa0ae'],
-  ['#0097b2', '#33b5cc'],
-  ['#a0479b', '#c77bc2'],
-];
+// Each department's colour comes from Settings > Departments; dark mode lightens dark ones.
 const OTHER_COLOR = '#8a8a8a';
 // Counts for a day that is still going are reloaded this often.
 const REFRESH_MS = 60 * 1000;
@@ -454,14 +438,24 @@ const departments = computed<string[]>(() => {
   return [...names].sort((a, b) => a.localeCompare(b));
 });
 
+/** Department colours from the database, by name. */
+const departmentColors = ref(new Map<string, string>());
+
+async function loadDepartmentColors() {
+  try {
+    const { data } = await api.get<Department[]>('/departments');
+    departmentColors.value = new Map(
+      data.filter((item) => item.color).map((item) => [item.name, item.color as string]),
+    );
+  } catch {
+    // The chart still draws, every department in the neutral colour.
+  }
+}
+
 function colorOf(department: string): string {
-  if (department === 'Unassigned') return OTHER_COLOR;
-  const shade = theme.current.value.dark ? 1 : 0;
-  const fixed = DEPARTMENT_COLORS[department];
-  if (fixed) return fixed[shade];
-  let hash = 0;
-  for (const char of department) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return SPARE_COLORS[hash % SPARE_COLORS.length][shade];
+  const color = departmentColors.value.get(department);
+  if (department === 'Unassigned' || !color) return OTHER_COLOR;
+  return themedColor(color, theme.current.value.dark);
 }
 
 function isShown(department: string): boolean {
@@ -986,6 +980,7 @@ watch(range, load);
 
 onMounted(() => {
   load();
+  void loadDepartmentColors();
   refreshTimer = setInterval(refresh, REFRESH_MS);
 });
 

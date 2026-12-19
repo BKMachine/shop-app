@@ -9,7 +9,7 @@
     </div>
   </div>
 
-  <v-dialog v-model="dialog" max-width="420">
+  <v-dialog v-model="dialog" max-width="560">
     <v-card>
       <v-card-title>{{ cardTitle }}</v-card-title>
       <v-card-text>
@@ -18,6 +18,12 @@
             v-model="editingItem.name"
             label="Department"
             :rules="[rules.required, rules.counter, rules.unique]"
+          />
+          <ColorSetting
+            v-model="editingItem.color"
+            dark-preview
+            description="The Reports chart uses this colour. Dark mode lightens dark colours so they stay visible."
+            title="Department Colour"
           />
         </v-form>
       </v-card-text>
@@ -34,6 +40,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import ColorSetting from '@/components/settings/ColorSetting.vue';
 import SettingsTiles from '@/components/settings/SettingsTiles.vue';
 import api from '@/plugins/axios';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
@@ -42,6 +49,7 @@ type DepartmentForm = {
   _id?: string;
   __v?: number;
   name: string;
+  color: string;
 };
 
 const departments = ref<Department[]>([]);
@@ -98,6 +106,7 @@ function edit(index: number) {
       _id: department._id,
       __v: department.__v,
       name: department.name,
+      color: department.color ?? '',
     };
   }
   dialog.value = true;
@@ -110,7 +119,8 @@ function close() {
 }
 
 async function save() {
-  const payload = { name: editingItem.value.name.trim() };
+  const { color } = editingItem.value;
+  const payload = { name: editingItem.value.name.trim(), ...(color ? { color } : {}) };
 
   try {
     if (editingItem.value._id) {
@@ -154,7 +164,7 @@ function upsertDepartment(department: Department) {
 }
 
 function createEmptyDepartment(): DepartmentForm {
-  return { name: '' };
+  return { name: '', color: '' };
 }
 </script>
 

@@ -1,4 +1,5 @@
 import * as database from './database/index.js';
+import DepartmentService from './database/lib/department/department_service.js';
 import {
   ensureRoutingOperationIds,
   migratePartRoutingFromCycleTimes,
@@ -23,6 +24,8 @@ export async function start(): Promise<void> {
   if (bookingsLinked) logger.info(`Linked ${bookingsLinked} schedule bookings to routing op ids.`);
   const printersAdded = await PrinterService.seedDefaults();
   if (printersAdded) logger.info(`Added ${printersAdded} default printers.`);
+  const departmentsColored = await DepartmentService.seedColors();
+  if (departmentsColored) logger.info(`Gave ${departmentsColored} departments a colour.`);
   server.start();
   ReviewService.startRefreshing();
 }

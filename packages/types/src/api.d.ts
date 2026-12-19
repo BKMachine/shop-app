@@ -78,6 +78,8 @@ declare global {
 
   interface DepartmentFields {
     name: string;
+    /** `#rrggbb`, set in Settings > Departments; the Reports chart uses it. */
+    color?: string;
   }
 
   interface Department extends DepartmentFields {
