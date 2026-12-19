@@ -345,10 +345,7 @@ onBeforeMount(() => {
   void vendorStore.fetch();
   void currentDeviceReady();
 
-  const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-  if (storedTheme === 'light' || storedTheme === 'dark') {
-    theme.change(storedTheme);
-  }
+  if (!lockedTheme.value) applyStoredTheme();
 });
 
 onBeforeUnmount(() => {
@@ -356,9 +353,31 @@ onBeforeUnmount(() => {
   clearIdleHomeRedirectTimeout();
 });
 
+function applyStoredTheme() {
+  const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+  if (storedTheme === 'light' || storedTheme === 'dark') {
+    theme.change(storedTheme);
+  }
+}
+
+/** The theme the current page is locked to (route meta, or `?theme=`), or null to follow the device. */
+const lockedTheme = computed<'light' | 'dark' | null>(() => {
+  const route = router.currentRoute.value;
+  if (!route.meta.lockedTheme) return null;
+  const requested = route.query.theme;
+  return requested === 'light' || requested === 'dark' ? requested : route.meta.lockedTheme;
+});
+
+watch(lockedTheme, (value, previous) => {
+  if (value) theme.change(value);
+  else if (previous) applyStoredTheme();
+});
+
 watch(
   () => theme.global.name.value,
   (value) => {
+    // A locked page's theme isn't the device's choice, so it isn't saved.
+    if (lockedTheme.value) return;
     window.localStorage.setItem(THEME_STORAGE_KEY, value);
   },
   { immediate: true },

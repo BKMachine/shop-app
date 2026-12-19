@@ -30,6 +30,11 @@ declare module 'vue-router' {
     bare?: boolean;
     /** Only for devices flagged as on the shop LAN; others are sent home. */
     lanOnly?: boolean;
+    /**
+     * Theme this page always uses, whatever the device has saved; `?theme=light|dark` overrides
+     * it. Used by the wall display so a TV doesn't change with whoever last pressed the toggle.
+     */
+    lockedTheme?: 'light' | 'dark';
     /** Only for admin devices; others are sent home. */
     adminOnly?: boolean;
     /** Only for admin devices and those flagged to view reports; others are sent home. */
@@ -86,7 +91,7 @@ const router = createRouter({
       name: 'scheduleDisplay',
       component: ScheduleView,
       props: { display: true },
-      meta: { bare: true, lanOnly: true },
+      meta: { bare: true, lanOnly: true, lockedTheme: 'light' },
     },
     {
       path: '/locations',

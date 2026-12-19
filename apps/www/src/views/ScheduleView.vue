@@ -1,5 +1,8 @@
 <template>
-  <div :class="['schedule-view', { 'schedule-view--display': display }]">
+  <div
+    :class="['schedule-view', { 'schedule-view--display': display }]"
+    :style="display ? { '--display-scale': displayScale } : undefined"
+  >
     <header v-if="display" class="schedule-toolbar schedule-toolbar--display">
       <div class="schedule-toolbar__title">Schedule</div>
       <div class="schedule-toolbar__departments">{{ displayDepartmentsLabel }}</div>
@@ -473,7 +476,7 @@ import {
   type ScheduleEstimate,
   scheduleEnd,
 } from '@repo/utilities/schedule';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ScheduleEntryDialog from '@/components/schedule/ScheduleEntryDialog.vue';
 import ScheduleLegend from '@/components/schedule/ScheduleLegend.vue';
@@ -690,6 +693,12 @@ function measureBoard() {
     boardEl.value.clientHeight - (headerEl.value?.offsetHeight ?? 0),
   );
 }
+
+/**
+ * Wall display text size, from the row height: about 1 with every machine on screen, up to 1.6
+ * when a TV shows one or two departments and the rows are tall.
+ */
+const displayScale = computed(() => Math.min(Math.max(rowHeight.value / 36, 1), 1.6).toFixed(2));
 
 /** Fixed in the app; on a wall display the rows stretch to fill the screen. */
 const rowHeight = computed(() => {
@@ -1762,6 +1771,11 @@ function refreshDisplay() {
   refreshRunningJobs();
 }
 
+// A new text scale widens the names column, so the days have to be re-fitted.
+watch(displayScale, () => {
+  void nextTick(measureBoard);
+});
+
 onMounted(() => {
   void fetchMachines().then(() => requestAnimationFrame(measureBoard));
   scheduleStore.listen();
@@ -1820,8 +1834,9 @@ onBeforeUnmount(() => {
 }
 
 .schedule-view--display {
-  /* Wider names column to make room for the status strip and the part count. */
-  --schedule-label-width: 236px;
+  /* Wider names column to make room for the status strip and the part count; it grows with the
+     text (--display-scale) so names like "RD3 - K60" still fit. */
+  --schedule-label-width: calc(236px * var(--display-scale, 1));
   height: 100dvh;
 }
 
@@ -2454,6 +2469,36 @@ onBeforeUnmount(() => {
   .schedule-main {
     position: relative;
   }
+}
+
+/* Wall display: text grows with the rows (--display-scale) so a TV showing a few departments can
+   be read from across the shop. */
+.schedule-view--display .schedule-board__machine {
+  font-size: calc(1rem * var(--display-scale));
+}
+
+.schedule-view--display .schedule-board__department {
+  font-size: calc(0.72rem * var(--display-scale));
+}
+
+.schedule-view--display .schedule-board__parts {
+  font-size: calc(1.4rem * var(--display-scale));
+}
+
+.schedule-view--display .schedule-board__day {
+  font-size: calc(0.72rem * var(--display-scale));
+}
+
+.schedule-view--display .schedule-board__month {
+  font-size: calc(0.8rem * var(--display-scale));
+}
+
+.schedule-view--display :deep(.schedule-tile) {
+  font-size: calc(0.75rem * var(--display-scale));
+}
+
+.schedule-view--display :deep(.schedule-tile__op) {
+  font-size: calc(0.68rem * var(--display-scale));
 }
 </style>
 
