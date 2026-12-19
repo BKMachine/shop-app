@@ -296,288 +296,310 @@
                 </v-card>
               </div>
 
-              <section class="shipment-section">
-                <div class="shipment-section__header">
-                  <div>
-                    <div class="text-title-large">Planned Shipments</div>
-                    <div class="text-body-medium text-medium-emphasis">
-                      One row per PO line. Ship copies a row into Recorded Shipments.
+              <div class="shipment-columns">
+                <section class="shipment-section">
+                  <div class="shipment-section__header">
+                    <div>
+                      <div class="text-title-large">Planned Shipments</div>
+                      <div class="text-body-medium text-medium-emphasis">
+                        One row per PO line. Ship copies a row into Recorded Shipments.
+                      </div>
+                    </div>
+                    <div
+                      class="shipment-section__total"
+                      :class="plannedShipmentQtyGap === 0 ? 'text-medium-emphasis' : 'text-warning'"
+                    >
+                      Planned {{ plannedShipmentTotalQty }} of {{ normalizedQty }}
                     </div>
                   </div>
-                  <div
-                    class="shipment-section__total"
-                    :class="plannedShipmentQtyGap === 0 ? 'text-medium-emphasis' : 'text-warning'"
-                  >
-                    Planned {{ plannedShipmentTotalQty }} of {{ normalizedQty }}
-                  </div>
-                </div>
 
-                <div class="shipment-table">
-                  <div aria-hidden="true" class="shipment-table__head">
-                    <span>#</span>
-                    <span>Line ID</span>
-                    <span>PO</span>
-                    <span>Ship by</span>
-                    <span>Qty</span>
-                    <span>Status</span>
-                    <span />
-                  </div>
-                  <div
-                    v-for="(entry, index) in draft.shipmentSchedule"
-                    :key="index"
-                    class="shipment-table__row"
-                    :class="{ 'shipment-table__row--done': isPlannedShipmentShipped(index) }"
-                  >
-                    <span class="shipment-table__index">{{ index + 1 }}</span>
-                    <v-text-field
-                      :aria-label="`Planned shipment ${index + 1} line ID`"
-                      class="shipment-table__line"
-                      density="compact"
-                      hide-details
-                      :label="narrowLabel('Line ID')"
-                      :model-value="entry.lineId"
-                      variant="outlined"
-                      @update:model-value="updateShipmentScheduleEntry(index, { lineId: $event })"
-                    />
-                    <v-text-field
-                      :aria-label="`Planned shipment ${index + 1} PO`"
-                      class="shipment-table__po"
-                      density="compact"
-                      hide-details
-                      :label="narrowLabel('PO')"
-                      :model-value="entry.po"
-                      variant="outlined"
-                      @update:model-value="updateShipmentSchedulePo(index, $event)"
-                    />
-                    <v-text-field
-                      :aria-label="`Planned shipment ${index + 1} ship-by date`"
-                      class="shipment-table__date"
-                      density="compact"
-                      :error-messages="shipmentScheduleDateError(index)"
-                      hide-details="auto"
-                      :label="narrowLabel('Ship by')"
-                      :max="MAX_SHIPMENT_DATE"
-                      :min="MIN_SHIPMENT_DATE"
-                      :model-value="entry.shipDate"
-                      type="date"
-                      variant="outlined"
-                      @update:model-value="updateShipmentScheduleShipDate(index, $event)"
-                    />
-                    <v-text-field
-                      :aria-label="`Planned shipment ${index + 1} qty`"
-                      class="shipment-table__qty"
-                      density="compact"
-                      :disabled="draft.shipmentSchedule.length === 1"
-                      hide-details
-                      inputmode="numeric"
-                      :label="narrowLabel('Qty')"
-                      :model-value="shipmentScheduleQtyInputValue(index)"
-                      :title="
-                        draft.shipmentSchedule.length === 1
-                          ? 'One planned shipment carries the whole job qty.'
-                          : undefined
-                      "
-                      variant="outlined"
-                      @input="keepDigitsInInput"
-                      @update:model-value="updateShipmentScheduleQty(index, $event)"
-                    />
-                    <div class="shipment-table__status">
-                      <v-chip
-                        :color="plannedShipmentStatusColor(index)"
-                        size="small"
-                        variant="tonal"
-                      >
-                        {{ plannedShipmentStatusLabel(index) }}
-                      </v-chip>
+                  <div class="shipment-table shipment-table--planned">
+                    <div aria-hidden="true" class="shipment-table__head">
+                      <span>#</span>
+                      <span>Line ID</span>
+                      <span>PO</span>
+                      <span>Ship by</span>
+                      <span>Qty</span>
+                      <span>Status</span>
+                      <span />
                     </div>
-                    <div class="shipment-table__actions">
-                      <v-btn
-                        :disabled="!canRecordPlannedShipment(index)"
-                        prepend-icon="mdi-truck-fast-outline"
-                        size="small"
-                        variant="text"
-                        @click="recordPlannedShipment(index)"
+                    <div
+                      v-for="(entry, index) in draft.shipmentSchedule"
+                      :key="index"
+                      class="shipment-table__row"
+                      :class="{ 'shipment-table__row--done': isPlannedShipmentShipped(index) }"
+                    >
+                      <span
+                        class="shipment-table__index"
+                        :title="plannedShipmentStatusLabel(index)"
                       >
-                        Ship
-                      </v-btn>
-                      <v-btn
-                        :aria-label="`Remove planned shipment ${index + 1}`"
-                        :disabled="draft.shipmentSchedule.length === 1"
-                        icon="mdi-delete-outline"
-                        size="small"
-                        variant="text"
-                        @click="removeShipmentScheduleEntry(index)"
+                        {{ index + 1 }}
+                        <v-icon
+                          v-if="plannedShipmentShippedQtyAt(index) > 0"
+                          class="shipment-table__index-icon"
+                          :color="plannedShipmentStatusColor(index)"
+                          :icon="isPlannedShipmentShipped(index) ? 'mdi-check' : 'mdi-circle-half-full'"
+                          size="14"
+                        />
+                      </span>
+                      <v-text-field
+                        :aria-label="`Planned shipment ${index + 1} line ID`"
+                        class="shipment-table__line"
+                        density="compact"
+                        hide-details
+                        :label="narrowLabel('Line ID')"
+                        :model-value="entry.lineId"
+                        variant="outlined"
+                        @update:model-value="updateShipmentScheduleEntry(index, { lineId: $event })"
                       />
-                    </div>
-                  </div>
-                </div>
-
-                <v-alert
-                  v-if="draft.shipmentSchedule.length > 1 && plannedShipmentQtyGap !== 0"
-                  class="mt-3"
-                  density="compact"
-                  type="warning"
-                  variant="tonal"
-                >
-                  <div class="shipment-plan-gap">
-                    <span>{{ plannedShipmentGapMessage }}</span>
-                    <div class="shipment-plan-gap__actions">
-                      <v-btn
-                        v-if="canFixPlannedQtyOnLastRow()"
-                        size="small"
-                        variant="text"
-                        @click="fixPlannedQtyOnLastRow"
-                      >
-                        {{
-                          plannedShipmentQtyGap > 0
-                            ? `Add ${plannedShipmentQtyGap} to row ${draft.shipmentSchedule.length}`
-                            : `Take ${-plannedShipmentQtyGap} off row ${draft.shipmentSchedule.length}`
-                        }}
-                      </v-btn>
-                    </div>
-                  </div>
-                </v-alert>
-
-                <div class="shipment-section__actions">
-                  <v-btn prepend-icon="mdi-plus" variant="text" @click="addShipmentScheduleRows(1)">
-                    Add Row
-                  </v-btn>
-                  <v-menu location="bottom start">
-                    <template #activator="{ props: addRowsMenuProps }">
-                      <v-btn v-bind="addRowsMenuProps" append-icon="mdi-menu-down" variant="text">
-                        Add Rows
-                      </v-btn>
-                    </template>
-                    <v-card class="shipment-add-rows">
-                      <div class="text-medium-emphasis mb-2">How many rows to add?</div>
-                      <div class="shipment-add-rows__grid">
-                        <v-btn
-                          v-for="count in ADD_ROW_COUNTS"
-                          :key="count"
+                      <v-text-field
+                        :aria-label="`Planned shipment ${index + 1} PO`"
+                        class="shipment-table__po"
+                        density="compact"
+                        hide-details
+                        :label="narrowLabel('PO')"
+                        :model-value="entry.po"
+                        variant="outlined"
+                        @update:model-value="updateShipmentSchedulePo(index, $event)"
+                      />
+                      <ShipmentDateField
+                        :aria-label="`Planned shipment ${index + 1} ship-by date`"
+                        class="shipment-table__date"
+                        density="compact"
+                        :error-messages="shipmentScheduleDateError(index)"
+                        hide-details="auto"
+                        :label="narrowLabel('Ship by')"
+                        :max="MAX_SHIPMENT_DATE"
+                        :min="MIN_SHIPMENT_DATE"
+                        :model-value="entry.shipDate"
+                        variant="outlined"
+                        @update:model-value="updateShipmentScheduleShipDate(index, $event)"
+                      />
+                      <v-text-field
+                        :aria-label="`Planned shipment ${index + 1} qty`"
+                        class="shipment-table__qty"
+                        density="compact"
+                        :disabled="draft.shipmentSchedule.length === 1"
+                        hide-details
+                        inputmode="numeric"
+                        :label="narrowLabel('Qty')"
+                        :model-value="shipmentScheduleQtyInputValue(index)"
+                        :title="
+                          draft.shipmentSchedule.length === 1
+                            ? 'One planned shipment carries the whole job qty.'
+                            : undefined
+                        "
+                        variant="outlined"
+                        @input="keepDigitsInInput"
+                        @update:model-value="updateShipmentScheduleQty(index, $event)"
+                      />
+                      <div class="shipment-table__status">
+                        <v-chip
+                          :color="plannedShipmentStatusColor(index)"
                           size="small"
                           variant="tonal"
-                          @click="addShipmentScheduleRows(count)"
                         >
-                          {{ count }}
+                          {{ plannedShipmentStatusLabel(index) }}
+                        </v-chip>
+                      </div>
+                      <div class="shipment-table__actions">
+                        <v-btn
+                          :aria-label="`Ship planned shipment ${index + 1}`"
+                          class="shipment-table__ship"
+                          :disabled="!canRecordPlannedShipment(index)"
+                          prepend-icon="mdi-truck-fast-outline"
+                          size="small"
+                          variant="text"
+                          @click="recordPlannedShipment(index)"
+                        >
+                          Ship
+                        </v-btn>
+                        <v-btn
+                          :aria-label="`Remove planned shipment ${index + 1}`"
+                          :disabled="draft.shipmentSchedule.length === 1"
+                          icon="mdi-delete-outline"
+                          size="small"
+                          variant="text"
+                          @click="removeShipmentScheduleEntry(index)"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <v-alert
+                    v-if="draft.shipmentSchedule.length > 1 && plannedShipmentQtyGap !== 0"
+                    class="mt-3"
+                    density="compact"
+                    type="warning"
+                    variant="tonal"
+                  >
+                    <div class="shipment-plan-gap">
+                      <span>{{ plannedShipmentGapMessage }}</span>
+                      <div class="shipment-plan-gap__actions">
+                        <v-btn
+                          v-if="canFixPlannedQtyOnLastRow()"
+                          size="small"
+                          variant="text"
+                          @click="fixPlannedQtyOnLastRow"
+                        >
+                          {{
+                            plannedShipmentQtyGap > 0
+                              ? `Add ${plannedShipmentQtyGap} to row ${draft.shipmentSchedule.length}`
+                              : `Take ${-plannedShipmentQtyGap} off row ${draft.shipmentSchedule.length}`
+                          }}
                         </v-btn>
                       </div>
-                    </v-card>
-                  </v-menu>
-                  <v-btn
-                    :disabled="!canSplitShipmentScheduleEvenly()"
-                    prepend-icon="mdi-equal-box"
-                    variant="text"
-                    @click="splitShipmentScheduleEvenly"
-                  >
-                    Split Qty Evenly
-                  </v-btn>
-                </div>
-              </section>
+                    </div>
+                  </v-alert>
 
-              <section class="shipment-section">
-                <div class="shipment-section__header">
-                  <div>
-                    <div class="text-title-large">Recorded Shipments</div>
-                    <div class="text-body-medium text-medium-emphasis">
-                      What actually shipped. Fix the PO or line ID here if it differs from the plan.
+                  <div class="shipment-section__actions">
+                    <v-btn
+                      prepend-icon="mdi-plus"
+                      variant="text"
+                      @click="addShipmentScheduleRows(1)"
+                    >
+                      Add Row
+                    </v-btn>
+                    <v-menu location="bottom start">
+                      <template #activator="{ props: addRowsMenuProps }">
+                        <v-btn v-bind="addRowsMenuProps" append-icon="mdi-menu-down" variant="text">
+                          Add Rows
+                        </v-btn>
+                      </template>
+                      <v-card class="shipment-add-rows">
+                        <div class="text-medium-emphasis mb-2">How many rows to add?</div>
+                        <div class="shipment-add-rows__grid">
+                          <v-btn
+                            v-for="count in ADD_ROW_COUNTS"
+                            :key="count"
+                            size="small"
+                            variant="tonal"
+                            @click="addShipmentScheduleRows(count)"
+                          >
+                            {{ count }}
+                          </v-btn>
+                        </div>
+                      </v-card>
+                    </v-menu>
+                    <v-btn
+                      :disabled="!canSplitShipmentScheduleEvenly()"
+                      prepend-icon="mdi-equal-box"
+                      variant="text"
+                      @click="splitShipmentScheduleEvenly"
+                    >
+                      Split Qty Evenly
+                    </v-btn>
+                  </div>
+                </section>
+
+                <section class="shipment-section">
+                  <div class="shipment-section__header">
+                    <div>
+                      <div class="text-title-large">Recorded Shipments</div>
+                      <div class="text-body-medium text-medium-emphasis">
+                        What actually shipped. Fix the PO or line ID here if it differs from the
+                        plan.
+                      </div>
+                    </div>
+                    <div class="shipment-section__total text-medium-emphasis">
+                      Shipped {{ shippedQty }} of {{ normalizedQty }}
                     </div>
                   </div>
-                  <div class="shipment-section__total text-medium-emphasis">
-                    Shipped {{ shippedQty }} of {{ normalizedQty }}
-                  </div>
-                </div>
 
-                <div v-if="draft.shipmentRecords.length" class="shipment-table">
-                  <div aria-hidden="true" class="shipment-table__head">
-                    <span>#</span>
-                    <span>Line ID</span>
-                    <span>PO</span>
-                    <span>Shipped on</span>
-                    <span>Qty</span>
-                    <span>Fills</span>
-                    <span />
-                  </div>
                   <div
-                    v-for="(entry, index) in draft.shipmentRecords"
-                    :key="entry.id"
-                    class="shipment-table__row"
+                    v-if="draft.shipmentRecords.length"
+                    class="shipment-table shipment-table--recorded"
                   >
-                    <span class="shipment-table__index">{{ index + 1 }}</span>
-                    <v-text-field
-                      :aria-label="`Shipment ${index + 1} line ID`"
-                      class="shipment-table__line"
-                      density="compact"
-                      hide-details
-                      :label="narrowLabel('Line ID')"
-                      :model-value="entry.lineId"
-                      variant="outlined"
-                      @update:model-value="updateShipmentRecord(index, { lineId: $event })"
-                    />
-                    <v-text-field
-                      :aria-label="`Shipment ${index + 1} PO`"
-                      class="shipment-table__po"
-                      density="compact"
-                      hide-details
-                      :label="narrowLabel('PO')"
-                      :model-value="entry.po"
-                      variant="outlined"
-                      @update:model-value="updateShipmentRecord(index, { po: $event })"
-                    />
-                    <v-text-field
-                      :aria-label="`Shipment ${index + 1} shipped on`"
-                      class="shipment-table__date"
-                      density="compact"
-                      :error-messages="shipmentDateRangeError(entry.shippedAt)"
-                      hide-details="auto"
-                      :label="narrowLabel('Shipped on')"
-                      :max="MAX_SHIPMENT_DATE"
-                      :min="MIN_SHIPMENT_DATE"
-                      :model-value="entry.shippedAt"
-                      type="date"
-                      variant="outlined"
-                      @update:model-value="updateShipmentRecord(index, { shippedAt: $event })"
-                    />
-                    <v-text-field
-                      :aria-label="`Shipment ${index + 1} qty`"
-                      class="shipment-table__qty"
-                      density="compact"
-                      hide-details
-                      inputmode="numeric"
-                      :label="narrowLabel('Qty')"
-                      :model-value="entry.qty"
-                      variant="outlined"
-                      @input="keepDigitsInInput"
-                      @update:model-value="updateShipmentRecord(index, { qty: digitsOnly($event) })"
-                    />
-                    <div class="shipment-table__status text-body-medium text-medium-emphasis">
-                      {{ shipmentRecordFillsLabel(index) }}
+                    <div aria-hidden="true" class="shipment-table__head">
+                      <span>#</span>
+                      <span>Line ID</span>
+                      <span>PO</span>
+                      <span>Shipped on</span>
+                      <span>Qty</span>
+                      <span>Fills</span>
+                      <span />
                     </div>
-                    <div class="shipment-table__actions">
-                      <v-btn
-                        :aria-label="`Remove shipment ${index + 1}`"
-                        icon="mdi-delete-outline"
-                        size="small"
-                        variant="text"
-                        @click="removeShipmentRecord(index)"
+                    <div
+                      v-for="(entry, index) in draft.shipmentRecords"
+                      :key="entry.id"
+                      class="shipment-table__row"
+                    >
+                      <span class="shipment-table__index">{{ index + 1 }}</span>
+                      <v-text-field
+                        :aria-label="`Shipment ${index + 1} line ID`"
+                        class="shipment-table__line"
+                        density="compact"
+                        hide-details
+                        :label="narrowLabel('Line ID')"
+                        :model-value="entry.lineId"
+                        variant="outlined"
+                        @update:model-value="updateShipmentRecord(index, { lineId: $event })"
                       />
+                      <v-text-field
+                        :aria-label="`Shipment ${index + 1} PO`"
+                        class="shipment-table__po"
+                        density="compact"
+                        hide-details
+                        :label="narrowLabel('PO')"
+                        :model-value="entry.po"
+                        variant="outlined"
+                        @update:model-value="updateShipmentRecord(index, { po: $event })"
+                      />
+                      <ShipmentDateField
+                        :aria-label="`Shipment ${index + 1} shipped on`"
+                        class="shipment-table__date"
+                        density="compact"
+                        :error-messages="shipmentDateRangeError(entry.shippedAt)"
+                        hide-details="auto"
+                        :label="narrowLabel('Shipped on')"
+                        :max="MAX_SHIPMENT_DATE"
+                        :min="MIN_SHIPMENT_DATE"
+                        :model-value="entry.shippedAt"
+                        variant="outlined"
+                        @update:model-value="updateShipmentRecord(index, { shippedAt: $event })"
+                      />
+                      <v-text-field
+                        :aria-label="`Shipment ${index + 1} qty`"
+                        class="shipment-table__qty"
+                        density="compact"
+                        hide-details
+                        inputmode="numeric"
+                        :label="narrowLabel('Qty')"
+                        :model-value="entry.qty"
+                        variant="outlined"
+                        @input="keepDigitsInInput"
+                        @update:model-value="updateShipmentRecord(index, { qty: digitsOnly($event) })"
+                      />
+                      <div class="shipment-table__status text-body-medium text-medium-emphasis">
+                        {{ shipmentRecordFillsLabel(index) }}
+                      </div>
+                      <div class="shipment-table__actions">
+                        <v-btn
+                          :aria-label="`Remove shipment ${index + 1}`"
+                          icon="mdi-delete-outline"
+                          size="small"
+                          variant="text"
+                          @click="removeShipmentRecord(index)"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div v-else class="shipment-section__empty text-body-medium text-medium-emphasis">
-                  Nothing recorded yet. Use Ship on a planned row, or Add Shipment for one that
-                  wasn't planned.
-                </div>
+                  <div v-else class="shipment-section__empty text-body-medium text-medium-emphasis">
+                    Nothing recorded yet. Use Ship on a planned row, or Add Shipment for one that
+                    wasn't planned.
+                  </div>
 
-                <div class="shipment-section__actions">
-                  <v-btn
-                    prepend-icon="mdi-truck-plus-outline"
-                    variant="text"
-                    @click="addShipmentRecord()"
-                  >
-                    Add Shipment
-                  </v-btn>
-                </div>
-              </section>
+                  <div class="shipment-section__actions">
+                    <v-btn
+                      prepend-icon="mdi-truck-plus-outline"
+                      variant="text"
+                      @click="addShipmentRecord()"
+                    >
+                      Add Shipment
+                    </v-btn>
+                  </div>
+                </section>
+              </div>
             </div>
           </v-card-text>
         </v-window-item>
@@ -911,6 +933,7 @@ import JobFormFields, {
 } from '@/components/jobs/JobFormFields.vue';
 import JobIdleChip from '@/components/jobs/JobIdleChip.vue';
 import MaterialSwatch from '@/components/jobs/MaterialSwatch.vue';
+import ShipmentDateField from '@/components/jobs/ShipmentDateField.vue';
 import api, { statusApi } from '@/plugins/axios';
 import printer from '@/plugins/printer';
 import { toastError } from '@/plugins/vue-toast-notification';
@@ -2527,6 +2550,10 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
   gap: 2px;
 }
 
+.shipment-table__index-icon {
+  display: none;
+}
+
 .shipment-table__row--done :deep(.v-field__input) {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
@@ -2601,6 +2628,76 @@ function machineAvailabilityClass(machine: StartTaskMachineOption) {
 
   .shipment-table__actions {
     grid-area: actions;
+  }
+}
+
+/* A wide tab puts planned and recorded side by side, so recorded is always in view. */
+.shipments-tab {
+  container-type: inline-size;
+}
+
+@container (min-width: 960px) {
+  .shipment-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+
+  .shipment-columns .shipment-section {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: 8px;
+  }
+
+  /* Recorded keeps a narrow Fills column. Dates get the short year at this width. */
+  .shipment-columns .shipment-table__head,
+  .shipment-columns .shipment-table__row {
+    grid-template-columns: 1.75rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem 2.75rem auto;
+    column-gap: 6px;
+  }
+
+  /* Planned folds its status into the row number, and Ship becomes an icon. */
+  .shipment-columns .shipment-table--planned .shipment-table__head,
+  .shipment-columns .shipment-table--planned .shipment-table__row {
+    grid-template-columns: 1.75rem minmax(0, 0.8fr) minmax(0, 1fr) 7.5rem 3.75rem auto;
+  }
+
+  .shipment-columns .shipment-table--planned .shipment-table__head > span:nth-child(6),
+  .shipment-columns .shipment-table--planned .shipment-table__status {
+    display: none;
+  }
+
+  .shipment-columns .shipment-table__row :deep(.v-field) {
+    --v-field-padding-start: 8px;
+    --v-field-padding-end: 6px;
+  }
+
+  .shipment-columns .shipment-table__index {
+    gap: 1px;
+  }
+
+  .shipment-columns .shipment-table__index-icon {
+    display: inline-flex;
+  }
+
+  .shipment-columns .shipment-table__ship {
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  .shipment-columns .shipment-table__ship :deep(.v-btn__content) {
+    display: none;
+  }
+
+  .shipment-columns .shipment-table__ship :deep(.v-btn__prepend) {
+    margin: 0;
+  }
+
+  .shipment-columns .shipment-table--recorded .shipment-table__status {
+    font-size: 0.75rem;
+    line-height: 1.15;
   }
 }
 
