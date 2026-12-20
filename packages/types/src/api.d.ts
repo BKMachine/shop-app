@@ -46,6 +46,24 @@ declare global {
     new: any | null;
   }
 
+  /** The Activity feed's filters: a kind narrows it to one type of record. */
+  type ActivityKind = 'tools' | 'parts' | 'jobs' | 'schedule';
+
+  interface ActivityFeedQuery {
+    /** Every recorded change, not only the shop's activity; admins only. */
+    every?: boolean;
+    kind?: ActivityKind;
+    deviceId?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }
+
+  interface ActivityFeedPage {
+    items: Audit[];
+    hasMore: boolean;
+  }
+
   interface AuditDoc extends Omit<Audit, '_id'>, Document<Types.ObjectId> {
     _id: Types.ObjectId;
   }

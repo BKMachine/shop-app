@@ -8,7 +8,9 @@ export function getDeviceName(device: AuditDevice | string | null | undefined) {
 export function getDeviceIcon(device: AuditDevice | string | null | undefined) {
   if (!device || typeof device === 'string') return undefined;
   if (device.deviceType === 'pc') {
-    return device.displayName?.toLowerCase().includes('kiosk') ? 'mdi-kiosk' : 'mdi-monitor';
+    return device.displayName?.toLowerCase().includes('kiosk')
+      ? 'mdi-monitor-dashboard'
+      : 'mdi-monitor';
   }
   if (device.deviceType === 'android') return 'mdi-android';
   return undefined;

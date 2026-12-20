@@ -1,1012 +1,945 @@
 <template>
-  <div class="container">
-    <div class="activities-grid">
-      <div class="activity-column">
-        <h2 class="column-title">Tools</h2>
-        <div v-if="toolActivities.length === 0" class="no-data">No activity</div>
-        <template v-for="dayGroup in toolActivitiesGroupedByDay" :key="dayGroup.date">
-          <div class="day-header">{{ dayGroup.date }}</div>
-          <v-card
-            v-for="activity in dayGroup.activities"
-            :key="activity._id"
-            :class="['activity-card', { 'recent-activity-card': isRecentActivity(activity.timestamp) }]"
-          >
-            <v-card-text class="card-content">
-              <v-row class="align-center" no-gutters>
-                <v-col class="image-col" cols="3">
-                  <div class="activity-image-frame">
-                    <img alt="Tool" class="activity-image" :src="activity.new.img" />
-                  </div>
-                </v-col>
-
-                <v-col class="info-col" cols="auto">
-                  <div class="item-title">{{ activity.new.description }}</div>
-                  <div class="activity-meta">
-                    <span
-                      :class="`amount ${activity.changeType === 'increase' ? 'increase' : 'decrease'}`"
-                    >
-                      {{ activity.changeType === 'increase' ? '+' : '−' }}{{ activity.amount }}
-                    </span>
-                    <span class="stock-info">{{ activity.new.stock }}</span>
-                    <span class="cost-badge"
-                      >${{ (activity.amount * activity.new.cost).toFixed(2) }}</span
-                    >
-                    <span v-if="getDeviceIcon(activity.device)" class="device-indicator">
-                      <v-icon :icon="getDeviceIcon(activity.device)" size="14" />
-                      <v-tooltip activator="parent" location="top" open-delay="250">
-                        {{ getDeviceName(activity.device) }}
-                      </v-tooltip>
-                    </span>
-                    <span
-                      v-if="activity.mergedCount && activity.mergedCount > 1"
-                      class="merge-badge"
-                    >
-                      {{ activity.mergedCount }}
-                      audits merged
-                    </span>
-                  </div>
-                  <div class="timestamp">{{ formatTimestamp(activity.timestamp) }}</div>
-                </v-col>
-
-                <v-col class="action-col" cols="auto">
-                  <v-btn
-                    class="action-btn"
-                    icon
-                    size="x-small"
-                    title="View tool details"
-                    @click="openInventory(activity.new, 'tool')"
-                  >
-                    <v-icon icon="mdi-arrow-top-right" size="small" />
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-card-text>
-          </v-card>
-        </template>
+  <v-container class="activity">
+    <div class="activity__head">
+      <div>
+        <h1 class="activity__title">Activity</h1>
+        <div class="activity__subtitle">
+          {{
+            every ? 'Every recorded change, newest first' : 'What changed in the shop, newest first'
+          }}
+        </div>
       </div>
-
-      <div class="activity-column">
-        <h2 class="column-title">Parts</h2>
-        <div v-if="partActivities.length === 0" class="no-data">No activity</div>
-        <template v-for="dayGroup in partActivitiesGroupedByDay" :key="dayGroup.date">
-          <div class="day-header">{{ dayGroup.date }}</div>
-          <v-card
-            v-for="activity in dayGroup.activities"
-            :key="activity._id"
-            :class="['activity-card', { 'recent-activity-card': isRecentActivity(activity.timestamp) }]"
-          >
-            <v-card-text class="card-content">
-              <v-row class="align-center" no-gutters>
-                <v-col class="image-col" cols="3">
-                  <div class="activity-image-frame">
-                    <img
-                      alt="Part"
-                      class="activity-image"
-                      :src="partImages.resolve(activity.new._id, activity.new.img)"
-                    />
-                  </div>
-                </v-col>
-
-                <v-col class="info-col" cols="auto">
-                  <div class="item-title">{{ activity.new.part }}</div>
-                  <div class="item-subtitle">{{ activity.new.description }}</div>
-                  <div class="activity-meta">
-                    <span
-                      :class="`amount ${activity.changeType === 'increase' ? 'increase' : 'decrease'}`"
-                    >
-                      {{ activity.changeType === 'increase' ? '+' : '−' }}{{ activity.amount }}
-                    </span>
-                    <span class="stock-info">{{ activity.new.stock }}</span>
-                    <span v-if="getDeviceIcon(activity.device)" class="device-indicator">
-                      <v-icon :icon="getDeviceIcon(activity.device)" size="14" />
-                      <v-tooltip activator="parent" location="top" open-delay="250">
-                        {{ getDeviceName(activity.device) }}
-                      </v-tooltip>
-                    </span>
-                    <span
-                      v-if="activity.mergedCount && activity.mergedCount > 1"
-                      class="merge-badge"
-                    >
-                      {{ activity.mergedCount }}
-                      audits merged
-                    </span>
-                  </div>
-                  <div class="timestamp">{{ formatTimestamp(activity.timestamp) }}</div>
-                </v-col>
-
-                <v-col class="action-col" cols="auto">
-                  <v-btn
-                    class="action-btn"
-                    icon
-                    size="x-small"
-                    title="View part details"
-                    @click="openInventory(activity.new, 'part')"
-                  >
-                    <v-icon icon="mdi-arrow-top-right" size="small" />
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-card-text>
-          </v-card>
-        </template>
-      </div>
-
-      <div class="activity-column">
-        <h2 class="column-title">Jobs</h2>
-        <div v-if="jobActivities.length === 0" class="no-data">No activity</div>
-        <template v-for="dayGroup in jobActivitiesGroupedByDay" :key="dayGroup.date">
-          <div class="day-header">{{ dayGroup.date }}</div>
-          <v-card
-            v-for="activity in dayGroup.activities"
-            :key="activity._id"
-            :class="['activity-card', { 'recent-activity-card': isRecentActivity(activity.timestamp) }]"
-          >
-            <v-card-text class="card-content">
-              <v-row class="align-center" no-gutters>
-                <v-col class="image-col" cols="3">
-                  <div class="activity-image-frame">
-                    <img
-                      v-if="activity.partImage"
-                      alt="Job part"
-                      class="activity-image"
-                      :src="activity.partImage"
-                    />
-                    <div v-else class="job-image-fallback">
-                      <v-icon icon="mdi-briefcase-outline" size="18" />
-                    </div>
-                  </div>
-                </v-col>
-
-                <v-col class="info-col" cols="auto">
-                  <div class="job-title-row">
-                    <div class="item-title">{{ getJobActivityTitle(activity) }}</div>
-                    <span :class="['job-event-badge', `job-event-badge-${activity.activityType}`]">
-                      <v-icon :icon="getJobActivityIcon(activity.activityType)" size="14" />
-                      {{ getJobActivityLabel(activity.activityType) }}
-                    </span>
-                    <span
-                      v-if="activity.machiningComplete"
-                      class="job-event-badge job-event-badge-machining-complete"
-                    >
-                      <v-icon icon="mdi-check-circle" size="14" />
-                      Complete
-                    </span>
-                  </div>
-                  <div class="item-subtitle">{{ getJobActivitySubtitle(activity) }}</div>
-                  <div class="activity-meta">
-                    <span class="job-badge">Job #{{ activity.jobNumber }}</span>
-                    <span v-if="activity.machineName" class="machine-badge">
-                      {{ activity.machineName }}
-                    </span>
-                    <span v-if="activity.machineType" class="stock-info">
-                      {{ formatMachineType(activity.machineType) }}
-                    </span>
-                    <span v-if="getDeviceIcon(activity.device)" class="device-indicator">
-                      <v-icon :icon="getDeviceIcon(activity.device)" size="14" />
-                      <v-tooltip activator="parent" location="top" open-delay="250">
-                        {{ getDeviceName(activity.device) }}
-                      </v-tooltip>
-                    </span>
-                  </div>
-                  <div class="timestamp">{{ formatTimestamp(activity.timestamp) }}</div>
-                </v-col>
-
-                <v-col class="action-col" cols="auto">
-                  <v-btn
-                    class="action-btn"
-                    :disabled="!activity.jobId"
-                    icon
-                    size="x-small"
-                    title="View job details"
-                    @click="openJob(activity.jobId)"
-                  >
-                    <v-icon icon="mdi-arrow-top-right" size="small" />
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-card-text>
-          </v-card>
-        </template>
+      <div class="activity__tools">
+        <v-text-field
+          v-model="searchInput"
+          class="activity__search"
+          clearable
+          density="compact"
+          hide-details
+          placeholder="Search jobs, parts, tools"
+          prepend-inner-icon="mdi-magnify"
+          variant="outlined"
+        />
+        <v-select
+          v-model="deviceId"
+          class="activity__device"
+          clearable
+          density="compact"
+          hide-details
+          item-title="name"
+          item-value="id"
+          :items="deviceOptions"
+          placeholder="Any device"
+          prepend-inner-icon="mdi-devices"
+          variant="outlined"
+        />
+        <v-switch
+          v-if="isAdmin"
+          v-model="every"
+          class="activity__every"
+          color="primary"
+          density="compact"
+          hide-details
+          inset
+          title="Adds every recorded change: edits to parts, tools, customers and the rest"
+        >
+          <template #label>
+            <v-icon class="mr-1" icon="mdi-shield-account-outline" size="18" />
+            Every change
+          </template>
+        </v-switch>
       </div>
     </div>
-  </div>
+
+    <div class="activity__filters">
+      <v-chip
+        v-for="filter in FILTERS"
+        :key="filter.value ?? 'all'"
+        :color="kind === filter.value ? 'primary' : undefined"
+        size="small"
+        :variant="kind === filter.value ? 'tonal' : 'outlined'"
+        @click="kind = filter.value"
+      >
+        <span
+          v-if="filter.type"
+          class="activity__swatch"
+          :style="{ background: activityColor(filter.type) }"
+        />
+        {{ filter.title }}
+      </v-chip>
+    </div>
+
+    <div class="activity__body">
+      <div class="activity__feed">
+        <div v-if="loading && !rows.length" class="activity__state">
+          <BkLogoSpinner :size="64" />
+        </div>
+        <div v-else-if="loadError && !rows.length" class="activity__state text-error">
+          {{ loadError }}
+        </div>
+        <div v-else-if="!rows.length" class="activity__state text-medium-emphasis">
+          {{ emptyText }}
+        </div>
+
+        <section v-for="day in days" :key="day.key">
+          <div class="activity__day">
+            {{ day.label }}<span v-if="day.date" class="activity__day-date">{{ day.date }}</span>
+          </div>
+          <div class="activity__rows">
+            <div
+              v-for="row in day.rows"
+              :key="row.id"
+              :class="[
+                'activity-row',
+                {
+                  'activity-row--edit': row.kind === 'edit',
+                  'activity-row--selected': selected?.id === row.id,
+                },
+              ]"
+              role="button"
+              :style="{ '--activity-color': activityColor(row.type) }"
+              tabindex="0"
+              @click="select(row)"
+              @keydown.enter.prevent="select(row)"
+              @keydown.space.prevent="select(row)"
+            >
+              <div :class="['activity-row__time', { 'activity-row__time--recent': isRecent(row) }]">
+                {{ formatTime(row.time) }}
+              </div>
+              <div class="activity-row__dot" />
+              <div class="activity-row__thumb">
+                <div
+                  v-if="row.events.length > 1 && row.kind === 'edit'"
+                  class="activity-row__stack"
+                >
+                  <img
+                    v-for="event in row.events.filter((item) => item.image).slice(0, 3)"
+                    :key="event.id"
+                    alt=""
+                    :src="event.image"
+                  />
+                </div>
+                <img
+                  v-else-if="row.kind !== 'schedule' && row.events[0]?.image"
+                  alt=""
+                  :src="row.events[0]?.image"
+                />
+                <div v-else class="activity-row__icon">
+                  <v-icon :icon="entityIcon(row.type)" size="22" />
+                </div>
+              </div>
+
+              <div class="activity-row__text">
+                <div class="activity-row__line">
+                  <b>{{ headline(row) }}</b>
+                  <span v-if="secondary(row)" class="activity-row__detail">{{
+                    secondary(row)
+                  }}</span>
+                </div>
+                <div class="activity-row__sub">
+                  <v-icon
+                    v-if="row.kind === 'edit'"
+                    class="activity-row__admin"
+                    icon="mdi-shield-account-outline"
+                    size="15"
+                    title="Shown with Every change"
+                  />
+                  <template v-if="row.kind === 'schedule'">
+                    <span class="activity-row__verb">{{ scheduleSummary(row) }}</span>
+                  </template>
+                  <template v-else>
+                    <span class="activity-row__verb">{{ row.events[0]?.verb }}</span>
+                    <span
+                      v-for="fact in row.events[0]?.facts"
+                      :key="fact.text"
+                      :class="['activity-fact', fact.tone && `activity-fact--${fact.tone}`]"
+                    >
+                      {{ fact.text }}
+                    </span>
+                  </template>
+                  <button
+                    v-if="row.events.length > 1"
+                    class="activity-row__expand"
+                    type="button"
+                    @click.stop="toggleOpen(row.id)"
+                  >
+                    <v-icon
+                      :icon="open.has(row.id) ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                      size="16"
+                    />
+                    {{
+                      open.has(row.id)
+                        ? 'Hide'
+                        : row.kind === 'schedule'
+                          ? 'Show changes'
+                          : 'Show all'
+                    }}
+                  </button>
+                </div>
+                <div v-if="open.has(row.id)" class="activity-row__list">
+                  <div v-for="event in row.events" :key="event.id">
+                    <span>{{ formatTime(event.time) }}</span>
+                    {{ row.kind === 'schedule' ? event.line : event.subject }}
+                  </div>
+                </div>
+                <div class="activity-row__meta-narrow">
+                  {{ formatTime(row.time) }} · {{ row.device }}
+                </div>
+              </div>
+
+              <div class="activity-row__device">
+                <v-icon :icon="deviceIconOf(row)" size="15" />
+                {{ row.device }}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div ref="sentinel" class="activity__more">
+          <v-progress-circular v-if="loadingMore" indeterminate size="20" width="2" />
+          <span v-else-if="rows.length && !hasMore" class="text-medium-emphasis">
+            That's everything recorded.
+          </span>
+        </div>
+      </div>
+
+      <!-- Lines up with the first day's rows, not its heading. -->
+      <aside v-if="wide" class="activity__aside">
+        <ActivityDetail
+          v-if="selected"
+          :is-admin="isAdmin"
+          :record-names="recordNames"
+          :row="selected"
+          @pick="pickEvent"
+        />
+        <div v-else class="activity__hint">
+          <v-icon icon="mdi-gesture-tap" size="28" />
+          <div>Pick a change to see what it changed.</div>
+        </div>
+      </aside>
+    </div>
+
+    <v-dialog
+      v-if="!wide"
+      :model-value="Boolean(selected)"
+      max-width="520"
+      scrollable
+      @update:model-value="selected = null"
+    >
+      <ActivityDetail
+        v-if="selected"
+        closable
+        :is-admin="isAdmin"
+        :record-names="recordNames"
+        :row="selected"
+        @close="selected = null"
+        @pick="pickEvent"
+      />
+    </v-dialog>
+  </v-container>
 </template>
 
 <script setup lang="ts">
-import { DateTime } from 'luxon';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { getDeviceIcon, getDeviceName } from '@/lib/device';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import ActivityDetail from '@/components/activity/ActivityDetail.vue';
+import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
+import {
+  type ActivityEvent,
+  type ActivityRow,
+  activityColor,
+  entityIcon,
+  pluralOf,
+  rollUpActivity,
+  toActivityEvent,
+} from '@/lib/activityFeed';
+import { collectRecordNames } from '@/lib/audit_diff';
+import { getDeviceIcon } from '@/lib/device';
+import { useRecordImages } from '@/lib/recordImages';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
-import router from '@/router';
-import { usePartImagesStore } from '@/stores/part_images_store';
+import { isAdmin } from '@/state/device';
 
-const partImages = usePartImagesStore();
+const FILTERS: { title: string; value: ActivityKind | null; type?: Audit['type'] }[] = [
+  { title: 'All', value: null },
+  { title: 'Tools', value: 'tools', type: 'tool' },
+  { title: 'Parts', value: 'parts', type: 'part' },
+  { title: 'Jobs', value: 'jobs', type: 'job' },
+  { title: 'Schedule', value: 'schedule', type: 'schedule' },
+];
+const PAGE_SIZE = 40;
+const EVERY_STORAGE_KEY = 'activity-every-change';
+const RECENT_MS = 60 * 60 * 1000;
 
-type InventoryActivity = Audit & {
-  changeType: 'increase' | 'decrease' | 'no_change';
-  amount: number;
-};
+const images = useRecordImages();
+const display = useDisplay();
+const wide = computed(() => display.width.value >= 1100);
 
-type JobActivityType = 'created' | 'closed' | 'task_started' | 'task_reopened' | 'task_stopped';
+const audits = ref<Audit[]>([]);
+const hasMore = ref(true);
+const loading = ref(false);
+const loadingMore = ref(false);
+const loadError = ref('');
+const kind = ref<ActivityKind | null>(null);
+const deviceId = ref<string | null>(null);
+const searchInput = ref<string | null>('');
+const search = ref('');
+// Remembered on this device, so an admin who wants every change keeps it.
+const every = ref(window.localStorage.getItem(EVERY_STORAGE_KEY) === 'true');
+const selected = ref<ActivityRow | null>(null);
+const open = ref(new Set<string>());
+const sentinel = ref<HTMLElement | null>(null);
+const now = ref(Date.now());
+/** Devices seen in the feed, for the device filter: there's no list of them for every device. */
+const devicesSeen = ref(new Map<string, string>());
+/** Names for ids that only appear as ids in audits (departments, suppliers...). */
+const lookupNames = ref(new Map<string, string>());
 
-type JobActivity = {
-  _id: string;
-  auditId: string;
-  timestamp: string;
-  activityType: JobActivityType;
-  device: Audit['device'];
-  jobId: string | null;
-  jobNumber: number | string;
-  customerName: string;
-  partSummary: string;
-  partImage: string | null;
-  machineName: string;
-  machineType: MachineType | null;
-  machiningComplete: boolean;
-};
+let requestId = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+let observer: IntersectionObserver | undefined;
 
-type DayGroup<T> = {
-  date: string;
-  activities: T[];
-};
+const showEvery = computed(() => isAdmin.value && every.value);
+const events = computed<ActivityEvent[]>(() =>
+  audits.value.map((audit) => toActivityEvent(audit, images)),
+);
+const rows = computed(() => rollUpActivity(events.value));
 
-const toolAudits = ref<Audit[]>([]);
-const partAudits = ref<Audit[]>([]);
-const jobAudits = ref<Audit[]>([]);
-const to = ref<DateTime>(DateTime.now());
-const now = ref(DateTime.now());
-const from = computed<DateTime>(() => DateTime.now().minus({ days: 7 }));
-let recentActivityTimer: ReturnType<typeof setInterval> | null = null;
+const days = computed(() => {
+  const list: { key: string; label: string; date: string; rows: ActivityRow[] }[] = [];
+  for (const row of rows.value) {
+    const key = row.time.toDateString();
+    let day = list[list.length - 1];
+    if (!day || day.key !== key) {
+      day = { key, ...dayLabel(row.time), rows: [] };
+      list.push(day);
+    }
+    day.rows.push(row);
+  }
+  return list;
+});
 
-const toolActivities = computed(() => transformInventoryAudits(toolAudits.value));
-const toolActivitiesGroupedByDay = computed(() => groupActivitiesByDay(toolActivities.value));
+const deviceOptions = computed(() =>
+  [...devicesSeen.value.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+);
 
-const partActivities = computed(() => transformInventoryAudits(partAudits.value));
-const partActivitiesGroupedByDay = computed(() => groupActivitiesByDay(partActivities.value));
+const recordNames = computed(() => {
+  const names = collectRecordNames(audits.value);
+  for (const [id, name] of lookupNames.value) if (!names.has(id)) names.set(id, name);
+  return names;
+});
 
-const jobActivities = computed(() => transformJobAudits(jobAudits.value));
-const jobActivitiesGroupedByDay = computed(() => groupActivitiesByDay(jobActivities.value));
+const emptyText = computed(() =>
+  search.value || deviceId.value || kind.value
+    ? 'Nothing matches these filters.'
+    : 'Nothing has been recorded yet.',
+);
+
+function dayLabel(date: Date): { label: string; date: string } {
+  const start = (value: Date) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const daysAgo = Math.round((start(new Date(now.value)) - start(date)) / 86_400_000);
+  const full = date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+  if (daysAgo === 0) return { label: 'Today', date: full };
+  if (daysAgo === 1) return { label: 'Yesterday', date: full };
+  return { label: full, date: '' };
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function isRecent(row: ActivityRow): boolean {
+  return now.value - row.time.getTime() < RECENT_MS;
+}
+
+function headline(row: ActivityRow): string {
+  const count = row.events.length;
+  if (row.kind === 'schedule') return 'Schedule';
+  if (count > 1) return `${count} ${pluralOf(row.type)}`;
+  return row.events[0]?.subject ?? '';
+}
+
+function secondary(row: ActivityRow): string {
+  const count = row.events.length;
+  if (row.kind === 'schedule') return count === 1 ? '1 change' : `${count} changes`;
+  if (count > 1) {
+    const names = row.events
+      .slice(0, 3)
+      .map((event) => event.subject)
+      .join(', ');
+    return count > 3 ? `${names}…` : names;
+  }
+  return row.events[0]?.detail ?? '';
+}
+
+function scheduleSummary(row: ActivityRow): string {
+  if (row.events.length === 1) return row.events[0]?.line ?? '';
+  const machines = [...new Set(row.events.map((event) => event.machine).filter(Boolean))];
+  return machines.length > 4
+    ? `${machines.slice(0, 4).join(', ')} and ${machines.length - 4} more`
+    : machines.join(', ');
+}
+
+function deviceIconOf(row: ActivityRow): string {
+  return getDeviceIcon(row.events[0]?.audit.device) ?? 'mdi-devices';
+}
+
+function toggleOpen(id: string) {
+  const next = new Set(open.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  open.value = next;
+}
+
+function select(row: ActivityRow) {
+  selected.value = selected.value?.id === row.id ? null : row;
+}
+
+/** Opens one change from a rolled-up row on its own. */
+function pickEvent(event: ActivityEvent) {
+  selected.value = {
+    id: event.id,
+    type: event.type,
+    kind: event.kind,
+    time: event.time,
+    device: event.device,
+    events: [event],
+  };
+}
+
+function rememberDevices(items: Audit[]) {
+  const seen = new Map(devicesSeen.value);
+  for (const audit of items) {
+    const device = audit.device as Audit['device'] | string | null;
+    if (device && typeof device === 'object' && device._id && device.displayName) {
+      seen.set(String(device._id), device.displayName);
+    }
+  }
+  devicesSeen.value = seen;
+}
+
+function query(offset: number, limit = PAGE_SIZE): ActivityFeedQuery {
+  return {
+    every: showEvery.value,
+    ...(kind.value ? { kind: kind.value } : {}),
+    ...(deviceId.value ? { deviceId: deviceId.value } : {}),
+    ...(search.value ? { search: search.value } : {}),
+    limit,
+    offset,
+  };
+}
+
+/** Loads the feed from the top, for new filters or, quietly, for a change just made. */
+async function reload(quiet = false) {
+  const id = ++requestId;
+  if (!quiet) {
+    loading.value = true;
+    audits.value = [];
+    selected.value = null;
+  }
+  loadError.value = '';
+  // A quiet reload keeps what's already shown, up to a few pages.
+  const limit = quiet ? Math.min(Math.max(audits.value.length, PAGE_SIZE), 100) : PAGE_SIZE;
+  try {
+    const { data } = await api.post<ActivityFeedPage>('/audits/feed', query(0, limit));
+    if (id !== requestId) return;
+    audits.value = data.items;
+    hasMore.value = data.hasMore;
+    rememberDevices(data.items);
+    if (selected.value) {
+      const kept = rows.value.find((row) => row.id === selected.value?.id);
+      selected.value = kept ?? selected.value;
+    }
+  } catch (error) {
+    if (id !== requestId) return;
+    console.warn('Unable to load the activity.', error);
+    loadError.value = 'Could not load the activity.';
+  } finally {
+    if (id === requestId) {
+      loading.value = false;
+      void fillView();
+    }
+  }
+}
+
+/** Loads further pages while the end of the feed is in view, so a short page never stalls it. */
+async function fillView() {
+  await nextTick();
+  const top = sentinel.value?.getBoundingClientRect().top ?? Infinity;
+  if (hasMore.value && top < window.innerHeight + 400) void loadMore();
+}
+
+async function loadMore() {
+  if (loading.value || loadingMore.value || !hasMore.value || !audits.value.length) return;
+  const id = requestId;
+  loadingMore.value = true;
+  try {
+    const { data } = await api.post<ActivityFeedPage>('/audits/feed', query(audits.value.length));
+    if (id !== requestId) return;
+    const known = new Set(audits.value.map((audit) => audit._id));
+    audits.value = [...audits.value, ...data.items.filter((audit) => !known.has(audit._id))];
+    hasMore.value = data.hasMore;
+    rememberDevices(data.items);
+  } catch (error) {
+    console.warn('Unable to load more activity.', error);
+    hasMore.value = false;
+  } finally {
+    loadingMore.value = false;
+  }
+  if (id === requestId) void fillView();
+}
+
+async function loadLookupNames() {
+  const sources = ['/departments', '/customers', '/suppliers', '/shippers'];
+  const results = await Promise.allSettled(
+    sources.map((url) => api.get<{ _id: string; name: string }[]>(url)),
+  );
+  const names = new Map<string, string>();
+  for (const result of results) {
+    // Names are a nicety; a list that fails to load leaves its ids as they are.
+    if (result.status !== 'fulfilled') continue;
+    for (const record of result.value.data) names.set(record._id, record.name);
+  }
+  lookupNames.value = names;
+}
+
+function onAudit() {
+  void reload(true);
+}
+
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = (value ?? '').trim();
+  }, 300);
+});
+
+watch(every, (value) => {
+  window.localStorage.setItem(EVERY_STORAGE_KEY, String(value));
+});
+
+watch([kind, deviceId, search, showEvery], () => {
+  void reload();
+});
 
 onMounted(() => {
-  refreshAudits();
-  socket.on('audit', refreshAudits);
-  recentActivityTimer = setInterval(() => {
-    now.value = DateTime.now();
+  void reload();
+  void loadLookupNames();
+  socket.on('audit', onAudit);
+  clockTimer = setInterval(() => {
+    now.value = Date.now();
   }, 30_000);
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+    },
+    { rootMargin: '400px' },
+  );
+  if (sentinel.value) observer.observe(sentinel.value);
 });
 
 onBeforeUnmount(() => {
-  socket.off('audit', refreshAudits);
-  if (recentActivityTimer) {
-    clearInterval(recentActivityTimer);
-    recentActivityTimer = null;
-  }
+  socket.off('audit', onAudit);
+  clearTimeout(searchTimer);
+  clearInterval(clockTimer);
+  observer?.disconnect();
 });
-
-function formatTimestamp(timestamp: string) {
-  const dateTime = DateTime.fromISO(timestamp);
-  if (!dateTime.isValid) return new Date(timestamp).toLocaleString();
-  return dateTime.toLocaleString(DateTime.DATETIME_SHORT_WITH_SECONDS);
-}
-
-function isRecentActivity(timestamp: string) {
-  const dateTime = DateTime.fromISO(timestamp);
-  if (!dateTime.isValid) return false;
-  return now.value.diff(dateTime, 'hours').hours <= 1;
-}
-
-function transformInventoryAudits(audits: Audit[]): InventoryActivity[] {
-  return audits
-    .map((audit) => {
-      const oldStock = audit.old?.stock ?? 0;
-      const newStock = audit.new?.stock ?? 0;
-      const diff = newStock - oldStock;
-      const changeType: InventoryActivity['changeType'] =
-        diff > 0 ? 'increase' : diff < 0 ? 'decrease' : 'no_change';
-
-      return {
-        ...audit,
-        changeType,
-        amount: Math.abs(diff),
-      } as InventoryActivity;
-    })
-    .filter((audit) => audit.changeType !== 'no_change')
-    .sort(
-      (left, right) => new Date(right.timestamp).getTime() - new Date(left.timestamp).getTime(),
-    );
-}
-
-function groupActivitiesByDay<T extends { timestamp: string }>(activities: T[]): DayGroup<T>[] {
-  const grouped = new Map<string, T[]>();
-
-  activities.forEach((activity) => {
-    const dateKey = new Date(activity.timestamp).toLocaleDateString();
-    grouped.set(dateKey, [...(grouped.get(dateKey) ?? []), activity]);
-  });
-
-  return Array.from(grouped.entries()).map(([date, groupedActivities]) => ({
-    date,
-    activities: groupedActivities,
-  }));
-}
-
-function normalizeJobRecord(value: unknown): Partial<Job> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  return value as Partial<Job>;
-}
-
-function getJobTasks(job: Partial<Job>): JobProductionTask[] {
-  return Array.isArray(job.productionTasks) ? job.productionTasks : [];
-}
-
-function getJobTaskMap(tasks: JobProductionTask[]) {
-  return new Map(tasks.map((task) => [task.id, task]));
-}
-
-function getJobId(job: Partial<Job>) {
-  return typeof job._id === 'string' ? job._id : null;
-}
-
-function getJobNumber(job: Partial<Job>) {
-  return typeof job.jobNumber === 'number' ? job.jobNumber : 'Unknown';
-}
-
-function getJobCustomerName(job: Partial<Job>) {
-  if (job.customerName) return job.customerName;
-  if (job.customer && typeof job.customer !== 'string' && job.customer.name) {
-    return job.customer.name;
-  }
-  return '';
-}
-
-function getJobPartSummary(job: Partial<Job>) {
-  const partNumber =
-    job.partNumber || (job.part && typeof job.part !== 'string' ? job.part.part || '' : '');
-  const partDescription =
-    job.partDescription ||
-    (job.part && typeof job.part !== 'string' ? job.part.description || '' : '');
-
-  return [partNumber, partDescription].filter(Boolean).join(' - ');
-}
-
-function getJobPartImage(job: Partial<Job>) {
-  if ('partImage' in job && typeof job.partImage === 'string' && job.partImage.trim()) {
-    return job.partImage.trim();
-  }
-
-  return partImages.resolvePart(job.part) || null;
-}
-
-function toEventTimestamp(value: string | Date | null | undefined, fallback: string) {
-  if (typeof value === 'string') {
-    const dateTime = DateTime.fromISO(value);
-    if (dateTime.isValid) return dateTime.toISO() ?? fallback;
-  }
-
-  if (value instanceof Date) {
-    const dateTime = DateTime.fromJSDate(value);
-    if (dateTime.isValid) return dateTime.toISO() ?? fallback;
-  }
-
-  return fallback;
-}
-
-function transformJobAudits(audits: Audit[]): JobActivity[] {
-  return audits
-    .flatMap((audit) => {
-      const oldJob = normalizeJobRecord(audit.old);
-      const newJob = normalizeJobRecord(audit.new);
-      const job = Object.keys(newJob).length ? newJob : oldJob;
-      const jobId = getJobId(job);
-      const jobNumber = getJobNumber(job);
-      const customerName = getJobCustomerName(job);
-      const partSummary = getJobPartSummary(job);
-      const partImage = getJobPartImage(job);
-      const events: JobActivity[] = [];
-
-      if (!audit.old && audit.new) {
-        events.push({
-          _id: `${audit._id}:created`,
-          auditId: audit._id,
-          timestamp: toEventTimestamp(newJob.createdAt, audit.timestamp),
-          activityType: 'created',
-          device: audit.device,
-          jobId,
-          jobNumber,
-          customerName,
-          partSummary,
-          partImage,
-          machineName: '',
-          machineType: null,
-          machiningComplete: false,
-        });
-      }
-
-      if (oldJob.status !== 'closed' && newJob.status === 'closed') {
-        events.push({
-          _id: `${audit._id}:closed`,
-          auditId: audit._id,
-          timestamp: toEventTimestamp(newJob.completedOn, audit.timestamp),
-          activityType: 'closed',
-          device: audit.device,
-          jobId,
-          jobNumber,
-          customerName,
-          partSummary,
-          partImage,
-          machineName: '',
-          machineType: null,
-          machiningComplete: false,
-        });
-      }
-
-      const oldTasks = getJobTaskMap(getJobTasks(oldJob));
-      const newTasks = getJobTaskMap(getJobTasks(newJob));
-
-      newTasks.forEach((task, taskId) => {
-        if (!oldTasks.has(taskId)) {
-          events.push({
-            _id: `${audit._id}:task-started:${taskId}`,
-            auditId: audit._id,
-            timestamp: toEventTimestamp(task.startedAt, audit.timestamp),
-            activityType: 'task_started',
-            device: audit.device,
-            jobId,
-            jobNumber,
-            customerName,
-            partSummary,
-            partImage,
-            machineName: task.machineName,
-            machineType: task.machineType,
-            machiningComplete: false,
-          });
-          return;
-        }
-
-        const previousTask = oldTasks.get(taskId);
-        if (previousTask?.endedAt && !task.endedAt) {
-          events.push({
-            _id: `${audit._id}:task-reopened:${taskId}`,
-            auditId: audit._id,
-            timestamp: toEventTimestamp(
-              task.runs?.[task.runs.length - 1]?.startedAt,
-              audit.timestamp,
-            ),
-            activityType: 'task_reopened',
-            device: audit.device,
-            jobId,
-            jobNumber,
-            customerName,
-            partSummary,
-            partImage,
-            machineName: task.machineName,
-            machineType: task.machineType,
-            machiningComplete: false,
-          });
-          return;
-        }
-
-        if (previousTask?.endedAt || !task.endedAt) return;
-
-        events.push({
-          _id: `${audit._id}:task-stopped:${taskId}`,
-          auditId: audit._id,
-          timestamp: toEventTimestamp(task.endedAt, audit.timestamp),
-          activityType: 'task_stopped',
-          device: audit.device,
-          jobId,
-          jobNumber,
-          customerName,
-          partSummary,
-          partImage,
-          machineName: task.machineName,
-          machineType: task.machineType,
-          machiningComplete: newJob.status === 'machining_complete',
-        });
-      });
-
-      return events;
-    })
-    .sort(
-      (left, right) => new Date(right.timestamp).getTime() - new Date(left.timestamp).getTime(),
-    );
-}
-
-function getJobActivityIcon(activityType: JobActivityType) {
-  if (activityType === 'created') return 'mdi-briefcase-plus';
-  if (activityType === 'closed') return 'mdi-briefcase-check';
-  if (activityType === 'task_started') return 'mdi-play-circle';
-  if (activityType === 'task_reopened') return 'mdi-restore';
-  return 'mdi-stop-circle';
-}
-
-function getJobActivityLabel(activityType: JobActivityType) {
-  if (activityType === 'created') return 'Created';
-  if (activityType === 'closed') return 'Closed';
-  if (activityType === 'task_started') return 'Task started';
-  if (activityType === 'task_reopened') return 'Task reopened';
-  return 'Task stopped';
-}
-
-function getJobActivityTitle(activity: JobActivity) {
-  return activity.partSummary || `Job #${activity.jobNumber}`;
-}
-
-function getJobActivitySubtitle(activity: JobActivity) {
-  const details = [activity.customerName].filter(Boolean);
-
-  if (activity.machineName) {
-    details.push(
-      activity.activityType === 'task_started'
-        ? `Started on ${activity.machineName}`
-        : activity.activityType === 'task_reopened'
-          ? `Reopened on ${activity.machineName}`
-          : `Stopped on ${activity.machineName}`,
-    );
-  }
-
-  if (activity.activityType === 'created') details.push('Job created');
-  if (activity.activityType === 'closed') details.push('Job closed');
-
-  return details.join(' • ') || `Job #${activity.jobNumber}`;
-}
-
-function formatMachineType(machineType: MachineType | null) {
-  if (!machineType) return '';
-  if (machineType === 'mill') return 'Mill';
-  if (machineType === 'lathe') return 'Lathe';
-  return 'Swiss';
-}
-
-async function refreshAudits() {
-  to.value = DateTime.now();
-  await Promise.all([getAudits('tools'), getAudits('parts'), getAudits('jobs')]);
-}
-
-async function getAudits(type: 'tools' | 'parts' | 'jobs') {
-  const response = await api.post(`/audits/${type}`, {
-    from: from.value.toISO(),
-    to: to.value.toISO(),
-  });
-
-  if (type === 'tools') {
-    toolAudits.value = response.data;
-    return;
-  }
-
-  if (type === 'parts') {
-    partAudits.value = response.data;
-    return;
-  }
-
-  jobAudits.value = response.data;
-}
-
-function openInventory(item: Tool | Part, type: 'tool' | 'part') {
-  const routeName = type === 'tool' ? 'viewTool' : 'viewPart';
-  router.push({ name: routeName, params: { id: item._id } });
-}
-
-function openJob(jobId: string | null) {
-  if (!jobId) return;
-  router.push({ name: 'viewJob', params: { id: jobId } });
-}
 </script>
 
 <style scoped>
-.container {
-  --act-ink: #2c3e50;
-  --act-muted: #607182;
-  --act-soft: #7f8c8d;
-  --act-faint: #95a5a6;
-  --act-divider: #ecf0f1;
-  --act-shadow: rgba(0, 0, 0, 0.05);
-  --act-shadow-hover: rgba(0, 0, 0, 0.1);
-  --act-nodata-bg: #f8f9fa;
-  --act-card-bg: #ffffff;
-  --act-card-border: #e8eef5;
-  --act-card-border-hover: #d0dce6;
-  --act-recent-bg: linear-gradient(180deg, #fff8ea 0%, #fff3e1 100%);
-  --act-recent-border: #ecd2aa;
-  --act-recent-border-hover: #e0bf8f;
-  --act-recent-highlight: rgba(255, 255, 255, 0.6);
-  --act-frame-border: #dde6ef;
-  --act-green-ink: #1f8f53;
-  --act-green-bg: #dbf5e7;
-  --act-blue-ink: #2f5e9e;
-  --act-blue-bg: #e4efff;
-  --act-orange-ink: #a85d12;
-  --act-orange-bg: #fff0de;
-  --act-red-ink: #b13535;
-  --act-red-bg: #fde3e3;
-  --act-increase-ink: #27ae60;
-  --act-increase-bg: #d5f4e6;
-  --act-decrease-ink: #e74c3c;
-  --act-decrease-bg: #fadbd8;
-  --act-cost-ink: #667eea;
-  --act-cost-bg: #f0f3ff;
-  --act-merge-ink: #315a7d;
-  --act-merge-bg: #e8f1fb;
-  --act-device: #7890ab;
-  --act-device-hover: #4e6d8f;
-  max-width: 1560px;
-  margin: 0 auto;
-  padding: 12px 8px;
+.activity {
+  padding-top: 20px;
+  padding-bottom: 40px;
 }
 
-.v-theme--dark .container {
-  --act-ink: #e3ebf3;
-  --act-muted: #a7b6c5;
-  --act-soft: #93a3b3;
-  --act-faint: #7e8f9f;
-  --act-divider: rgba(255, 255, 255, 0.08);
-  --act-shadow: rgba(0, 0, 0, 0.3);
-  --act-shadow-hover: rgba(0, 0, 0, 0.45);
-  --act-nodata-bg: rgb(var(--v-theme-surface));
-  --act-card-bg: rgb(var(--v-theme-surface));
-  --act-card-border: rgba(255, 255, 255, 0.08);
-  --act-card-border-hover: rgba(255, 255, 255, 0.18);
-  --act-recent-bg:
-    linear-gradient(180deg, rgba(255, 183, 77, 0.13) 0%, rgba(255, 183, 77, 0.07) 100%),
-    rgb(var(--v-theme-surface));
-  --act-recent-border: rgba(255, 183, 77, 0.32);
-  --act-recent-border-hover: rgba(255, 183, 77, 0.5);
-  --act-recent-highlight: rgba(255, 255, 255, 0.04);
-  --act-frame-border: transparent;
-  --act-green-ink: #81c784;
-  --act-green-bg: rgba(129, 199, 132, 0.16);
-  --act-blue-ink: #90caf9;
-  --act-blue-bg: rgba(100, 181, 246, 0.16);
-  --act-orange-ink: #ffb74d;
-  --act-orange-bg: rgba(255, 183, 77, 0.16);
-  --act-red-ink: #ef9a9a;
-  --act-red-bg: rgba(239, 154, 154, 0.16);
-  --act-increase-ink: #81c784;
-  --act-increase-bg: rgba(129, 199, 132, 0.16);
-  --act-decrease-ink: #ef9a9a;
-  --act-decrease-bg: rgba(239, 154, 154, 0.16);
-  --act-cost-ink: #a5b4fc;
-  --act-cost-bg: rgba(129, 140, 248, 0.16);
-  --act-merge-ink: #9fd0f5;
-  --act-merge-bg: rgba(100, 181, 246, 0.16);
-  --act-device: #8fa6c0;
-  --act-device-hover: #b7c9dc;
+.activity__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.activities-grid {
+.activity__title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.activity__subtitle {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  opacity: 0.65;
+}
+
+.activity__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.activity__search {
+  width: 260px;
+}
+
+.activity__device {
+  width: 200px;
+}
+
+.activity__every {
+  flex: none;
+  margin-left: 4px;
+}
+
+.activity__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+.activity__swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.activity__body {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
   align-items: start;
 }
 
-.activity-column {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.activity__feed {
   min-width: 0;
 }
 
-.column-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--act-ink);
-  margin: 0;
-  padding: 0 4px;
-}
-
-.day-header {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--act-faint);
-  padding: 8px 2px 4px 2px;
-  margin-top: 8px;
-  border-top: 1px solid var(--act-divider);
-}
-
-.day-header:first-child {
-  margin-top: 0;
-  border-top: none;
-  padding-top: 0;
-}
-
-.no-data {
+.activity__state {
+  display: grid;
+  place-items: center;
+  padding: 64px 16px;
   text-align: center;
-  padding: 24px 12px;
-  color: var(--act-faint);
-  font-size: 14px;
-  background: var(--act-nodata-bg);
-  border-radius: 6px;
-  border: 1px solid var(--act-divider);
 }
 
-.activity-card {
-  background: var(--act-card-bg);
+/* The day heading's height is also the side panel's offset, so the two line up. */
+.activity__day {
+  position: sticky;
+  top: 64px;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  height: var(--activity-day-height);
+  padding-bottom: 6px;
+  background: rgb(var(--v-theme-background));
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.activity {
+  --activity-day-height: 40px;
+}
+
+.activity__day-date {
+  margin-left: 6px;
+  font-weight: 400;
+  opacity: 0.65;
+}
+
+.activity__rows {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.activity-row {
+  display: grid;
+  grid-template-columns: 64px 14px 44px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 9px 16px 9px 8px;
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.09);
+  cursor: pointer;
+}
+
+.activity-row:first-child {
+  border-top: 0;
+}
+
+.activity-row:hover {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+
+.activity-row:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
+
+.activity-row--selected,
+.activity-row--selected:hover {
+  background: rgba(var(--v-theme-primary), 0.07);
+  box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary));
+}
+
+.activity-row__time {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+  text-align: right;
+}
+
+.activity-row__time--recent {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 600;
+  opacity: 1;
+}
+
+.activity-row__dot {
+  justify-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--activity-color);
+}
+
+.activity-row--edit .activity-row__dot {
+  border: 2px solid var(--activity-color);
+  background: transparent;
+}
+
+.activity-row__thumb {
+  width: 44px;
+  height: 44px;
+}
+
+.activity-row__thumb > img {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 8px;
-  border: 1px solid var(--act-card-border);
-  box-shadow: 0 1px 3px var(--act-shadow);
-  transition: all 0.2s ease;
-  overflow: hidden;
-}
-
-.activity-card:hover {
-  box-shadow: 0 2px 8px var(--act-shadow-hover);
-  border-color: var(--act-card-border-hover);
-}
-
-.recent-activity-card {
-  background: var(--act-recent-bg);
-  border-color: var(--act-recent-border);
-  box-shadow:
-    inset 0 1px 0 var(--act-recent-highlight),
-    0 1px 3px rgba(158, 111, 27, 0.04);
-}
-
-.recent-activity-card:hover {
-  border-color: var(--act-recent-border-hover);
-  box-shadow:
-    inset 0 1px 0 var(--act-recent-highlight),
-    0 2px 8px rgba(158, 111, 27, 0.08);
-}
-
-.card-content {
-  padding: 8px;
-}
-
-.image-col {
-  flex: 0 0 auto;
-  width: auto;
-  max-width: none;
-}
-
-.activity-image-frame {
-  width: 120px;
-  height: 74px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
-  border: 1px solid var(--act-frame-border);
-  overflow: hidden;
-}
-
-.activity-image {
-  display: block;
-  width: 100%;
-  height: 100%;
+  background: #fff;
   object-fit: contain;
-  object-position: center;
 }
 
-.job-image-fallback {
-  width: 100%;
-  height: 100%;
+.activity-row__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--activity-color) 12%, transparent);
+  color: var(--activity-color);
+}
+
+.activity-row__stack {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.activity-row__stack img {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
+  border-radius: 6px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.activity-row__stack img:nth-child(2) {
+  top: 6px;
+  left: 6px;
+}
+
+.activity-row__stack img:nth-child(3) {
+  top: 12px;
+  left: 12px;
+}
+
+.activity-row__text {
+  min-width: 0;
+}
+
+.activity-row__line {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #7d8ea1;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  white-space: nowrap;
 }
 
-.job-title-row {
+.activity-row__line b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.activity-row__detail {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  opacity: 0.65;
+  text-overflow: ellipsis;
+}
+
+.activity-row__sub {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px 8px;
-  margin-bottom: 3px;
-}
-
-.job-event-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  padding: 4px 7px;
-  border-radius: 999px;
-}
-
-.job-event-badge-created {
-  color: var(--act-green-ink);
-  background: var(--act-green-bg);
-}
-
-.job-event-badge-closed {
-  color: var(--act-blue-ink);
-  background: var(--act-blue-bg);
-}
-
-.job-event-badge-task_started {
-  color: var(--act-orange-ink);
-  background: var(--act-orange-bg);
-}
-
-.job-event-badge-task_reopened {
-  color: var(--act-orange-ink);
-  background: var(--act-orange-bg);
-}
-
-.job-event-badge-task_stopped {
-  color: var(--act-red-ink);
-  background: var(--act-red-bg);
-}
-
-.info-col {
-  padding: 0 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.item-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--act-ink);
-  margin-bottom: 3px;
-  line-height: 1.2;
-  word-break: break-word;
-}
-
-/* The title takes the row; the badges move below it when the column is narrow. */
-.job-title-row .item-title {
-  flex: 1 1 12rem;
-  min-width: 0;
-  margin-bottom: 0;
-}
-
-.item-subtitle {
-  font-size: 12px;
-  color: var(--act-muted);
-  margin-bottom: 4px;
-  line-height: 1.25;
-  word-break: break-word;
-}
-
-.activity-meta {
-  display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 2px;
-  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 
-.amount {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 3px;
-  letter-spacing: -0.1px;
-  white-space: nowrap;
+.activity-row__verb {
+  color: rgba(var(--v-theme-on-surface), 0.85);
 }
 
-.amount.increase {
-  color: var(--act-increase-ink);
-  background: var(--act-increase-bg);
-}
-
-.amount.decrease {
-  color: var(--act-decrease-ink);
-  background: var(--act-decrease-bg);
-}
-
-.stock-info {
-  font-size: 11px;
-  color: var(--act-soft);
+.activity-row--edit .activity-row__line b,
+.activity-row--edit .activity-row__verb {
+  color: rgba(var(--v-theme-on-surface), 0.65);
   font-weight: 500;
 }
 
-.cost-badge,
-.job-badge,
-.machine-badge,
-.merge-badge {
-  font-size: 11px;
+.activity-row__admin {
+  opacity: 0.7;
+}
+
+.activity-fact {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  color: rgba(var(--v-theme-on-surface), 0.75);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.activity-fact--down {
+  background: rgba(var(--v-theme-error), 0.12);
+  color: rgb(var(--v-theme-error));
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
+}
+
+.activity-fact--up {
+  background: rgba(var(--v-theme-success), 0.14);
+  color: rgb(var(--v-theme-success));
+  font-weight: 600;
+}
+
+.activity-fact--cost {
+  background: rgba(var(--v-theme-info), 0.12);
+  color: rgb(var(--v-theme-info));
+}
+
+.activity-row__expand {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: rgb(var(--v-theme-primary));
+  font-size: 0.8125rem;
+}
+
+.activity-row__list {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+}
+
+.activity-row__list span {
+  display: inline-block;
+  width: 64px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.activity-row__meta-narrow {
+  display: none;
+}
+
+.activity-row__device {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8125rem;
+  opacity: 0.65;
   white-space: nowrap;
 }
 
-.cost-badge {
-  color: var(--act-cost-ink);
-  background: var(--act-cost-bg);
+.activity__more {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  font-size: 0.8125rem;
 }
 
-.job-badge {
-  color: var(--act-blue-ink);
-  background: var(--act-blue-bg);
+.activity__aside {
+  position: sticky;
+  top: 80px;
+  margin-top: var(--activity-day-height);
 }
 
-.machine-badge {
-  color: var(--act-orange-ink);
-  background: var(--act-orange-bg);
+.activity__hint {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  opacity: 0.7;
+  text-align: center;
 }
 
-.merge-badge {
-  background: var(--act-merge-bg);
-  color: var(--act-merge-ink);
-}
-
-.device-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--act-device);
-  width: 16px;
-  height: 16px;
-  cursor: help;
-  transition: color 0.2s ease;
-}
-
-.device-indicator:hover {
-  color: var(--act-device-hover);
-}
-
-.timestamp {
-  font-size: 10px;
-  color: var(--act-faint);
-  font-weight: 400;
-  line-height: 1.2;
-}
-
-.action-col {
-  padding-left: 8px;
-  flex-shrink: 0;
-}
-
-.action-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  transition: all 0.2s ease;
-}
-
-.action-btn:hover {
-  transform: scale(1.12);
-  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
-}
-
-@media (max-width: 1200px) {
-  .activities-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1099px) {
+  .activity__body {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 768px) {
-  .activities-grid {
-    grid-template-columns: 1fr;
+/* A phone: the time and device move under the text, so the text keeps the width. */
+@media (max-width: 600px) {
+  .activity__tools,
+  .activity__search,
+  .activity__device {
+    width: 100%;
   }
 
-  .activity-image-frame {
-    width: 76px;
-    height: 76px;
+  .activity-row {
+    grid-template-columns: 10px 44px minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 9px 12px;
   }
 
-  .job-title-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-
-@media (max-width: 480px) {
-  .container {
-    padding: 12px 8px;
+  .activity-row__time,
+  .activity-row__device {
+    display: none;
   }
 
-  .card-content {
-    padding: 10px;
-  }
-
-  .activity-image-frame {
-    width: 64px;
-    height: 64px;
-  }
-
-  .info-col {
-    padding: 0 8px;
+  .activity-row__meta-narrow {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    opacity: 0.6;
   }
 }
 </style>

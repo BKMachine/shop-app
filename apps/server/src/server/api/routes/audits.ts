@@ -6,7 +6,6 @@ import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
 import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
-  requireAdmin,
   requireKnownDevice,
 } from '../../middleware/knownDevices.js';
 
@@ -123,15 +122,28 @@ router.post('/audits/materials/cost', async (req, res, next) => {
   }
 });
 
-router.post('/audits', requireKnownDevice, requireAdmin, async (req, res, next) => {
+// The Activity feed. Every device sees the shop's activity; only an admin may ask for every change.
+router.post('/audits/feed', requireKnownDevice, async (req, res, next) => {
   narrowKnownDevice(req);
-  const { types, limit, offset }: { types?: Audit['type'][]; limit?: number; offset?: number } =
-    req.body;
+  const { every, kind, deviceId, search, limit, offset }: ActivityFeedQuery = req.body ?? {};
+  if (every && !req.device.isAdmin) {
+    return next(new HttpError(403, 'Forbidden: only an admin can see every change.'));
+  }
+  if (kind && !['tools', 'parts', 'jobs', 'schedule'].includes(kind)) {
+    return next(new HttpError(400, 'Unknown kind.'));
+  }
 
   try {
     const safeLimit = clampLimit(limit, 20, 100);
     const safeOffset = clampOffset(offset);
-    const auditPage = await Audit.getAllAudits(types, safeLimit, safeOffset);
+    const auditPage = await Audit.getActivityFeed({
+      every: Boolean(every),
+      kind,
+      deviceId: typeof deviceId === 'string' ? deviceId : undefined,
+      search: typeof search === 'string' ? search.slice(0, 100) : undefined,
+      limit: safeLimit,
+      offset: safeOffset,
+    });
     res.status(200).json(auditPage);
   } catch (e) {
     next(e);

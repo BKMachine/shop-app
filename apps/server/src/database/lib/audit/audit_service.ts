@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { emit } from '../../../server/sockets.js';
 import { getEntityIdOrNull } from '../../../utilities/entities.js';
+import escapeRegExp from '../../../utilities/escapeRegExp.js';
 import type { CustomerDoc } from '../customer/customer_model.js';
 import type { StoredDocumentDoc } from '../document/document_model.js';
 import type { ImageDoc } from '../image/image_model.js';
@@ -185,22 +186,75 @@ async function addAudit(
   emit('audit');
 }
 
-async function getAllAudits(
-  types?: Audit['type'][],
+const ACTIVITY_KIND_TYPES: Record<ActivityKind, Audit['type']> = {
+  tools: 'tool',
+  parts: 'part',
+  jobs: 'job',
+  schedule: 'schedule',
+};
+
+// What the shop floor does: stock taken or added, jobs added, started, stopped or moved on, and the
+// schedule. Everything else (edits to names, prices, routings...) is shown only with `every`.
+const SHOP_ACTIVITY = {
+  $or: [
+    {
+      type: { $in: ['tool', 'part'] },
+      'old.stock': { $type: 'number' },
+      'new.stock': { $type: 'number' },
+      $expr: { $ne: ['$old.stock', '$new.stock'] },
+    },
+    { type: 'job', old: null },
+    {
+      type: 'job',
+      old: { $ne: null },
+      $expr: {
+        $or: [
+          { $ne: ['$old.status', '$new.status'] },
+          { $ne: ['$old.productionTasks', '$new.productionTasks'] },
+        ],
+      },
+    },
+    { type: 'schedule' },
+  ],
+};
+
+const SEARCH_FIELDS = ['description', 'item', 'part', 'name', 'operation', 'machine'];
+
+// The Activity feed, newest first, with close edits of one record by one device merged.
+async function getActivityFeed({
+  every = false,
+  kind,
+  deviceId,
+  search,
   limit = 20,
   offset = 0,
-): Promise<ActivityAuditPage> {
-  const query: {
-    type?: { $in?: Audit['type'][]; $nin?: Audit['type'][] };
-  } = {};
-
-  if (types?.length) {
-    query.type = { $in: types };
-  } else {
-    query.type = { $nin: Array.from(hiddenAuditTypes) };
+}: Omit<ActivityFeedQuery, 'limit' | 'offset'> & {
+  limit?: number;
+  offset?: number;
+}): Promise<ActivityAuditPage> {
+  const and: Record<string, unknown>[] = [
+    { type: kind ? ACTIVITY_KIND_TYPES[kind] : { $nin: Array.from(hiddenAuditTypes) } },
+  ];
+  if (!every) and.push(SHOP_ACTIVITY);
+  if (deviceId && Types.ObjectId.isValid(deviceId)) {
+    and.push({ device: new Types.ObjectId(deviceId) });
+  }
+  const text = search?.trim();
+  if (text) {
+    const pattern = new RegExp(escapeRegExp(text), 'i');
+    const number = /^#?\d+$/.test(text) ? Number(text.replace('#', '')) : null;
+    and.push({
+      $or: [
+        ...SEARCH_FIELDS.flatMap((field) => [
+          { [`new.${field}`]: pattern },
+          { [`old.${field}`]: pattern },
+        ]),
+        ...(number === null ? [] : [{ 'new.jobNumber': number }, { 'old.jobNumber': number }]),
+      ],
+    });
   }
 
-  const audits = await Audit.find(query, 'type timestamp device old new')
+  const audits = await Audit.find({ $and: and }, 'type timestamp device old new')
     .sort({ timestamp: 1, _id: 1 })
     .populate('device', 'displayName deviceType')
     .lean<ActivityAudit[]>();
@@ -858,7 +912,7 @@ const AuditService = {
   rankStockChanges,
   getStockChanges,
   getToolUseByDay,
-  getAllAudits,
+  getActivityFeed,
   addToolAudit,
   getToolAudits,
   getToolCostRange,

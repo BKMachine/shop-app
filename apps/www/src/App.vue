@@ -143,14 +143,6 @@
           Activity
         </v-list-item>
         <v-divider />
-        <v-list-item
-          v-if="isAdmin"
-          link
-          prepend-icon="mdi-database-eye-outline"
-          :to="{ name: 'auditTrail' }"
-        >
-          Audit Trail
-        </v-list-item>
         <v-list-item link prepend-icon="mdi-cog" to="/settings"> Settings </v-list-item>
       </template>
     </v-navigation-drawer>

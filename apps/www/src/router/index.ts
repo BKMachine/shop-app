@@ -2,7 +2,6 @@ import { watch } from 'vue';
 import { createRouter, createWebHistory, type RouteMeta } from 'vue-router';
 import { currentDeviceReady, deviceState } from '@/state/device';
 import ActivityView from '@/views/ActivityView.vue';
-import AuditTrailView from '@/views/AuditTrailView.vue';
 import HomeView from '@/views/HomeView.vue';
 import JobsView from '@/views/JobsView.vue';
 import JobView from '@/views/jobs/JobView.vue';
@@ -178,13 +177,6 @@ const router = createRouter({
       path: '/activity',
       name: 'activity',
       component: ActivityView,
-    },
-    {
-      // Reads every change made in the app, which the server only gives admins.
-      path: '/audit-trail',
-      name: 'auditTrail',
-      component: AuditTrailView,
-      meta: { adminOnly: true },
     },
     {
       path: '/test',
