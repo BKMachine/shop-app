@@ -125,6 +125,9 @@
                 >
                   <v-icon icon="mdi-chevron-left" size="18" />
                   Not In Process
+                  <span v-if="!loading && idleMachines.length" class="idle-machine-strip__count">
+                    {{ idleMachines.length }}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1120,6 +1123,23 @@ watch(idlePanelOpen, (value) => {
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.idle-machine-strip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #757575;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .idle-machine-strip__toggle:focus-visible {
