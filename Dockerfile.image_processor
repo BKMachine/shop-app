@@ -32,6 +32,7 @@ ENV pnpm_config_verify_deps_before_run=false
 COPY --from=image-processor-prune /app/out/full/turbo.json turbo.json
 COPY --from=image-processor-prune /app/out/full/packages/utilities packages/utilities
 COPY --from=image-processor-prune /app/out/full/packages/types packages/types
+COPY --from=image-processor-prune /app/out/full/packages/image-processor-types packages/image-processor-types
 COPY --from=image-processor-prune /app/out/full/packages/typescript-config packages/typescript-config
 RUN pnpm run build --filter=@repo/utilities
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \

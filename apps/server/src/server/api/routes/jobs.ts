@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
@@ -8,7 +9,6 @@ import Jobs, {
 import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { normalizeQueryValue } from '../../../utilities/normalizeQueryValue.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
   requireAdmin,

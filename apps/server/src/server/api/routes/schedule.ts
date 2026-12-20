@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { isDayKey, MAX_SCHEDULE_DAYS } from '@repo/utilities/schedule';
 import { Router } from 'express';
 import * as z from 'zod';
@@ -7,7 +8,6 @@ import ScheduleService, {
 } from '../../../database/lib/schedule/schedule_service.js';
 import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

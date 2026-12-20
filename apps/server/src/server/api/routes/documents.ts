@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import multer from 'multer';
 import * as z from 'zod';
@@ -10,7 +11,6 @@ import { documentDir } from '../../../directories.js';
 import logger from '../../../logger.js';
 import { getEntityId, normalizeIdArray, toPlainEntity } from '../../../utilities/entities.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

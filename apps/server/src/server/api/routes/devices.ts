@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import DeviceService from '../../../database/lib/device/device_service.js';
@@ -5,7 +6,6 @@ import ReviewService from '../../../database/lib/review/review_service.js';
 import logger from '../../../logger.js';
 import { isPrivateIp } from '../../../utilities/ip.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   getClientIp,
   narrowKnownDevice,

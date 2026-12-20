@@ -1,6 +1,6 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import LabelPdfService from '../../../services/label_service/index.js';
-import HttpError from '../../middleware/httpError.js';
 
 const router: Router = Router();
 

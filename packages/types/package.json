@@ -6,6 +6,9 @@
   "scripts": {
     "format": "biome format --write"
   },
+  "dependencies": {
+    "@types/image-processor": "workspace:*"
+  },
   "devDependencies": {
     "mongoose": "^9.11.2"
   }

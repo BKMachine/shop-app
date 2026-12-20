@@ -36,94 +36,6 @@ const JUMP_SPREAD = 1.25;
 /** At most this many cuts are weighed to find a jump, which is then placed exactly. */
 const JUMP_CANDIDATES = 120;
 
-/** How a routing op's minutes compare with what the machines took. */
-export type CycleTimeFit = 'fits' | 'mismatch' | 'missing';
-
-/** A job's task whose counts an op's machine time was taken from. */
-export interface CycleTimeTask {
-  job: number;
-  /** The task's id within its job. */
-  taskId: string;
-  machine: string;
-  /** Parts each count stood for on the task. */
-  partsPerCount: number;
-  counts: number;
-}
-
-/** Where a task's machine time a count changed for good, partway through it. */
-export interface CycleTimeJump {
-  /** When the first count after the change ran, as an ISO time. */
-  at: string;
-  /** The middle machine time a count before and after it, in minutes. */
-  before: number;
-  after: number;
-  countsBefore: number;
-  countsAfter: number;
-}
-
-export interface OpCycleTimes {
-  partId: string;
-  part: string;
-  routingId: string;
-  op: number | null;
-  operation: string;
-  /** The routing's minutes a part, or null when it has none. */
-  minutes: number | null;
-  /**
-   * Parts a cycle of the tasks with the most counts. The times a count below are at it: each
-   * count is taken a part at a time, by its own task's parts a cycle, so tasks set to different
-   * ones compare.
-   */
-  partsPerCount: number;
-  fit: CycleTimeFit;
-  /** Counts with a known machine time, which the times are taken from. */
-  counts: number;
-  /** The middle machine time a count, in minutes, and the quarters either side of it. */
-  minutesPerCount: number;
-  low: number;
-  high: number;
-  machines: string[];
-  jobs: number[];
-  /** When the first and last of the counts ran, as ISO times. */
-  firstAt: string;
-  lastAt: string;
-  tasks: CycleTimeTask[];
-  /** Counts left out for being the other side of a jump in their task's time. */
-  leftOut: number;
-}
-
-/** A task still running and its machine time so far, for the main server to warn about. */
-export interface RunningTaskCycleTimes {
-  job: number;
-  taskId: string;
-  machine: string;
-  partId: string;
-  part: string;
-  routingId: string;
-  op: number | null;
-  operation: string;
-  /** The routing's minutes a part, or null when it has none. */
-  minutes: number | null;
-  /** Parts each count stands for on the task; the times a count below are at it. */
-  partsPerCount: number;
-  fit: CycleTimeFit;
-  counts: number;
-  minutesPerCount: number;
-  low: number;
-  high: number;
-  firstAt: string;
-  lastAt: string;
-  /** Where its time changed for good, which is often the next job running on an open task. */
-  jump: CycleTimeJump | null;
-}
-
-export interface CycleTimes {
-  /** Ops summed from the tasks that have ended. */
-  ops: OpCycleTimes[];
-  /** The tasks still running, one each. */
-  running: RunningTaskCycleTimes[];
-}
-
 /** The range asked for can't be used, which is the caller's mistake rather than a failure. */
 export class InvalidCycleDaysError extends Error {}
 
@@ -259,7 +171,7 @@ function fitOf(minutes: number, routing: number | null): CycleTimeFit {
 }
 
 /** The parts a cycle most of the counts were made at; the smaller one when two tie. */
-function mostCountedPartsPerCount(tasks: CycleTimeTask[]): number {
+function mostCountedPartsPerCount(tasks: CycleTimeReviewTask[]): number {
   const counts = new Map<number, number>();
   for (const task of tasks) {
     counts.set(task.partsPerCount, (counts.get(task.partsPerCount) ?? 0) + task.counts);
@@ -355,7 +267,7 @@ export function summarizeCycleTimes(
       machines: Set<string>;
       jobs: Set<number>;
       at: number[];
-      tasks: CycleTimeTask[];
+      tasks: CycleTimeReviewTask[];
       leftOut: number;
     }
   >();

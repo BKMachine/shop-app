@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import multer from 'multer';
 import * as z from 'zod';
@@ -12,7 +13,6 @@ import {
   UnsupportedImageError,
 } from '../../../services/photo_print_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

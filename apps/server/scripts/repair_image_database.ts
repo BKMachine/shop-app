@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SERVER_DEVICE_ID } from '@repo/utilities/constants';
+import { getErrorMessage } from '@repo/utilities/errors';
 import { connect, disconnect } from '../src/database/index.js';
 import type { CustomerDoc } from '../src/database/lib/customer/customer_model.js';
 import CustomerService from '../src/database/lib/customer/customer_service.js';
@@ -732,12 +733,6 @@ function printPartSummary(stats: PartRepairStats, options: CliOptions): void {
       `errors=${stats.errors}`,
     ].join(' | '),
   );
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  if (typeof error === 'string' && error) return error;
-  return 'Unknown error';
 }
 
 main().catch((error) => {

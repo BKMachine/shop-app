@@ -1,21 +1,15 @@
 import { createServer } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
-import { createHttpTerminator, type HttpTerminator } from 'http-terminator';
+import { listen } from '@repo/utilities/http';
 import logger from '../logger.js';
 import app from './app.js';
 
-let httpTerminator: HttpTerminator;
+let close: (() => Promise<void>) | undefined;
 
 export function start(): void {
-  const server = createServer(getRequestListener(app.fetch));
-  const port = process.env.PORT || 3000;
-  httpTerminator = createHttpTerminator({ server });
-  server.listen(port, () => {
-    logger.info(`Listening on port ${port}`);
-  });
+  close = listen(createServer(getRequestListener(app.fetch)), logger);
 }
 
 export async function stop(): Promise<void> {
-  if (httpTerminator) await httpTerminator.terminate();
-  logger.info('Server connections closed');
+  await close?.();
 }

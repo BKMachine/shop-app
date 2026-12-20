@@ -1,7 +1,7 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import PresencePlacementService from '../../../database/lib/presence_placement/presence_placement_service.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
   requireAdmin,

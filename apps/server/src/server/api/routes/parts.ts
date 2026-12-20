@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { ROUTING_OTHER_DEPARTMENT } from '@repo/utilities/parts';
 import { Router } from 'express';
 import * as z from 'zod';
@@ -9,7 +10,6 @@ import {
   normalizeBooleanQueryValue,
   normalizeQueryValue,
 } from '../../../utilities/normalizeQueryValue.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

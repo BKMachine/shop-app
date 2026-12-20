@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { materialPieceForms } from '@repo/utilities/materials';
 import { Router } from 'express';
 import multer from 'multer';
@@ -7,7 +8,6 @@ import logger from '../../../logger.js';
 import { buildHighlightedPdf } from '../../../services/pdfs/pdf_highlight_service.js';
 import pdfParserService from '../../../services/pdfs/pdf_parser_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

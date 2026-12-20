@@ -1,9 +1,9 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import { DateTime } from 'luxon';
 import { Types } from 'mongoose';
 import Audit from '../../../database/lib/audit/audit_service.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

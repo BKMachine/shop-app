@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getErrorMessage, HttpError } from '@repo/utilities/errors';
 import axios from 'axios';
 import { Router } from 'express';
 import multer from 'multer';
@@ -30,7 +31,6 @@ import {
 } from '../../../services/image_processor_client.js';
 import { getEntityId, normalizeIdArray, toPlainEntity } from '../../../utilities/entities.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();
@@ -45,16 +45,6 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage });
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  if (typeof error === 'string' && error) return error;
-  if (typeof error === 'object' && error && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return 'Image processing failed';
-}
 
 function getErrorStatusCode(error: unknown, fallback: number): number {
   if (error instanceof ImageProcessorClientError) {
@@ -433,7 +423,7 @@ router.post('/uploads/:id/remove-background', requireKnownDevice, async (req, re
 
     res.status(200).json(response);
   } catch (err) {
-    const message = getErrorMessage(err);
+    const message = getErrorMessage(err, 'Image processing failed');
     const statusCode = getErrorStatusCode(err, message.includes('not configured') ? 503 : 500);
     next(new HttpError(statusCode, message, { cause: err, expose: true }));
   }
@@ -458,7 +448,7 @@ router.post('/uploads/:id/auto-crop', requireKnownDevice, async (req, res, next)
 
     res.status(200).json(response);
   } catch (err) {
-    const message = getErrorMessage(err);
+    const message = getErrorMessage(err, 'Image processing failed');
     next(new HttpError(getErrorStatusCode(err, 500), message, { cause: err, expose: true }));
   }
 });
@@ -497,7 +487,7 @@ router.post('/uploads/:id/auto-align', requireKnownDevice, async (req, res, next
       return res.status(200).json(response);
     }
 
-    const message = getErrorMessage(err);
+    const message = getErrorMessage(err, 'Image processing failed');
     next(new HttpError(getErrorStatusCode(err, 500), message, { cause: err, expose: true }));
   }
 });
@@ -529,7 +519,7 @@ router.post('/uploads/:id/process-stack', requireKnownDevice, async (req, res, n
 
     res.status(200).json(response);
   } catch (err) {
-    const message = getErrorMessage(err);
+    const message = getErrorMessage(err, 'Image processing failed');
     const statusCode = getErrorStatusCode(err, message.includes('not configured') ? 503 : 500);
     next(new HttpError(statusCode, message, { cause: err, expose: true }));
   }
@@ -560,7 +550,7 @@ router.post('/uploads/:id/rotate', requireKnownDevice, async (req, res, next) =>
 
     res.status(200).json(response);
   } catch (err) {
-    const message = getErrorMessage(err);
+    const message = getErrorMessage(err, 'Image processing failed');
     next(new HttpError(getErrorStatusCode(err, 500), message, { cause: err, expose: true }));
   }
 });
@@ -843,7 +833,7 @@ router.post(
 
       res.status(200).json(response);
     } catch (err) {
-      const message = getErrorMessage(err);
+      const message = getErrorMessage(err, 'Image processing failed');
       next(new HttpError(500, message, { cause: err, expose: true }));
     }
   },

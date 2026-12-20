@@ -1,8 +1,8 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import PresencePersonService from '../../../database/lib/presence_person/presence_person_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
   requireAdmin,

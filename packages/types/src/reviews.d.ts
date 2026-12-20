@@ -66,6 +66,78 @@ declare global {
     countsAfter: number;
   }
 
+  /** How a routing op's minutes compare with what the machines took. */
+  type CycleTimeFit = 'fits' | 'mismatch' | 'missing';
+
+  /** One op's machine times from the tasks that have ended, as the status app gives them. */
+  interface OpCycleTimes {
+    partId: string;
+    part: string;
+    routingId: string;
+    op: number | null;
+    operation: string;
+    /** The routing's minutes a part, or null when it has none. */
+    minutes: number | null;
+    /**
+     * Parts a cycle of the tasks with the most counts. The times a count below are at it: each
+     * count is taken a part at a time, by its own task's parts a cycle, so tasks set to different
+     * ones compare.
+     */
+    partsPerCount: number;
+    fit: CycleTimeFit;
+    /** Counts with a known machine time, which the times are taken from. */
+    counts: number;
+    /** The middle machine time a count, in minutes, and the quarters either side of it. */
+    minutesPerCount: number;
+    low: number;
+    high: number;
+    machines: string[];
+    jobs: number[];
+    /** When the first and last of the counts ran, as ISO times. */
+    firstAt: string;
+    lastAt: string;
+    /** The tasks the counts came from. The status app always sends them; an older one didn't. */
+    tasks?: CycleTimeReviewTask[];
+    /**
+     * Counts left out for being the other side of a jump in their task's time. The status app
+     * always sends it; an older one didn't.
+     */
+    leftOut?: number;
+  }
+
+  /** A task still running and its machine time so far, for the main server to warn about. */
+  interface RunningTaskCycleTimes {
+    job: number;
+    taskId: string;
+    machine: string;
+    partId: string;
+    part: string;
+    routingId: string;
+    op: number | null;
+    operation: string;
+    /** The routing's minutes a part, or null when it has none. */
+    minutes: number | null;
+    /** Parts each count stands for on the task; the times a count below are at it. */
+    partsPerCount: number;
+    fit: CycleTimeFit;
+    counts: number;
+    minutesPerCount: number;
+    low: number;
+    high: number;
+    firstAt: string;
+    lastAt: string;
+    /** Where its time changed for good, which is often the next job running on an open task. */
+    jump: CycleTimeJump | null;
+  }
+
+  /** The status app's `/stats/cycle-times`, which the main server turns into reviews. */
+  interface CycleTimes {
+    /** Ops summed from the tasks that have ended. */
+    ops: OpCycleTimes[];
+    /** The tasks still running, one each. */
+    running: RunningTaskCycleTimes[];
+  }
+
   /**
    * Why a running task's cycle time looks wrong: its time changed partway (`jump`), as when the
    * next job runs before the task is ended, it is steadily off the routing (`off-routing`), or

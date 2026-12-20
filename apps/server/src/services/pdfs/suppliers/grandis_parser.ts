@@ -1,8 +1,7 @@
-import { calculateMaterialLengthFromWeight } from '@repo/utilities/materials';
+import { calculateMaterialLengthFromWeight, MILLIMETERS_PER_INCH } from '@repo/utilities/materials';
 import { extractDimensionHighlightToken, extractPdfDate } from '../parser_utils.js';
 
 const GRANDIS_SUPPLIER_ID = '69c2d236b0d4b0faf02ef132';
-const MILLIMETERS_PER_INCH = 25.4;
 const grandisTitaniumGradeRegex =
   /\b(?:Ti|Titanium)\b\s*(6\s*(?:AL|Al|al)?\s*[-/]?\s*(?:4V?|7(?:Nb)?))\b/i;
 const grandisMaterialTypeMap: Record<string, string> = {

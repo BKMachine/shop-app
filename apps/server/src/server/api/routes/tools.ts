@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { isIsoMaterialCode, MAX_ISO_MATERIAL_VALUE } from '@repo/utilities/materials';
 import { Router } from 'express';
 import * as z from 'zod';
@@ -6,7 +7,6 @@ import Tools from '../../../database/lib/tool/tool_service.js';
 import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { normalizeQueryValue } from '../../../utilities/normalizeQueryValue.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

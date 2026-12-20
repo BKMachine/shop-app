@@ -1,9 +1,9 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import Vendors from '../../../database/lib/vendor/vendor_service.js';
 import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

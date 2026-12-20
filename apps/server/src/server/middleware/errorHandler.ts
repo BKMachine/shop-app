@@ -1,16 +1,6 @@
+import { getErrorMessage, HttpError } from '@repo/utilities/errors';
 import type { ErrorRequestHandler } from 'express';
 import logger from '../../logger.js';
-import HttpError from './httpError.js';
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  if (typeof error === 'string' && error) return error;
-  if (typeof error === 'object' && error && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return 'Unknown error';
-}
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   const errorMessage = getErrorMessage(err);

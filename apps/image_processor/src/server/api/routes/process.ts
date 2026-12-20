@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { HttpError } from '@repo/utilities/errors';
 import { type NextFunction, type Response, Router } from 'express';
 import multer, { MulterError } from 'multer';
 import sharp from 'sharp';
@@ -8,7 +9,6 @@ import { autoAlignImage } from '../../../services/image_auto_align_service.js';
 import { autoCropImage } from '../../../services/image_auto_crop_service.js';
 import type { InputImage, ProcessedImage } from '../../../services/image_processing_types.js';
 import { rotateImage } from '../../../services/image_rotation_service.js';
-import HttpError from '../../middleware/httpError.js';
 
 const router: Router = Router();
 const DEFAULT_MAX_UPLOAD_FILE_SIZE_BYTES = 15 * 1024 * 1024;

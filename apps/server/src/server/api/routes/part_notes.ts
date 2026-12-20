@@ -1,10 +1,10 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import PartService from '../../../database/lib/part/part_service.js';
 import PartNoteService from '../../../database/lib/part_note/part_note_service.js';
 import logger from '../../../logger.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

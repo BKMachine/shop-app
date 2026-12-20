@@ -1,6 +1,6 @@
+import { HttpError } from '@repo/utilities/errors';
 import type { Types } from 'mongoose';
 import logger from '../../../logger.js';
-import HttpError from '../../../server/middleware/httpError.js';
 import { emit } from '../../../server/sockets.js';
 import type { DeviceDoc } from '../device/device_model.js';
 import Job from '../job/job_model.js';
@@ -15,9 +15,7 @@ import {
   cycleTimeKey,
   cycleTimeTitle,
   cycleTimeWarning,
-  type OpCycleTimes,
   planCycleTimeReview,
-  type RunningTaskCycleTimes,
 } from './review_cycle_times.js';
 import Review, { type ReviewDoc } from './review_model.js';
 
@@ -374,17 +372,12 @@ async function closeDeviceReview(
  * Ops summed from ended tasks, and the tasks still running. A status app older than the split
  * gives no running tasks, so nothing is warned about or taken back.
  */
-async function fetchCycleTimes(
-  baseUrl: string,
-): Promise<{ ops: OpCycleTimes[]; running: RunningTaskCycleTimes[] }> {
+async function fetchCycleTimes(baseUrl: string): Promise<CycleTimes> {
   const url = new URL('api/stats/cycle-times', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
   url.searchParams.set('days', String(CYCLE_TIME_DAYS));
   const response = await fetch(url, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`the status app answered ${response.status}`);
-  const body = (await response.json()) as {
-    ops?: OpCycleTimes[];
-    running?: RunningTaskCycleTimes[];
-  };
+  const body = (await response.json()) as Partial<CycleTimes>;
   return {
     ops: Array.isArray(body.ops) ? body.ops : [],
     running: Array.isArray(body.running) ? body.running : [],

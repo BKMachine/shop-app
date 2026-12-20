@@ -7,9 +7,7 @@ import {
   cycleTimeTitle,
   cycleTimeWarning,
   isRaisable,
-  type OpCycleTimes,
   planCycleTimeReview,
-  type RunningTaskCycleTimes,
   suggestedPartsPerCount,
 } from '../review_cycle_times.js';
 

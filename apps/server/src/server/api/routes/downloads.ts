@@ -1,6 +1,6 @@
+import { HttpError } from '@repo/utilities/errors';
 import bwipjs from 'bwip-js';
 import { Router } from 'express';
-import HttpError from '../../middleware/httpError.js';
 
 const router: Router = Router();
 

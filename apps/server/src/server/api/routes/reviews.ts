@@ -1,8 +1,8 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import ReviewService from '../../../database/lib/review/review_service.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   type KnownDeviceRequest,
   narrowKnownDevice,

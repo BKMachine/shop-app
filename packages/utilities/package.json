@@ -9,6 +9,14 @@
       "import": "./dist/constants.js",
       "types": "./dist/constants.d.ts"
     },
+    "./errors": {
+      "import": "./dist/errors.js",
+      "types": "./dist/errors.d.ts"
+    },
+    "./http": {
+      "import": "./dist/http.js",
+      "types": "./dist/http.d.ts"
+    },
     "./logger": {
       "import": "./dist/logger.js",
       "types": "./dist/logger.d.ts"
@@ -47,6 +55,7 @@
   "dependencies": {
     "chalk": "^6.0.1",
     "hono": "^4.13.13",
+    "http-terminator": "^3.2.0",
     "luxon": "^3.7.2",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0"

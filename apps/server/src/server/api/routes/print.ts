@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { isPieceMaterial } from '@repo/utilities/materials';
 import {
   calculatePartsPerBar,
@@ -20,7 +21,6 @@ import {
 } from '../../../services/image_processor_client.js';
 import { getEntityId } from '../../../utilities/entities.js';
 import { toImageProcessorUrl } from '../../../utilities/imageProcessorUrl.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

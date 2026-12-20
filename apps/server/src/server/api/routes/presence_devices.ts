@@ -1,8 +1,8 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import logger from '../../../logger.js';
 import { calibrateDevice } from '../../../services/espresense_settings.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
   requireAdmin,

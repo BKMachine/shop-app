@@ -1,21 +1,17 @@
 import { Server } from 'node:http';
-import { createHttpTerminator, type HttpTerminator } from 'http-terminator';
+import { listen } from '@repo/utilities/http';
 import logger from '../logger.js';
 import app from './app.js';
 import sockets from './sockets.js';
 
-let httpTerminator: HttpTerminator;
+let close: (() => Promise<void>) | undefined;
 
 export function start(): void {
   const server = new Server(app);
   sockets(server);
-  const port = process.env.PORT || 3000;
-  httpTerminator = createHttpTerminator({ server });
-  server.listen(port);
-  logger.info(`Listening on port ${port}`);
+  close = listen(server, logger);
 }
 
 export async function stop(): Promise<void> {
-  if (httpTerminator) await httpTerminator.terminate();
-  logger.info('Server connections closed');
+  await close?.();
 }

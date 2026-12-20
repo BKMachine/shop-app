@@ -4,52 +4,6 @@
  * at all. These decide what to do; the service does it.
  */
 
-/** One op's machine times, as the status app's `/stats/cycle-times` gives them. */
-export interface OpCycleTimes {
-  partId: string;
-  part: string;
-  routingId: string;
-  op: number | null;
-  operation: string;
-  minutes: number | null;
-  partsPerCount: number;
-  fit: 'fits' | 'mismatch' | 'missing';
-  counts: number;
-  minutesPerCount: number;
-  low: number;
-  high: number;
-  machines: string[];
-  jobs: number[];
-  firstAt: string;
-  lastAt: string;
-  /** The tasks the counts came from; absent from a status app older than this. */
-  tasks?: CycleTimeReviewTask[];
-  /** Counts left out for being on the far side of a jump in their task's time. */
-  leftOut?: number;
-}
-
-/** A task still running and its machine time so far, as the status app gives it. */
-export interface RunningTaskCycleTimes {
-  job: number;
-  taskId: string;
-  machine: string;
-  partId: string;
-  part: string;
-  routingId: string;
-  op: number | null;
-  operation: string;
-  minutes: number | null;
-  partsPerCount: number;
-  fit: 'fits' | 'mismatch' | 'missing';
-  counts: number;
-  minutesPerCount: number;
-  low: number;
-  high: number;
-  firstAt: string;
-  lastAt: string;
-  jump: CycleTimeJump | null;
-}
-
 /** A warning before the page's details (the job's id and the part's picture) are added. */
 export type CycleTimeWarningBase = Omit<
   CycleTimeWarning,

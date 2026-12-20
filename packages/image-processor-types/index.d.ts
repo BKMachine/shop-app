@@ -1,3 +1,5 @@
+// The image processor's request bodies. @types/shop-app includes these, so the main server
+// sends exactly what the image processor reads.
 declare global {
   interface PrintLocationBody {
     loc: string;

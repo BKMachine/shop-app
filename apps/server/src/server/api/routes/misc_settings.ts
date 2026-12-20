@@ -1,8 +1,8 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import MiscSettings from '../../../database/lib/misc_settings/misc_settings_service.js';
 import logger from '../../../logger.js';
-import HttpError from '../../middleware/httpError.js';
 import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
 
 const router: Router = Router();

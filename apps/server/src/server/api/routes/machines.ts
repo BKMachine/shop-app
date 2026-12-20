@@ -1,9 +1,9 @@
+import { HttpError } from '@repo/utilities/errors';
 import { Router } from 'express';
 import * as z from 'zod';
 import MachineService from '../../../database/lib/machine/machine_service.js';
 import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import HttpError from '../../middleware/httpError.js';
 import {
   narrowKnownDevice,
   requireAdmin,
