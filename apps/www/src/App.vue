@@ -87,14 +87,6 @@
         <v-list-item link prepend-icon="mdi-truck-check-outline" :to="{ name: 'shipments' }">
           Shipments
         </v-list-item>
-        <v-list-item
-          v-if="canViewReports"
-          link
-          prepend-icon="mdi-chart-box-outline"
-          :to="{ name: 'reports' }"
-        >
-          Reports
-        </v-list-item>
         <v-list-item v-if="isLan" link prepend-icon="mdi-pulse" :to="{ name: 'status' }">
           Status
         </v-list-item>
@@ -141,6 +133,14 @@
           :to="{ name: 'activity' }"
         >
           Activity
+        </v-list-item>
+        <v-list-item
+          v-if="canViewReports"
+          link
+          prepend-icon="mdi-chart-box-outline"
+          :to="{ name: 'reports' }"
+        >
+          Reports
         </v-list-item>
         <v-divider />
         <v-list-item link prepend-icon="mdi-cog" to="/settings"> Settings </v-list-item>
