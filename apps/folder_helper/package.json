@@ -1,12 +1,12 @@
 {
   "name": "folder_helper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "commonjs",
   "description": "Windows helper for opening UNC part folders from a custom Shop App protocol link",
   "scripts": {
     "dev": "tsx watch --clear-screen=false ./src/index.ts --help",
     "build": "rimraf ./dist && tsc",
-    "build:pkg": "pnpm run build && pkg ./dist/index.js --targets node18-win-x64 --output ./release/folder_helper.exe",
+    "build:pkg": "pnpm run build && pkg ./dist/index.js --targets node26-win-x64 --no-bytecode --public-packages \"*\" --public --output ./release/folder_helper.exe",
     "build:installer": "pnpm run build:pkg && node ./scripts/build_installer.cjs",
     "stage:server": "node ./scripts/stage_release.cjs",
     "release:server": "pnpm run build:installer && pnpm run stage:server",
@@ -22,12 +22,12 @@
     "folder_helper": "./dist/index.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=26"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^26.6.12",
-    "pkg": "^5.8.1",
+    "@yao-pkg/pkg": "^6.26.3",
     "rimraf": "^6.1.5",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3"
