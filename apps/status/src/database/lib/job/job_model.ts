@@ -4,7 +4,7 @@ import { model, Schema, type Types } from 'mongoose';
  * The parts of a job the status app reads, to put a value on the parts machines count. Jobs are
  * kept by the main server; this only reads them, so it makes no indexes of its own.
  */
-export interface JobTaskRunDoc {
+interface JobTaskRunDoc {
   startedAt: Date;
   endedAt?: Date | null;
 }

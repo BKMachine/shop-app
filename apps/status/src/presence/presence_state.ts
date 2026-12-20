@@ -21,7 +21,7 @@ export const MAX_DEVICES = 100;
  * A named device only moves to another room once that room's node puts it this much nearer
  * (metres), so it doesn't flicker between two rooms it is about halfway between.
  */
-export const ROOM_SWITCH_MARGIN_M = 1;
+const ROOM_SWITCH_MARGIN_M = 1;
 
 interface NodeEntry {
   name: string;

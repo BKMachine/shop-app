@@ -16,9 +16,7 @@ export const ADDRESS_LABEL = {
   height: 1.125 * POINTS_PER_INCH,
 };
 
-export type AddressLabelData = PrintItemBody & { barcode?: string };
-
-export function resolveAssetPath(...segments: string[]) {
+function resolveAssetPath(...segments: string[]) {
   const candidates = [
     path.join(__dirname, '../../../../assets', ...segments),
     path.join(__dirname, '../../../assets', ...segments),
@@ -33,20 +31,7 @@ export function resolveAssetPath(...segments: string[]) {
   throw new Error(`Missing asset: ${path.join(...segments)}`);
 }
 
-export const bkLogoPath = resolveAssetPath('images', 'bk_logo.png');
-
-export async function buildGrayscaleLogoBuffer(width: number, height: number) {
-  return sharp(fs.readFileSync(bkLogoPath))
-    .trim()
-    .grayscale()
-    .resize(Math.round(width * 4), Math.round(height * 4), {
-      fit: 'contain',
-      withoutEnlargement: true,
-      background: { r: 255, g: 255, b: 255, alpha: 0 },
-    })
-    .png()
-    .toBuffer();
-}
+const bkLogoPath = resolveAssetPath('images', 'bk_logo.png');
 
 export async function buildQrCodeWithCenteredLogoBuffer(value: string, size: number) {
   const qrBuffer = await QRCode.toBuffer(value, {
@@ -288,13 +273,4 @@ export function toPdfY(pageHeight: number, topInches: number, heightInches = 0) 
 export function dataUrlToBuffer(dataUrl: string) {
   const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
   return Buffer.from(base64, 'base64');
-}
-
-export function escapeXml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
 }

@@ -2,7 +2,7 @@
 // so someone is asked to close or update them. Not built yet; agreed 2026-12-18.
 
 /** An in-process job with nothing on a machine for this many days is flagged as idle. */
-export const IDLE_JOB_DAYS = 14;
+const IDLE_JOB_DAYS = 14;
 
 export type JobActivityInput = Pick<
   Job,
@@ -16,7 +16,7 @@ function toTime(value: string | Date | null | undefined) {
 }
 
 /** The latest time anything happened on the job: a machine start or stop, a shipment, or its start date. */
-export function lastJobActivity(job: JobActivityInput): Date | null {
+function lastJobActivity(job: JobActivityInput): Date | null {
   const times: Array<number | null> = [toTime(job.startedOn)];
 
   for (const task of job.productionTasks ?? []) {

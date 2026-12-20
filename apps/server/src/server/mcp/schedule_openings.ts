@@ -8,7 +8,7 @@ import {
 
 type Workdays = Pick<ScheduleSettings, 'workdays'>;
 
-export interface ScheduleOpening {
+interface ScheduleOpening {
   /** First free working day. */
   start: string;
   /** Last free working day before the next booking; null when the machine is free from then on. */

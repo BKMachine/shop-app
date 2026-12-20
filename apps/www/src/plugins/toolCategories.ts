@@ -1,5 +1,5 @@
 export const toolCategories = ['milling', 'turning', 'swiss', 'other'] as const;
-export const toolFilterCategories = [...toolCategories, 'all'] as const;
+const toolFilterCategories = [...toolCategories, 'all'] as const;
 
 export function isToolCategory(value: string | null | undefined): value is ToolCategory {
   return typeof value === 'string' && toolCategories.includes(value as ToolCategory);

@@ -1,4 +1,4 @@
-import { type HydratedDocument, model, Schema } from 'mongoose';
+import { model, Schema } from 'mongoose';
 
 interface SequenceFields {
   key: string;
@@ -11,4 +11,3 @@ const schema = new Schema<SequenceFields>({
 });
 
 export default model<SequenceFields>('sequences', schema);
-export type SequenceDoc = HydratedDocument<SequenceFields>;

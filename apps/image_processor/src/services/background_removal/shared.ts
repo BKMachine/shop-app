@@ -20,7 +20,7 @@ export type BackgroundRemovalProvider = {
 
 const backgroundRemovalDir = path.dirname(fileURLToPath(import.meta.url));
 
-export function getImageProcessorModelsRootDir() {
+function getImageProcessorModelsRootDir() {
   return path.resolve(
     process.env.IMAGE_PROCESSOR_MODELS_DIR?.trim() ||
       path.join(backgroundRemovalDir, '../../../models'),

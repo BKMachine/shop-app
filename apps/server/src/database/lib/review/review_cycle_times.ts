@@ -57,11 +57,11 @@ export type CycleTimeWarningBase = Omit<
 >;
 
 /** Counts needed before an op's machine time is trusted enough to raise. */
-export const MIN_COUNTS = 10;
+const MIN_COUNTS = 10;
 /** The middle half of its counts within this factor of each other, so the time is steady. */
-export const MAX_SPREAD = 1.25;
+const MAX_SPREAD = 1.25;
 /** One approved or dismissed is raised again only once its time moves this share from then. */
-export const REOPEN_CHANGE = 0.2;
+const REOPEN_CHANGE = 0.2;
 /** A count is taken as a whole number of parts when within this share of it. */
 const WHOLE_PARTS_TOLERANCE = 0.2;
 

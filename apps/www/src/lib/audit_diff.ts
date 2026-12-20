@@ -11,7 +11,7 @@ import { formatCycle } from '@/plugins/utils';
  * or renames a field, give it a name here (see CLAUDE.md at the repo root).
  */
 
-export type AuditDiffState = 'changed' | 'added' | 'removed';
+type AuditDiffState = 'changed' | 'added' | 'removed';
 
 export type AuditFieldRow = {
   key: string;

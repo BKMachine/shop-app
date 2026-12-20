@@ -1,4 +1,4 @@
-import { type HydratedDocument, model, Schema } from 'mongoose';
+import { model, Schema } from 'mongoose';
 
 const labelOffsetSchema = new Schema<LabelOffset>(
   {
@@ -21,4 +21,3 @@ const schema = new Schema<MiscSettings>({
 });
 
 export default model<MiscSettings>('misc_settings', schema, 'misc_settings');
-export type MiscSettingsDoc = HydratedDocument<MiscSettings>;

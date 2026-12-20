@@ -14,7 +14,7 @@ type RecordImages = ReturnType<typeof useRecordImages>;
 export type AuditAction = 'created' | 'deleted' | 'updated';
 
 /** A short fact shown as a pill after the sentence: a stock change, what's left, a cost. */
-export interface ActivityFact {
+interface ActivityFact {
   text: string;
   tone?: 'down' | 'up' | 'cost';
 }
@@ -88,7 +88,7 @@ const PLURALS: Partial<Record<Audit['type'], string>> = {
 };
 
 /** Each type's colour, for the dot and the side panel's edge. */
-export const ACTIVITY_COLORS: Partial<Record<Audit['type'], string>> = {
+const ACTIVITY_COLORS: Partial<Record<Audit['type'], string>> = {
   tool: '#1e88e5',
   part: '#26a69a',
   job: '#ad1457',
@@ -114,7 +114,7 @@ export function pluralOf(type: Audit['type']): string {
   return PLURALS[type] ?? 'records';
 }
 
-export function normalizeRecord(value: unknown): Record<string, unknown> {
+function normalizeRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return value as Record<string, unknown>;
 }
@@ -133,7 +133,7 @@ export function auditAction(audit: Audit): AuditAction {
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
 /** What the change is about: a job by its number, anything else by its name. */
-export function auditSubject(audit: Audit): string {
+function auditSubject(audit: Audit): string {
   const record = normalizeRecord(audit.new ?? audit.old);
   const jobNumber = record.jobNumber;
   if (
@@ -149,7 +149,7 @@ export function auditSubject(audit: Audit): string {
 }
 
 /** A picture for every kind of record, so the feed reads at a glance; '' when there is none. */
-export function auditImage(audit: Audit, images: RecordImages): string {
+function auditImage(audit: Audit, images: RecordImages): string {
   for (const value of [audit.new, audit.old]) {
     const record = normalizeRecord(value);
     const field = (key: string) => stringField(record, key);
@@ -259,7 +259,7 @@ function describeFieldChange(key: string, oldValue: unknown, newValue: unknown):
 }
 
 /** The fields an edit changed, in words, each once. */
-export function describeAudit(audit: Audit): string[] {
+function describeAudit(audit: Audit): string[] {
   const action = auditAction(audit);
   const oldValue = normalizeRecord(audit.old);
   const newValue = normalizeRecord(audit.new);

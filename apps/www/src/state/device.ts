@@ -32,7 +32,7 @@ export const canReview = computed(() =>
 
 let currentDeviceRequest: Promise<void> | null = null;
 
-export function fetchCurrentDevice(): Promise<void> {
+function fetchCurrentDevice(): Promise<void> {
   currentDeviceRequest = (async () => {
     try {
       const response = await api.get<{ device: Device }>('/devices/me');

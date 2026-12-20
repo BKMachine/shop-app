@@ -74,7 +74,7 @@ function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** "2026-11-26 3:42 PM" */
-export function formatTimestamp(date: Date): string {
+function formatTimestamp(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   const hours = date.getHours() % 12 || 12;
   const meridiem = date.getHours() < 12 ? 'AM' : 'PM';
@@ -86,7 +86,7 @@ export function formatTimestamp(date: Date): string {
  * formatTimestamp. EXIF times are the camera's local wall-clock time, so they're
  * used as-is. Returns null for non-JPEGs or photos without a usable time.
  */
-export function exifDateTime(bytes: Uint8Array): string | null {
+function exifDateTime(bytes: Uint8Array): string | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return null;
 

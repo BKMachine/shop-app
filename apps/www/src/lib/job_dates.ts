@@ -20,7 +20,7 @@ export function parseJobDateValue(value: unknown) {
   return date;
 }
 
-export function relativeDayDiff(value: unknown) {
+function relativeDayDiff(value: unknown) {
   const date = parseJobDateValue(value);
   if (!date) return null;
 

@@ -20,11 +20,6 @@ export function calibrationFor(rssi: number, distanceM: number, absorption = DEF
   return Math.round(rssi + 10 * absorption * Math.log10(distanceM));
 }
 
-/** How far a node will say a device is, metres, once its rssi@1m is `rssiAt1m`. */
-export function distanceFor(rssiAt1m: number, rssi: number, absorption = DEFAULT_ABSORPTION) {
-  return 10 ** ((rssiAt1m - rssi) / (10 * absorption));
-}
-
 const EMPTY: PresenceSnapshot = { nodes: [], radars: [], devices: [], whereabouts: [] };
 
 /**

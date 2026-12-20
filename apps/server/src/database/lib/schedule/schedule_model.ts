@@ -1,6 +1,6 @@
-import { type HydratedDocument, model, Schema, type Types } from 'mongoose';
+import { model, Schema, type Types } from 'mongoose';
 
-export interface ScheduleEntryFields {
+interface ScheduleEntryFields {
   job: Types.ObjectId;
   /** `_id` of the routing op booked, which survives renumbering; null for a whole job. */
   routingId: string | null;
@@ -38,4 +38,3 @@ const schema = new Schema<ScheduleEntryFields>(
 );
 
 export default model<ScheduleEntryFields>('schedule_entries', schema);
-export type ScheduleEntryDoc = HydratedDocument<ScheduleEntryFields>;

@@ -6,7 +6,7 @@ import * as mqtt from 'mqtt';
  * changing one here changes how all nodes see that device.
  */
 
-export const SETTINGS_FILTER = 'espresense/settings/+/config';
+const SETTINGS_FILTER = 'espresense/settings/+/config';
 /** The broker sends every retained setting straight after subscribing; this is plenty. */
 const COLLECT_MS = 1500;
 

@@ -32,7 +32,7 @@ export interface CalcFieldDef {
   locked?: string;
 }
 
-export type FormulaToken = string | { key: string; text: string };
+type FormulaToken = string | { key: string; text: string };
 
 export interface CalcRowModel {
   id: string;

@@ -22,7 +22,7 @@ export function isScheduleRangePreset(value: unknown): value is ScheduleRangePre
 }
 
 /** Monday of the week `key` falls in. */
-export function startOfWeek(key: string): string {
+function startOfWeek(key: string): string {
   return addDays(key, -((dayOfWeek(key) + 6) % 7));
 }
 

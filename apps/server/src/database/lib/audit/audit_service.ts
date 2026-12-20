@@ -595,13 +595,7 @@ async function addPartNoteAudit(
 }
 
 export type StockItemType = 'part' | 'tool';
-export type StockRankSort =
-  | 'changes'
-  | 'unitsMoved'
-  | 'unitsOut'
-  | 'unitsIn'
-  | 'net'
-  | 'lastChangedAt';
+type StockRankSort = 'changes' | 'unitsMoved' | 'unitsOut' | 'unitsIn' | 'net' | 'lastChangedAt';
 
 type StockChangeFilter = {
   type: StockItemType;
@@ -614,7 +608,7 @@ type StockChangeFilter = {
   customerId?: string;
 };
 
-export type StockChangeTotals = {
+type StockChangeTotals = {
   changes: number;
   // Changes left out as mistakes (at least maxChange units).
   outliers: number;
@@ -632,7 +626,7 @@ export type StockRankItem = StockChangeTotals & {
   snapshot: { part?: string; description?: string; item?: string; customer?: unknown };
 };
 
-export type StockChange = {
+type StockChange = {
   timestamp: Date;
   device: string | null;
   from: number;

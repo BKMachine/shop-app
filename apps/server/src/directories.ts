@@ -1,20 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const logDir = path.join(process.cwd(), 'logs');
-
-export const dataDir = path.join(process.cwd(), 'data');
+const dataDir = path.join(process.cwd(), 'data');
 export const imageDir = path.join(dataDir, 'images');
 export const documentDir = path.join(dataDir, 'documents');
 
 export const tempDir = path.join(imageDir, 'temp');
-export const toolsDir = path.join(imageDir, 'tools');
-export const partsDir = path.join(imageDir, 'parts');
-export const customerDir = path.join(imageDir, 'customers');
-export const vendorDir = path.join(imageDir, 'vendors');
-export const supplierDir = path.join(imageDir, 'suppliers');
+const toolsDir = path.join(imageDir, 'tools');
+const partsDir = path.join(imageDir, 'parts');
+const customerDir = path.join(imageDir, 'customers');
+const vendorDir = path.join(imageDir, 'vendors');
+const supplierDir = path.join(imageDir, 'suppliers');
 
-export const partsDocumentDir = path.join(documentDir, 'parts');
+const partsDocumentDir = path.join(documentDir, 'parts');
 
 for (const dir of [
   dataDir,

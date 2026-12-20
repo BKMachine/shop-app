@@ -10,7 +10,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 type DeviceDoc = HydratedDocument<DeviceFields>;
 
-export type KnownDeviceContext = NonNullable<Express.Request['deviceContext']>;
+type KnownDeviceContext = NonNullable<Express.Request['deviceContext']>;
 
 type KnownDeviceFields = {
   device: DeviceDoc;

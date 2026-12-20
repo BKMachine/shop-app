@@ -11,7 +11,7 @@ const IDLE_OFFLINE_MS = 4 * 60 * 60 * 1000;
  * Whether a machine has sat idle long enough to show as offline. The time is taken from the
  * machine's last state change, which is saved across restarts, so a restart doesn't reset it.
  */
-export function isIdleTooLong(status: MachineStatus, lastStateTs: string, now: number): boolean {
+function isIdleTooLong(status: MachineStatus, lastStateTs: string, now: number): boolean {
   return status === 'idle' && now - new Date(lastStateTs).valueOf() >= IDLE_OFFLINE_MS;
 }
 

@@ -267,7 +267,7 @@ async function assemblyDescendantsIncludePart(
   return false;
 }
 
-export async function calculateDerivedPartProperties(part: Part): Promise<void> {
+async function calculateDerivedPartProperties(part: Part): Promise<void> {
   const normalizedSubComponentIds = normalizeSubComponentIds(part.subComponentIds);
   part.subComponentIds = normalizedSubComponentIds;
   const partGraph = await buildAssemblyPartGraph(part);

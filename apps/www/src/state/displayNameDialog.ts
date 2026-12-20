@@ -11,9 +11,7 @@ export const displayNameDialogState = reactive<DisplayNameDialogState>({
 
 let waiters: Array<(registered: boolean) => void> = [];
 
-export function openDisplayNameDialog(
-  reason = 'Your device needs a display name before continuing.',
-) {
+function openDisplayNameDialog(reason = 'Your device needs a display name before continuing.') {
   displayNameDialogState.reason = reason;
   displayNameDialogState.open = true;
 }

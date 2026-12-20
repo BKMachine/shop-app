@@ -3,7 +3,6 @@ import type { LocationQueryValue } from 'vue-router';
 export {
   buildMaterialDescription,
   formatCrossSectionDimension,
-  formatDimension,
 } from '@repo/utilities/materials';
 export {
   calculateAssemblyCycleMinutes,

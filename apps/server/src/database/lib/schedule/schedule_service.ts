@@ -132,7 +132,7 @@ export type ScheduleBookingDetail = Omit<LeanEntry, 'job'> & {
     | null;
 };
 
-export interface ScheduleBookingFilter {
+interface ScheduleBookingFilter {
   /** Bookings that run on or after this day. */
   from?: string;
   /** Bookings that start before this day. */
@@ -210,7 +210,7 @@ function toAuditRecord(entry: LeanEntry, names: Map<string, string>): ScheduleAu
 }
 
 /** How long a job's bookings go untouched before their changes are audited. */
-export const SCHEDULE_AUDIT_QUIET_MS = 2 * 60_000;
+const SCHEDULE_AUDIT_QUIET_MS = 2 * 60_000;
 
 function sameBooking(before: LeanEntry, after: LeanEntry) {
   return (

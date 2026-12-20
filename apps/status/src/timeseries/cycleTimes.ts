@@ -25,12 +25,12 @@ import {
  * the side that is the op's own is summed for it.
  */
 
-export const MAX_CYCLE_DAYS = 60;
+const MAX_CYCLE_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Counts each side of a jump needs, so a few odd cycles aren't taken for one. */
-export const MIN_JUMP_COUNTS = 5;
+const MIN_JUMP_COUNTS = 5;
 /** How far apart the times either side of a jump are at least, as a share of the smaller. */
-export const JUMP_CHANGE = 0.3;
+const JUMP_CHANGE = 0.3;
 /** Each side's middle half within this factor of each other, so each side is a steady run. */
 const JUMP_SPREAD = 1.25;
 /** At most this many cuts are weighed to find a jump, which is then placed exactly. */

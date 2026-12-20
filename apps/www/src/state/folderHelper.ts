@@ -7,7 +7,7 @@ type HelperReleaseManifest = {
   };
 };
 
-export type FolderHelperStatus = 'unknown' | 'likely-installed' | 'needs-install' | 'not-windows';
+type FolderHelperStatus = 'unknown' | 'likely-installed' | 'needs-install' | 'not-windows';
 
 const PROTOCOL_NAME = 'shop-folder';
 const STATUS_STORAGE_KEY = 'shop-folder-helper-status';

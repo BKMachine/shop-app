@@ -1,7 +1,7 @@
 import '../department/department_model.js';
 import Machine, { type MachineDoc } from './machine_model.js';
 
-export interface MachineFields {
+interface MachineFields {
   name: string;
   displayName: string;
   serialNumber: string;

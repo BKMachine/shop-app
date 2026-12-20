@@ -2,7 +2,7 @@ import baseOnScan, { type ScanOptions as BaseScanOptions, type OnScan } from 'on
 
 type FocusTarget = Element | string;
 
-export type ScanOptions = Omit<BaseScanOptions, 'ignoreIfFocusOn'> & {
+type ScanOptions = Omit<BaseScanOptions, 'ignoreIfFocusOn'> & {
   ignoreIfFocusOn?: FocusTarget | FocusTarget[];
 };
 

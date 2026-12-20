@@ -16,7 +16,7 @@ const LOCATION_LABEL = {
   height: 1.0 * POINTS_PER_INCH,
 };
 
-export interface LocationTextLayout {
+interface LocationTextLayout {
   x: number;
   y: number;
   width: number;
@@ -24,7 +24,7 @@ export interface LocationTextLayout {
   fontSize: number;
 }
 
-export interface LocationQrLayout {
+interface LocationQrLayout {
   x: number;
   y: number;
   width: number;
@@ -36,7 +36,7 @@ export interface LocationLabelLayout {
   qr: LocationQrLayout;
 }
 
-export const DEFAULT_LOCATION_LABEL_LAYOUT: LocationLabelLayout = {
+const DEFAULT_LOCATION_LABEL_LAYOUT: LocationLabelLayout = {
   text: {
     x: 0.105,
     y: 0.09270832,
@@ -56,17 +56,6 @@ const LOCATION_SLOT = {
   width: 0.5 * POINTS_PER_INCH,
   height: LOCATION_LABEL.height,
 };
-
-function cloneLocationLabelLayout(layout: LocationLabelLayout): LocationLabelLayout {
-  return {
-    text: { ...layout.text },
-    qr: { ...layout.qr },
-  };
-}
-
-export function getDefaultLocationLabelLayout() {
-  return cloneLocationLabelLayout(DEFAULT_LOCATION_LABEL_LAYOUT);
-}
 
 function getLocationTextPlacement(font: PDFFont, position: string, layout: LocationLabelLayout) {
   const textWidth = inches(layout.text.width);

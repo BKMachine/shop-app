@@ -99,10 +99,7 @@ function opMinutes(op: { time?: number; noCycleTime?: boolean }): number {
  * The routing op a task is for, found by its number, or by its name if the routing has been
  * renumbered since. A task for the whole job has none.
  */
-export function taskOp(
-  task: Pick<JobTaskDoc, 'op' | 'operation'>,
-  part: PartDoc,
-): PartRoutingDoc | null {
+function taskOp(task: Pick<JobTaskDoc, 'op' | 'operation'>, part: PartDoc): PartRoutingDoc | null {
   if (task.op == null) return null;
   const routing = part.routing ?? [];
   return (
@@ -113,10 +110,7 @@ export function taskOp(
 }
 
 /** The minutes of the op a task is for. A task for the whole job is the part's whole routing. */
-export function taskMinutes(
-  task: Pick<JobTaskDoc, 'op' | 'operation'>,
-  part: PartDoc,
-): number | null {
+function taskMinutes(task: Pick<JobTaskDoc, 'op' | 'operation'>, part: PartDoc): number | null {
   if (task.op == null) {
     const total = (part.routing ?? []).reduce((sum, op) => sum + opMinutes(op), 0);
     return total || null;
@@ -126,7 +120,7 @@ export function taskMinutes(
 }
 
 /** Parts each count stands for on a task, from its setup; 1 when unset. */
-export function taskPartsPerCount(task: Pick<JobTaskDoc, 'partsPerCount'>): number {
+function taskPartsPerCount(task: Pick<JobTaskDoc, 'partsPerCount'>): number {
   const parts = Math.floor(Number(task.partsPerCount));
   return Number.isFinite(parts) && parts >= 1 ? parts : 1;
 }
