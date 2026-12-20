@@ -1,6 +1,6 @@
-import { Router } from 'express';
 import SMTPService from '../../services/smtp_service.js';
 import { SERVER_VERSION } from '../../version.js';
+import { createRouter, sendStatus } from '../context.js';
 import AuditRoutes from './routes/audits.js';
 import CustomerRoutes from './routes/customers.js';
 import DepartmentRoutes from './routes/departments.js';
@@ -29,76 +29,60 @@ import ToolCategoryRoutes from './routes/tool_categories.js';
 import ToolRoutes from './routes/tools.js';
 import VendorRoutes from './routes/vendors.js';
 
-const router: Router = Router();
+const router = createRouter();
 
-router.get('/', (_req, res, _next) => {
-  res.status(200).json({ message: 'Welcome to the API' });
-});
+router.get('/', (c) => c.json({ message: 'Welcome to the API' }));
 
 // Pages now get the version over the websocket; this stays for pages loaded before that.
-router.get('/version', (_req, res, next) => {
-  try {
-    res.status(200).send(SERVER_VERSION);
-  } catch (e) {
-    next(e);
-  }
+router.get('/version', (c) => c.html(SERVER_VERSION));
+
+router.route('/', CustomerRoutes);
+router.route('/', DepartmentRoutes);
+router.route('/', SupplierRoutes);
+router.route('/', VendorRoutes);
+router.route('/', ToolCategoryRoutes);
+router.route('/', ToolRoutes);
+router.route('/', AuditRoutes);
+router.route('/', PrintRoutes);
+router.route('/', PrinterRoutes);
+router.route('/', PartRoutes);
+router.route('/', PartNoteRoutes);
+router.route('/', JobRoutes);
+router.route('/', MachineRoutes);
+router.route('/', MaterialRoutes);
+router.route('/', ReviewRoutes);
+router.route('/', MiscSettingsRoutes);
+router.route('/', ShipmentRoutes);
+router.route('/', ShipperRoutes);
+router.route('/', DeviceRoutes);
+router.route('/', DownloadRoutes);
+router.route('/', ReportRoutes);
+router.route('/', ScheduleRoutes);
+router.route('/', PresencePlacementRoutes);
+router.route('/', PresencePeopleRoutes);
+router.route('/', PresenceDeviceRoutes);
+
+router.route('/documents', DocumentRoutes);
+router.route('/images', ImageRoutes);
+
+router.get('/mail/reorders', async (c) => {
+  await SMTPService.reorders();
+  return sendStatus(c, 204);
 });
 
-router.use(CustomerRoutes);
-router.use(DepartmentRoutes);
-router.use(SupplierRoutes);
-router.use(VendorRoutes);
-router.use(ToolCategoryRoutes);
-router.use(ToolRoutes);
-router.use(AuditRoutes);
-router.use(PrintRoutes);
-router.use(PrinterRoutes);
-router.use(PartRoutes);
-router.use(PartNoteRoutes);
-router.use(JobRoutes);
-router.use(MachineRoutes);
-router.use(MaterialRoutes);
-router.use(ReviewRoutes);
-router.use(MiscSettingsRoutes);
-router.use(ShipmentRoutes);
-router.use(ShipperRoutes);
-router.use(DeviceRoutes);
-router.use(DownloadRoutes);
-router.use(ReportRoutes);
-router.use(ScheduleRoutes);
-router.use(PresencePlacementRoutes);
-router.use(PresencePeopleRoutes);
-router.use(PresenceDeviceRoutes);
-
-router.use('/documents', DocumentRoutes);
-router.use('/images', ImageRoutes);
-
-router.get('/mail/reorders', async (_req, res, next) => {
-  try {
-    await SMTPService.reorders();
-    res.sendStatus(204);
-  } catch (e) {
-    next(e);
+router.get('/mail/job-reports/:period', async (c) => {
+  const period = c.req.param('period');
+  if (period !== 'daily' && period !== 'weekly') {
+    return c.json({ message: 'Invalid job report period.' }, 400);
   }
-});
 
-router.get('/mail/job-reports/:period', async (req, res, next) => {
-  try {
-    const period = String(req.params.period ?? '');
-    if (period !== 'daily' && period !== 'weekly') {
-      return res.status(400).json({ message: 'Invalid job report period.' });
-    }
-
-    const reportDate = typeof req.query.date === 'string' ? req.query.date : undefined;
-    if (reportDate && !/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) {
-      return res.status(400).json({ message: 'Invalid report date.' });
-    }
-
-    await SMTPService.jobReport(period, reportDate);
-    res.sendStatus(204);
-  } catch (e) {
-    next(e);
+  const reportDate = c.req.query('date');
+  if (reportDate && !/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) {
+    return c.json({ message: 'Invalid report date.' }, 400);
   }
+
+  await SMTPService.jobReport(period, reportDate);
+  return sendStatus(c, 204);
 });
 
 export default router;

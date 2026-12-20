@@ -1,7 +1,6 @@
-import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
-import { McpServer } from '@modelcontextprotocol/server';
-import { Router } from 'express';
-import { narrowKnownDevice, requireKnownDevice } from '../middleware/knownDevices.js';
+import { McpServer, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server';
+import { createRouter } from '../context.js';
+import { requireKnownDevice } from '../middleware/knownDevices.js';
 import registerJobTools from './jobs.js';
 import registerMaterialTools from './materials.js';
 import registerPartTools from './parts.js';
@@ -9,7 +8,7 @@ import registerScheduleTools from './schedule.js';
 import registerStockTools from './stock.js';
 import registerToolingTools from './tooling.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 // Sent to the client when it connects, as guidance for the model using the tools.
 const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool, stock history, job and schedule tools are read-only.
@@ -72,30 +71,66 @@ function createServer(deviceId: string): McpServer {
   return server;
 }
 
+/**
+ * Calls `close` once the response's body has been sent, or the client went away, as Express's
+ * response 'close' event did. The body may be an event stream that stays open for a while.
+ */
+function closeWhenSent(response: Response, close: () => void): Response {
+  if (!response.body) {
+    close();
+    return response;
+  }
+
+  const reader = response.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        controller.error(error);
+        close();
+      }
+    },
+    cancel(reason) {
+      close();
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, response);
+}
+
 // Stateless: every request gets its own server and transport, so tool calls are audited as the
 // device that authenticated that request.
-router.post('/', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
+router.post('/', requireKnownDevice, async (c) => {
+  const server = createServer(c.get('deviceId'));
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const close = () => {
+    void transport.close();
+    void server.close();
+  };
 
   try {
-    const server = createServer(req.deviceId);
-    const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    res.on('close', () => {
-      void transport.close();
-      void server.close();
-    });
     await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  } catch (e) {
-    next(e);
+    const response = await transport.handleRequest(c.req.raw);
+    return closeWhenSent(response, close);
+  } catch (error) {
+    close();
+    throw error;
   }
 });
 
-router.all('/', (_req, res) => {
-  res
-    .status(405)
-    .set('Allow', 'POST')
-    .json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null });
-});
+router.all('/', (c) =>
+  c.json(
+    { jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null },
+    405,
+    { Allow: 'POST' },
+  ),
+);
 
 export default router;

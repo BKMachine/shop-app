@@ -1,31 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import ImageService from '../../../database/lib/image/image_service.js';
 import Shipments from '../../../database/lib/shipment/shipment_service.js';
 import { imageDir } from '../../../directories.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { normalizeQueryValue } from '../../../utilities/normalizeQueryValue.js';
-import {
-  narrowKnownDevice,
-  requireAdmin,
-  requireKnownDevice,
-} from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const ShipmentFieldsSchema = z.strictObject({
   shippedAt: z.coerce.date(),
   customer: mongoObjectId.nullish(),
   shipper: mongoObjectId.nullish(),
-  orderNumber: z.string().optional(),
-  trackingNumber: z.string().optional(),
-  carrier: z.string().optional(),
-  notes: z.string().optional(),
+  orderNumber: z.string().trim().optional(),
+  trackingNumber: z.string().trim().optional(),
+  carrier: z.string().trim().optional(),
+  notes: z.string().trim().optional(),
   imageIds: z.array(mongoObjectId).optional(),
 });
 
@@ -45,86 +41,70 @@ function deleteImageFileIfPresent(relPath: string) {
   if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
 }
 
-router.get('/shipments', async (req, res, next) => {
-  try {
-    const data = await Shipments.list({
-      from: normalizeQueryValue(req.query.from),
-      to: normalizeQueryValue(req.query.to),
-      customer: normalizeQueryValue(req.query.customer),
-      search: normalizeQueryValue(req.query.search),
-      limit: Number(normalizeQueryValue(req.query.limit)),
-      offset: Number(normalizeQueryValue(req.query.offset)),
-    });
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/shipments', async (c) => {
+  const data = await Shipments.list({
+    from: c.req.query('from'),
+    to: c.req.query('to'),
+    customer: c.req.query('customer'),
+    search: c.req.query('search'),
+    limit: Number(c.req.query('limit')),
+    offset: Number(c.req.query('offset')),
+  });
+  return c.json(data);
 });
 
-router.get('/shipments/:id', async (req, res, next) => {
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid shipment id'));
+router.get('/shipments/:id', async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid shipment id');
 
-  try {
-    const shipment = await Shipments.findById(id);
-    if (!shipment) return next(new HttpError(404, 'Shipment not found.'));
-    res.status(200).json(shipment);
-  } catch (e) {
-    next(e);
-  }
+  const shipment = await Shipments.findById(id);
+  if (!shipment) throw new HttpError(404, 'Shipment not found.');
+  return c.json(shipment);
 });
 
-router.post('/shipments', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateShipmentRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid shipment data provided:', error.message);
-    return next(new HttpError(400, 'Invalid shipment data.'));
+router.post(
+  '/shipments',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateShipmentRequest,
+    invalid('Invalid shipment data.', 'Invalid shipment data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const shipment = await Shipments.create(data.shipment, c.get('deviceId'));
+    return c.json(shipment);
+  },
+);
+
+router.put(
+  '/shipments',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateShipmentRequest,
+    invalid('Invalid shipment data.', 'Invalid shipment data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const shipment = await Shipments.update(data.shipment, c.get('deviceId'));
+    return c.json(shipment);
+  },
+);
+
+router.delete('/shipments/:id', requireKnownDevice, requireAdmin, async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid shipment id');
+
+  const attachedImages = await ImageService.listByEntity('shipment', id);
+  for (const image of attachedImages) {
+    deleteImageFileIfPresent(image.relPath);
+    await ImageService.remove(image._id.toString(), c.get('deviceId'));
   }
 
-  try {
-    const shipment = await Shipments.create(data.shipment, req.deviceId);
-    res.status(200).json(shipment);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.put('/shipments', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateShipmentRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid shipment data provided:', error.message);
-    return next(new HttpError(400, 'Invalid shipment data.'));
-  }
-
-  try {
-    const shipment = await Shipments.update(data.shipment, req.deviceId);
-    res.status(200).json(shipment);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.delete('/shipments/:id', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid shipment id'));
-
-  try {
-    const attachedImages = await ImageService.listByEntity('shipment', id);
-    for (const image of attachedImages) {
-      deleteImageFileIfPresent(image.relPath);
-      await ImageService.remove(image._id.toString(), req.deviceId);
-    }
-
-    const removed = await Shipments.remove(id, req.deviceId);
-    if (!removed) return next(new HttpError(404, 'Shipment not found.'));
-    res.status(200).json({ success: true, id });
-  } catch (e) {
-    next(e);
-  }
+  const removed = await Shipments.remove(id, c.get('deviceId'));
+  if (!removed) throw new HttpError(404, 'Shipment not found.');
+  return c.json({ success: true, id });
 });
 
 export default router;

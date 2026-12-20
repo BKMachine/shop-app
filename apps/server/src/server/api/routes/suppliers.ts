@@ -1,17 +1,17 @@
-import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
+import { zValidator } from '@hono/zod-validator';
 import * as z from 'zod';
 import Suppliers from '../../../database/lib/supplier/supplier_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const SupplierFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(20),
-  homepage: z.httpUrl().optional(),
-  logo: z.string().optional(),
+  homepage: z.string().trim().pipe(z.httpUrl()).optional(),
+  logo: z.string().trim().optional(),
 });
 
 const CreateSupplierRequest = z.strictObject({
@@ -25,45 +25,39 @@ const UpdateSupplierRequest = z.strictObject({
   }),
 });
 
-router.get('/suppliers', async (_req, res, next) => {
-  try {
-    const data = await Suppliers.list();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/suppliers', async (c) => {
+  const data = await Suppliers.list();
+  return c.json(data);
 });
 
-router.post('/suppliers', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateSupplierRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid supplier data provided:', error.message);
-    return next(new HttpError(400, 'Invalid supplier data provided.'));
-  }
+router.post(
+  '/suppliers',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateSupplierRequest,
+    invalid('Invalid supplier data provided.', 'Invalid supplier data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Suppliers.create(data.supplier, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
-  try {
-    const doc = await Suppliers.create(data.supplier, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.put('/suppliers', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateSupplierRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid supplier data provided:', error.message);
-    return next(new HttpError(400, 'Invalid supplier data provided.'));
-  }
-
-  try {
-    const doc = await Suppliers.update(data.supplier, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
+router.put(
+  '/suppliers',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateSupplierRequest,
+    invalid('Invalid supplier data provided.', 'Invalid supplier data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Suppliers.update(data.supplier, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
 export default router;

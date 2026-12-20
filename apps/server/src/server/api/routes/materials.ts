@@ -1,20 +1,24 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import { materialPieceForms } from '@repo/utilities/materials';
-import { Router } from 'express';
-import multer from 'multer';
 import * as z from 'zod';
 import Materials from '../../../database/lib/material/material_service.js';
-import logger from '../../../logger.js';
 import { buildHighlightedPdf } from '../../../services/pdfs/pdf_highlight_service.js';
 import pdfParserService from '../../../services/pdfs/pdf_parser_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { MB, singleFile } from '../../middleware/upload.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
-const upload = multer({ storage: multer.memoryStorage() });
+const router = createRouter();
+const uploadPdf = singleFile('pdf', {
+  maxFileBytes: 50 * MB,
+  tooLargeMessage: 'PDF upload too large',
+});
 
 const MaterialFieldsSchema = z.strictObject({
-  description: z.string(),
+  description: z.string().trim(),
   kind: z.enum(['stock', 'piece']),
   type: z.enum(['Round', 'Flat']).nullable(),
   form: z.enum(materialPieceForms).nullable(),
@@ -25,7 +29,7 @@ const MaterialFieldsSchema = z.strictObject({
   diameter: z.number().nullable(),
   wallThickness: z.number().nullable(),
   length: z.number().nullable(),
-  materialType: z.string(),
+  materialType: z.string().trim(),
   supplier: mongoObjectId.nullable(),
   costPerFoot: z.number().nullable(),
   costPerPiece: z.number().nullable(),
@@ -60,85 +64,74 @@ const MaterialApplyUpdateRequest = z.strictObject({
   ),
 });
 
-router.get('/materials', async (_req, res, next) => {
-  try {
-    const data = await Materials.list();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/materials', async (c) => {
+  const data = await Materials.list();
+  return c.json(data);
 });
 
-router.post('/materials', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateMaterialRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid material data provided:', error.message);
-    return next(new HttpError(400, 'Invalid material data.'));
-  }
+router.post(
+  '/materials',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateMaterialRequest,
+    invalid('Invalid material data.', 'Invalid material data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Materials.create(data.material, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
-  try {
-    const doc = await Materials.create(data.material, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
+router.put(
+  '/materials',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateMaterialRequest,
+    invalid('Invalid material data.', 'Invalid material data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const response = await Materials.update(data.material, c.get('deviceId'));
+    if (!response) throw new HttpError(404, 'Material not found.');
+    return c.json(response);
+  },
+);
+
+router.post('/materials/parse-pdf', uploadPdf, async (c) => {
+  const { file } = c.get('upload');
+  if (!file) throw new HttpError(400, 'No PDF file uploaded.');
+  if (file.mimetype !== 'application/pdf') throw new HttpError(400, 'Uploaded file must be a PDF.');
+
+  const { parsedResults, previewResults } = await pdfParserService(file.buffer);
+  const highlightedPdfBuffer = await buildHighlightedPdf(file.buffer, parsedResults);
+  const response: ParsePdfResponse = {
+    previews: previewResults,
+    highlightedPdf: highlightedPdfBuffer ? highlightedPdfBuffer.toString('base64') : null,
+  };
+  return c.json(response);
 });
 
-router.put('/materials', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateMaterialRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid material data provided:', error.message);
-    return next(new HttpError(400, 'Invalid material data.'));
-  }
-
-  try {
-    const response = await Materials.update(data.material, req.deviceId);
-    if (!response) return next(new HttpError(404, 'Material not found.'));
-    res.status(200).json(response);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.post('/materials/parse-pdf', upload.single('pdf'), async (req, res, next) => {
-  if (!req.file) return next(new HttpError(400, 'No PDF file uploaded.'));
-  if (req.file.mimetype !== 'application/pdf')
-    return next(new HttpError(400, 'Uploaded file must be a PDF.'));
-
-  try {
-    const { parsedResults, previewResults } = await pdfParserService(req.file.buffer);
-    const highlightedPdfBuffer = await buildHighlightedPdf(req.file.buffer, parsedResults);
-    const response: ParsePdfResponse = {
-      previews: previewResults,
-      highlightedPdf: highlightedPdfBuffer ? highlightedPdfBuffer.toString('base64') : null,
-    };
-    res.status(200).json(response);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.post('/materials/parse-pdf/apply', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = MaterialApplyUpdateRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid updates data provided:', error.message);
-    return next(new HttpError(400, 'Invalid updates data.'));
-  }
-
-  try {
+router.post(
+  '/materials/parse-pdf/apply',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    MaterialApplyUpdateRequest,
+    invalid('Invalid updates data.', 'Invalid updates data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     const updated = await Promise.all(
       data.updates.map(async ({ materialId, costPerFoot }) => {
-        return await Materials.updateCostPerFoot(materialId, costPerFoot, req.deviceId);
+        return await Materials.updateCostPerFoot(materialId, costPerFoot, c.get('deviceId'));
       }),
     );
 
-    res.status(200).json(updated.filter(Boolean));
-  } catch (e) {
-    next(e);
-  }
-});
+    return c.json(updated.filter(Boolean));
+  },
+);
 
 export default router;

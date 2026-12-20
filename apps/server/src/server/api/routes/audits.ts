@@ -1,22 +1,51 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import { DateTime } from 'luxon';
 import { Types } from 'mongoose';
+import * as z from 'zod';
 import Audit from '../../../database/lib/audit/audit_service.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
-router.post('/audits/tools', async (req, res, next) => {
-  const { from, to }: { from?: string; to?: string } = req.body;
-  if (!from || !to) return next(new HttpError(400, 'from and to are required.'));
-  try {
-    const audits = await Audit.getAllToolAudits(from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
+const required = z.string().trim().min(1);
+const DateRange = z.object({ from: required, to: required });
+const RecordDateRange = DateRange.extend({ id: required });
+const RecordId = z.object({
+  id: z
+    .string()
+    .trim()
+    .refine((id) => Types.ObjectId.isValid(id)),
+});
+const ActivityFeedRequest = z.object({
+  every: z.boolean().optional(),
+  kind: z.string().trim().optional(),
+  deviceId: z.string().trim().optional(),
+  search: z.string().trim().optional(),
+  limit: z.number().optional(),
+  offset: z.number().optional(),
+});
+
+const dateRange = zValidator('json', DateRange, invalid('from and to are required.'));
+const recordDateRange = zValidator(
+  'json',
+  RecordDateRange,
+  invalid('id, from, and to are required.'),
+);
+const ACTIVITY_KINDS: readonly string[] = [
+  'tools',
+  'parts',
+  'jobs',
+  'schedule',
+] satisfies ActivityKind[];
+
+router.post('/audits/tools', dateRange, async (c) => {
+  const { from, to } = c.req.valid('json');
+  const audits = await Audit.getAllToolAudits(from, to);
+  return c.json(audits);
 });
 
 // Tool stock taken out and put back by shop day, for the Tooling report. from and to are shop days
@@ -25,126 +54,94 @@ const SHOP_TIME_ZONE = 'America/Denver';
 // A stock change this large is a data-entry mistake, such as a barcode scanned into the field.
 const TOOL_USE_MAX_CHANGE = 10_000;
 
-router.get('/audits/tools/use', async (req, res, next) => {
-  const day = (value: unknown) =>
-    typeof value === 'string' ? DateTime.fromISO(value, { zone: SHOP_TIME_ZONE }) : null;
-  const from = day(req.query.from);
-  const to = day(req.query.to);
+router.get('/audits/tools/use', async (c) => {
+  const day = (value: string | undefined) =>
+    value === undefined ? null : DateTime.fromISO(value, { zone: SHOP_TIME_ZONE });
+  const from = day(c.req.query('from'));
+  const to = day(c.req.query('to'));
   if (!from?.isValid || !to?.isValid || from > to)
-    return next(new HttpError(400, 'from and to must be dates, from no later than to.'));
+    throw new HttpError(400, 'from and to must be dates, from no later than to.');
 
-  try {
-    const rows = await Audit.getToolUseByDay({
-      from: from.startOf('day').toJSDate(),
-      to: to.endOf('day').toJSDate(),
-      timeZone: SHOP_TIME_ZONE,
-      maxChange: TOOL_USE_MAX_CHANGE,
-    });
-    res.status(200).json(rows);
-  } catch (e) {
-    next(e);
-  }
+  const rows = await Audit.getToolUseByDay({
+    from: from.startOf('day').toJSDate(),
+    to: to.endOf('day').toJSDate(),
+    timeZone: SHOP_TIME_ZONE,
+    maxChange: TOOL_USE_MAX_CHANGE,
+  });
+  return c.json(rows);
 });
 
-router.post('/audits/tools/stock', async (req, res, next) => {
-  const { id, from, to }: { id?: string; from?: string; to?: string } = req.body;
-  if (!id || !from || !to) return next(new HttpError(400, 'id, from, and to are required.'));
-
-  try {
-    const audits = await Audit.getToolAudits(id, from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
+router.post('/audits/tools/stock', recordDateRange, async (c) => {
+  const { id, from, to } = c.req.valid('json');
+  const audits = await Audit.getToolAudits(id, from, to);
+  return c.json(audits);
 });
 
-router.post('/audits/tools/cost-range', async (req, res, next) => {
-  const { id }: { id?: string } = req.body;
-  if (!id || !Types.ObjectId.isValid(id))
-    return next(new HttpError(400, 'A valid id is required.'));
+router.post(
+  '/audits/tools/cost-range',
+  zValidator('json', RecordId, invalid('A valid id is required.')),
+  async (c) => {
+    const { id } = c.req.valid('json');
 
-  try {
     const range = await Audit.getToolCostRange(id);
-    res.status(200).json(range);
-  } catch (e) {
-    next(e);
-  }
+    return c.json(range);
+  },
+);
+
+router.post('/audits/parts', dateRange, async (c) => {
+  const { from, to } = c.req.valid('json');
+  const audits = await Audit.getAllPartAudits(from, to);
+  return c.json(audits);
 });
 
-router.post('/audits/parts', async (req, res, next) => {
-  const { from, to }: { from?: string; to?: string } = req.body;
-  if (!from || !to) return next(new HttpError(400, 'from and to are required.'));
-
-  try {
-    const audits = await Audit.getAllPartAudits(from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
+router.post('/audits/jobs', dateRange, async (c) => {
+  const { from, to } = c.req.valid('json');
+  const audits = await Audit.getAllJobAudits(from, to);
+  return c.json(audits);
 });
 
-router.post('/audits/jobs', async (req, res, next) => {
-  const { from, to }: { from?: string; to?: string } = req.body;
-  if (!from || !to) return next(new HttpError(400, 'from and to are required.'));
-
-  try {
-    const audits = await Audit.getAllJobAudits(from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
+router.post('/audits/parts/stock', recordDateRange, async (c) => {
+  const { id, from, to } = c.req.valid('json');
+  const audits = await Audit.getPartAudits(id, from, to);
+  return c.json(audits);
 });
 
-router.post('/audits/parts/stock', async (req, res, next) => {
-  const { id, from, to }: { id?: string; from?: string; to?: string } = req.body;
-  if (!id || !from || !to) return next(new HttpError(400, 'id, from, and to are required.'));
-
-  try {
-    const audits = await Audit.getPartAudits(id, from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.post('/audits/materials/cost', async (req, res, next) => {
-  const { id, from, to }: { id?: string; from?: string; to?: string } = req.body;
-  if (!id || !from || !to) return next(new HttpError(400, 'id, from, and to are required.'));
-
-  try {
-    const audits = await Audit.getMaterialAudits(id, from, to);
-    res.status(200).json(audits);
-  } catch (e) {
-    next(e);
-  }
+router.post('/audits/materials/cost', recordDateRange, async (c) => {
+  const { id, from, to } = c.req.valid('json');
+  const audits = await Audit.getMaterialAudits(id, from, to);
+  return c.json(audits);
 });
 
 // The Activity feed. Every device sees the shop's activity; only an admin may ask for every change.
-router.post('/audits/feed', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { every, kind, deviceId, search, limit, offset }: ActivityFeedQuery = req.body ?? {};
-  if (every && !req.device.isAdmin) {
-    return next(new HttpError(403, 'Forbidden: only an admin can see every change.'));
-  }
-  if (kind && !['tools', 'parts', 'jobs', 'schedule'].includes(kind)) {
-    return next(new HttpError(400, 'Unknown kind.'));
-  }
+// The admin check comes before the kind check, so kind is checked here rather than in the schema.
+router.post(
+  '/audits/feed',
+  requireKnownDevice,
+  zValidator('json', ActivityFeedRequest, invalid('Invalid activity feed query.')),
+  async (c) => {
+    const { every, kind, deviceId, search, limit, offset } = c.req.valid('json');
+    if (every && !c.get('device').isAdmin) {
+      throw new HttpError(403, 'Forbidden: only an admin can see every change.');
+    }
+    const feedKind = kind ? activityKind(kind) : undefined;
 
-  try {
     const safeLimit = clampLimit(limit, 20, 100);
     const safeOffset = clampOffset(offset);
     const auditPage = await Audit.getActivityFeed({
       every: Boolean(every),
-      kind,
-      deviceId: typeof deviceId === 'string' ? deviceId : undefined,
-      search: typeof search === 'string' ? search.slice(0, 100) : undefined,
+      kind: feedKind,
+      deviceId,
+      search: search?.slice(0, 100),
       limit: safeLimit,
       offset: safeOffset,
     });
-    res.status(200).json(auditPage);
-  } catch (e) {
-    next(e);
-  }
-});
+    return c.json(auditPage);
+  },
+);
+
+function activityKind(kind: string): ActivityKind {
+  if (!ACTIVITY_KINDS.includes(kind)) throw new HttpError(400, 'Unknown kind.');
+  return kind as ActivityKind;
+}
 
 export default router;

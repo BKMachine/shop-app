@@ -1,157 +1,109 @@
 import { HttpError } from '@repo/utilities/errors';
-import type { NextFunction, Request, Response } from 'express';
-import type { HydratedDocument } from 'mongoose';
+import type { Context, MiddlewareHandler } from 'hono';
 import DeviceService from '../../database/lib/device/device_service.js';
-import { normalizeIp } from '../../utilities/ip.js';
+import { type AppEnv, getClientIp, type KnownDeviceVariables } from '../context.js';
+
+export { getClientIp };
 
 const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 /** What a device still waiting for approval may do: read, not change. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-type DeviceDoc = HydratedDocument<DeviceFields>;
+/**
+ * Validates the `X-Device-Id` header, loads the corresponding device, and sets `device`,
+ * `deviceId` and `deviceContext` on the context for the handlers after it. Routes that run it get
+ * those typed as present.
+ *
+ * On failure it answers for missing, unknown, blocked, or unapproved devices itself.
+ */
+export const requireKnownDevice: MiddlewareHandler<{ Variables: KnownDeviceVariables }> = async (
+  c,
+  next,
+) => {
+  const rawDeviceId = c.req.header('x-device-id')?.trim();
 
-type KnownDeviceContext = NonNullable<Express.Request['deviceContext']>;
+  if (!rawDeviceId) {
+    return c.json({ error: 'missing_device_id', message: 'Missing X-Device-Id header.' }, 400);
+  }
 
-type KnownDeviceFields = {
-  device: DeviceDoc;
-  deviceId: string;
-  deviceContext: KnownDeviceContext;
+  const clientIp = getClientIp(c);
+  const userAgent = c.req.header('user-agent') ?? null;
+
+  const device = await DeviceService.findDeviceById(rawDeviceId);
+
+  if (!device) {
+    return c.json(
+      { error: 'device_not_registered', message: 'This device is not registered.' },
+      403,
+    );
+  }
+
+  if (device.blocked) {
+    return c.json({ error: 'device_blocked', message: 'This device is blocked.' }, 403);
+  }
+
+  // A device waiting for approval can look but not change anything.
+  if (!device.approved && !READ_METHODS.has(c.req.method)) {
+    return c.json({ error: 'device_not_approved', message: 'This device is not approved.' }, 403);
+  }
+
+  c.set('device', device);
+  c.set('deviceId', device._id.toString());
+  c.set('deviceContext', { deviceId: rawDeviceId, clientIp, userAgent });
+
+  const now = Date.now();
+  const lastSeenTime = device.lastSeenAt?.getTime() ?? 0;
+
+  const shouldUpdateLastSeen = now - lastSeenTime >= LAST_SEEN_UPDATE_INTERVAL_MS;
+  const shouldUpdateIp = (clientIp ?? null) !== (device.lastIp ?? null);
+  const shouldUpdateUserAgent = (userAgent ?? null) !== (device.lastUserAgent ?? null);
+
+  if (shouldUpdateLastSeen || shouldUpdateIp || shouldUpdateUserAgent) {
+    const update: Record<string, unknown> = {};
+    if (shouldUpdateLastSeen) update.lastSeenAt = new Date(now);
+    if (shouldUpdateIp) update.lastIp = clientIp;
+    if (shouldUpdateUserAgent) update.lastUserAgent = userAgent;
+    DeviceService.updateDevice(device.deviceId, update);
+  }
+
+  await next();
 };
 
-export type KnownDeviceRequest = Request & KnownDeviceFields;
-
 /**
- * Validates the `X-Device-Id` header, loads the corresponding device, and
- * attaches authenticated device context to the Express request.
+ * The known device of a request that went through `requireKnownDevice` by a path-wide `use()`,
+ * where the route's own types don't know it ran.
  *
- * On success this populates `req.device`, `req.deviceId`, and
- * `req.deviceContext` before calling `next()`. On failure it sends the
- * appropriate client-facing response for missing, unknown, blocked, or
- * unapproved devices.
+ * This is an internal invariant check, not a client auth response path: if the device is
+ * missing, the middleware chain is misconfigured, so it throws a 500.
  */
-export async function requireKnownDevice(req: Request, res: Response, next: NextFunction) {
-  try {
-    const rawDeviceId = req.header('x-device-id')?.trim();
-
-    if (!rawDeviceId) {
-      return res.status(400).json({
-        error: 'missing_device_id',
-        message: 'Missing X-Device-Id header.',
-      });
-    }
-
-    const clientIp = getClientIp(req);
-    const userAgent =
-      typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
-
-    const device = await DeviceService.findDeviceById(rawDeviceId);
-
-    if (!device) {
-      return res.status(403).json({
-        error: 'device_not_registered',
-        message: 'This device is not registered.',
-      });
-    }
-
-    if (device.blocked) {
-      return res.status(403).json({
-        error: 'device_blocked',
-        message: 'This device is blocked.',
-      });
-    }
-
-    // A device waiting for approval can look but not change anything.
-    if (!device.approved && !READ_METHODS.has(req.method)) {
-      return res.status(403).json({
-        error: 'device_not_approved',
-        message: 'This device is not approved.',
-      });
-    }
-
-    req.device = device;
-    req.deviceId = device._id.toString();
-    req.deviceContext = {
-      deviceId: rawDeviceId,
-      clientIp,
-      userAgent,
-    };
-
-    const now = Date.now();
-    const lastSeenTime = device.lastSeenAt?.getTime() ?? 0;
-
-    const shouldUpdateLastSeen = now - lastSeenTime >= LAST_SEEN_UPDATE_INTERVAL_MS;
-
-    const shouldUpdateIp = (clientIp ?? null) !== (device.lastIp ?? null);
-    const shouldUpdateUserAgent = (userAgent ?? null) !== (device.lastUserAgent ?? null);
-
-    if (shouldUpdateLastSeen || shouldUpdateIp || shouldUpdateUserAgent) {
-      const update: Record<string, unknown> = {};
-
-      if (shouldUpdateLastSeen) {
-        update.lastSeenAt = new Date(now);
-      }
-
-      if (shouldUpdateIp) {
-        update.lastIp = clientIp;
-      }
-
-      if (shouldUpdateUserAgent) {
-        update.lastUserAgent = userAgent;
-      }
-
-      DeviceService.updateDevice(device.deviceId, update);
-    }
-
-    next();
-  } catch (error) {
-    next(error);
-  }
-}
-
-/**
- * Narrows a request to the authenticated known-device shape after
- * `requireKnownDevice` has already run.
- *
- * This is an internal invariant check, not a client auth response path. If the
- * expected device context is missing, it throws a 500 `HttpError` because the
- * route or middleware chain is misconfigured.
- *
- * Must be called inline at the top of each handler (not registered as
- * middleware) — TypeScript's `asserts` narrowing only applies within the
- * calling function's own control flow, so it can't narrow `req` for a
- * separately-registered downstream handler.
- */
-export function narrowKnownDevice<T extends Request>(req: T): asserts req is T & KnownDeviceFields {
-  if (!req.device || !req.deviceId || !req.deviceContext) {
+export function knownDevice(c: Context<AppEnv>): KnownDeviceVariables {
+  const device = c.get('device');
+  const deviceId = c.get('deviceId');
+  const deviceContext = c.get('deviceContext');
+  if (!device || !deviceId || !deviceContext) {
     throw new HttpError(500, 'Known device context was expected but is missing.');
   }
+  return { device, deviceId, deviceContext };
 }
 
-/**
- * Requires the known device to be an admin device, sending a 403 response
- * otherwise. Must run after `requireKnownDevice` in the middleware chain.
- */
-export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
-  if (!req.device?.isAdmin) {
-    return next(new HttpError(403, 'Forbidden: admin access required.'));
+/** Requires the known device to be an admin. Must run after `requireKnownDevice`. */
+export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!c.get('device')?.isAdmin) {
+    throw new HttpError(403, 'Forbidden: admin access required.');
   }
 
-  next();
-}
+  await next();
+};
 
 /**
- * Requires the known device to be an admin or flagged to work the review queue, sending a 403
- * response otherwise. Must run after `requireKnownDevice` in the middleware chain.
+ * Requires the known device to be an admin or flagged to work the review queue. Must run after
+ * `requireKnownDevice`.
  */
-export function requireReviewer(req: Request, _res: Response, next: NextFunction) {
-  if (!req.device?.isAdmin && !req.device?.canReview) {
-    return next(new HttpError(403, 'Forbidden: review access required.'));
+export const requireReviewer: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const device = c.get('device');
+  if (!device?.isAdmin && !device?.canReview) {
+    throw new HttpError(403, 'Forbidden: review access required.');
   }
 
-  next();
-}
-
-export function getClientIp(req: Request): string | null {
-  const ip = req.ip || req.socket.remoteAddress || null;
-  return ip ? normalizeIp(ip) : null;
-}
+  await next();
+};

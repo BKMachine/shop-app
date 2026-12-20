@@ -1,5 +1,4 @@
 import client from '@prometheus-io/client';
-import type { Request, Response } from 'express';
 
 const METRIC_PREFIX = 'shop_app_server_';
 const METRIC_LABELS = ['method', 'route', 'status'] as const;
@@ -65,12 +64,18 @@ type RequestMetricLabels = {
   status: string;
 };
 
-export function getNormalizedRequestPath(req: Pick<Request, 'baseUrl' | 'path'>) {
-  return `${req.baseUrl || ''}${req.path || ''}` || '/';
-}
+/** What a request's metrics are labelled by, read once it has been answered. */
+export type RequestMetricInput = {
+  method: string;
+  /** The request's path, such as /api/parts/507f1f77bcf86cd799439011. */
+  path: string;
+  /** The pattern of the route that answered it, such as /api/parts/:id, if a route did. */
+  routePath?: string;
+  status: number;
+};
 
-export function shouldTrackRequest(req: Pick<Request, 'baseUrl' | 'path'>) {
-  const normalizedPath = getNormalizedRequestPath(req);
+export function shouldTrackRequest(path: string) {
+  const normalizedPath = path || '/';
 
   if (normalizedPath === '/metrics' || normalizedPath === '/health') {
     return false;
@@ -91,54 +96,38 @@ export function shouldTrackRequest(req: Pick<Request, 'baseUrl' | 'path'>) {
   return true;
 }
 
-export function resolveMetricRoute(req: Request, res: Response) {
-  if (res.statusCode === 404) {
+/**
+ * The route label for a request: the matched route's pattern, so ids don't make a label each;
+ * static files collapsed to their folder; and anything else the web app's pages.
+ */
+export function resolveMetricRoute({ path, routePath, status }: RequestMetricInput) {
+  if (status === 404) {
     return 'unmatched';
   }
 
-  const normalizedPath = getNormalizedRequestPath(req);
-
-  const routePath = req.route?.path;
-
-  if (typeof routePath === 'string') {
-    return `${req.baseUrl || ''}${routePath}` || routePath;
-  }
-
-  if (Array.isArray(routePath)) {
-    return `${req.baseUrl || ''}${routePath[0]}`;
-  }
-
-  if (req.path === '/health') {
-    return '/health';
+  if (routePath) {
+    return routePath;
   }
 
   for (const prefix of STATIC_ASSET_ROUTE_PREFIXES) {
-    if (normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) {
       return `${prefix}/*`;
     }
   }
 
-  if (req.baseUrl) {
-    return `${req.baseUrl}${req.path === '/' ? '' : req.path}`;
-  }
-
-  if (req.path === '/' || req.path.startsWith('/assets/')) {
-    return 'frontend';
-  }
-
-  return 'unknown';
+  return 'frontend';
 }
 
-export function buildRequestMetricLabels(req: Request, res: Response): RequestMetricLabels {
+export function buildRequestMetricLabels(input: RequestMetricInput): RequestMetricLabels {
   return {
-    method: req.method,
-    route: resolveMetricRoute(req, res),
-    status: String(res.statusCode),
+    method: input.method,
+    route: resolveMetricRoute(input),
+    status: String(input.status),
   };
 }
 
-export function getRequestDeviceDisplayName(req: Request) {
-  const displayName = req.device?.displayName?.trim();
+export function getRequestDeviceDisplayName(device: { displayName?: string } | null | undefined) {
+  const displayName = device?.displayName?.trim();
 
   return displayName || null;
 }

@@ -1,25 +1,26 @@
 import { getErrorMessage, HttpError } from '@repo/utilities/errors';
-import type { ErrorRequestHandler } from 'express';
-import { MulterError } from 'multer';
+import type { ErrorHandler } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import logger from '../../logger.js';
 
-const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+/** Answers `{ error, code }`, with the message only when the error says it may be shown. */
+const errorHandler: ErrorHandler = (err, c) => {
   const errorMessage = getErrorMessage(err);
-  const stack = err instanceof Error ? err.stack : undefined;
-  logger.error(stack ? `${errorMessage}\n${stack}` : errorMessage);
+  logger.error(err.stack ? `${errorMessage}\n${err.stack}` : errorMessage);
 
   const httpError =
     err instanceof HttpError
       ? err
-      : err instanceof MulterError && err.code === 'LIMIT_FILE_SIZE'
-        ? new HttpError(413, 'Image upload too large', { cause: err, expose: true })
+      : err instanceof HTTPException
+        ? new HttpError(err.status, err.message || 'Request failed', { cause: err })
         : new HttpError(500, 'Internal server error', { cause: err });
   const message = httpError.expose ? httpError.message : 'Internal server error';
 
-  res.status(httpError.status).json({
-    error: message,
-    code: httpError.code ?? null,
-  });
+  return c.json(
+    { error: message, code: httpError.code ?? null },
+    httpError.status as ContentfulStatusCode,
+  );
 };
 
 export default errorHandler;

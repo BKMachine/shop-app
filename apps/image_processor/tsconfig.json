@@ -7,7 +7,7 @@
     "rootDir": "./src",
     "rootDirs": ["./src"],
     "sourceMap": false,
-    "types": ["@types/image-processor"]
+    "types": ["@types/image-processor", "jest", "node"]
   },
   "include": ["src"],
   "ignore": ["node_modules", "dist"]

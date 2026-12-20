@@ -1,17 +1,17 @@
-import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
+import { zValidator } from '@hono/zod-validator';
 import * as z from 'zod';
 import ToolCategorySettings from '../../../database/lib/tool_category_settings/tool_category_settings_service.js';
-import logger from '../../../logger.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const ToolCategoryGroupsSchema = z.strictObject({
-  milling: z.array(z.string()),
-  turning: z.array(z.string()),
-  swiss: z.array(z.string()),
-  other: z.array(z.string()),
+  milling: z.array(z.string().trim()),
+  turning: z.array(z.string().trim()),
+  swiss: z.array(z.string().trim()),
+  other: z.array(z.string().trim()),
 });
 
 const UpdateToolCategorySettingsRequest = z.strictObject({
@@ -21,29 +21,24 @@ const UpdateToolCategorySettingsRequest = z.strictObject({
   }),
 });
 
-router.get('/tool-categories', async (_req, res, next) => {
-  try {
-    const data = await ToolCategorySettings.get();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/tool-categories', async (c) => {
+  const data = await ToolCategorySettings.get();
+  return c.json(data);
 });
 
-router.put('/tool-categories', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateToolCategorySettingsRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid tool category settings provided:', error.message);
-    return next(new HttpError(400, 'Invalid tool category settings provided.'));
-  }
-
-  try {
+router.put(
+  '/tool-categories',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateToolCategorySettingsRequest,
+    invalid('Invalid tool category settings provided.', 'Invalid tool category settings provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     const updated = await ToolCategorySettings.update(data.data);
-    res.status(200).json(updated);
-  } catch (e) {
-    next(e);
-  }
-});
+    return c.json(updated);
+  },
+);
 
 export default router;

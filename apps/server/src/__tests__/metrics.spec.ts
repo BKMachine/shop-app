@@ -1,119 +1,112 @@
-import type { Request, Response } from 'express';
+import { Hono } from 'hono';
 import {
   buildRequestMetricLabels,
-  getNormalizedRequestPath,
   getRequestDeviceDisplayName,
   normalizeSocketDeviceDisplayName,
   resolveMetricRoute,
   shouldTrackRequest,
 } from '../metrics.js';
+import { answeringRoutePath } from '../server/middleware/requestMetrics.js';
 
-function createRequest(overrides: Partial<Request> = {}) {
-  return {
-    method: 'GET',
-    path: '/',
-    baseUrl: '',
-    route: undefined,
-    ...overrides,
-  } as Request;
-}
-
-function createResponse(statusCode = 200) {
-  return { statusCode } as Response;
+function request(overrides: Partial<Parameters<typeof resolveMetricRoute>[0]> = {}) {
+  return { method: 'GET', path: '/', status: 200, ...overrides };
 }
 
 describe('metrics helpers', () => {
-  it('normalizes mounted request paths for metrics decisions', () => {
-    expect(getNormalizedRequestPath(createRequest())).toBe('/');
-    expect(
-      getNormalizedRequestPath(createRequest({ baseUrl: '/images', path: '/abc123.png' })),
-    ).toBe('/images/abc123.png');
-  });
-
   it('skips tracking metrics, health, static assets, and favicon requests', () => {
-    expect(shouldTrackRequest(createRequest({ path: '/metrics' }))).toBe(false);
-    expect(shouldTrackRequest(createRequest({ path: '/health' }))).toBe(false);
-    expect(
-      shouldTrackRequest(createRequest({ baseUrl: '/images', path: '/parts/123/abc.png' })),
-    ).toBe(false);
-    expect(shouldTrackRequest(createRequest({ path: '/assets/app.js' }))).toBe(false);
-    expect(shouldTrackRequest(createRequest({ path: '/favicon.ico' }))).toBe(false);
-    expect(shouldTrackRequest(createRequest({ baseUrl: '/api', path: '/parts/123' }))).toBe(true);
+    expect(shouldTrackRequest('/metrics')).toBe(false);
+    expect(shouldTrackRequest('/health')).toBe(false);
+    expect(shouldTrackRequest('/images/parts/123/abc.png')).toBe(false);
+    expect(shouldTrackRequest('/assets/app.js')).toBe(false);
+    expect(shouldTrackRequest('/favicon.ico')).toBe(false);
+    expect(shouldTrackRequest('/api/parts/123')).toBe(true);
+    expect(shouldTrackRequest('')).toBe(true);
   });
 
   it('uses the matched route pattern for API endpoints', () => {
-    const req = createRequest({
-      path: '/507f1f77bcf86cd799439011',
-      baseUrl: '/api/parts',
-      route: { path: '/:id' } as Request['route'],
-    });
-
-    expect(resolveMetricRoute(req, createResponse())).toBe('/api/parts/:id');
+    expect(
+      resolveMetricRoute(
+        request({ path: '/api/parts/507f1f77bcf86cd799439011', routePath: '/api/parts/:id' }),
+      ),
+    ).toBe('/api/parts/:id');
   });
 
   it('collapses static file requests to stable buckets', () => {
-    const req = createRequest({
-      baseUrl: '/images',
-      path: '/abc123.png',
-    });
-
-    expect(resolveMetricRoute(req, createResponse())).toBe('/images/*');
+    expect(resolveMetricRoute(request({ path: '/images/abc123.png' }))).toBe('/images/*');
+    expect(resolveMetricRoute(request({ path: '/documents/packing-slip.pdf' }))).toBe(
+      '/documents/*',
+    );
+    expect(resolveMetricRoute(request({ path: '/downloads/export.csv' }))).toBe('/downloads/*');
   });
 
-  it('collapses mounted document and download requests to stable buckets', () => {
-    expect(
-      resolveMetricRoute(
-        createRequest({
-          baseUrl: '/documents',
-          path: '/packing-slip.pdf',
-        }),
-        createResponse(),
-      ),
-    ).toBe('/documents/*');
-
-    expect(
-      resolveMetricRoute(
-        createRequest({
-          baseUrl: '/downloads',
-          path: '/export.csv',
-        }),
-        createResponse(),
-      ),
-    ).toBe('/downloads/*');
+  it('labels the web app’s pages as the frontend', () => {
+    expect(resolveMetricRoute(request({ path: '/parts' }))).toBe('frontend');
   });
 
   it('labels unmatched requests without using raw URLs', () => {
-    const req = createRequest({ path: '/api/parts/does-not-exist' });
-
-    expect(resolveMetricRoute(req, createResponse(404))).toBe('unmatched');
+    expect(
+      resolveMetricRoute(
+        request({ path: '/api/parts/does-not-exist', routePath: '/api/parts/:id', status: 404 }),
+      ),
+    ).toBe('unmatched');
   });
 
   it('builds request labels from request and response state', () => {
-    const req = createRequest({
-      method: 'POST',
-      baseUrl: '/api/customers',
-      path: '/create',
-      route: { path: '/create' } as Request['route'],
-    });
-
-    expect(buildRequestMetricLabels(req, createResponse(201))).toEqual({
-      method: 'POST',
-      route: '/api/customers/create',
-      status: '201',
-    });
+    expect(
+      buildRequestMetricLabels(
+        request({
+          method: 'POST',
+          path: '/api/customers',
+          routePath: '/api/customers',
+          status: 201,
+        }),
+      ),
+    ).toEqual({ method: 'POST', route: '/api/customers', status: '201' });
   });
 
   it('returns the authenticated device display name for request grouping', () => {
-    const req = createRequest({
-      device: { displayName: 'Front Desk Tablet' } as Request['device'],
-    });
-
-    expect(getRequestDeviceDisplayName(req)).toBe('Front Desk Tablet');
+    expect(getRequestDeviceDisplayName({ displayName: '  Front Desk Tablet ' })).toBe(
+      'Front Desk Tablet',
+    );
+    expect(getRequestDeviceDisplayName({ displayName: '  ' })).toBeNull();
+    expect(getRequestDeviceDisplayName(undefined)).toBeNull();
   });
 
   it('normalizes missing websocket device display names to a stable label', () => {
     expect(normalizeSocketDeviceDisplayName('  Shipping Kiosk  ')).toBe('Shipping Kiosk');
     expect(normalizeSocketDeviceDisplayName('   ')).toBe('unknown');
     expect(normalizeSocketDeviceDisplayName(undefined)).toBe('unknown');
+  });
+});
+
+describe('answeringRoutePath', () => {
+  /** An app shaped like the server's: path-wide middleware, a mounted router, and a fallback. */
+  function app() {
+    let seen: string | undefined;
+    const api = new Hono();
+    api.use('/reviews/*', async (_c, next) => next());
+    api.get('/reviews', (c) => c.text('reviews'));
+    api.get('/parts/search', (c) => c.text('search'));
+    api.get('/parts/:id', (c) => c.text('part'));
+
+    const root = new Hono();
+    root.use(async (c, next) => {
+      await next();
+      seen = answeringRoutePath(c);
+    });
+    root.route('/api', api);
+    root.get('*', (c) => c.text('page'));
+    return { root, seen: () => seen };
+  }
+
+  it.each([
+    ['/api/parts/507f1f77bcf86cd799439011', '/api/parts/:id'],
+    ['/api/parts/search', '/api/parts/search'],
+    ['/api/reviews', '/api/reviews'],
+    ['/parts', undefined],
+  ])('labels %s with %s', async (path, expected) => {
+    const { root, seen } = app();
+    await root.request(path);
+    expect(seen()).toBe(expected);
   });
 });

@@ -1,116 +1,63 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express from 'express';
-import morgan from 'morgan';
+import { honoLogger } from '@repo/utilities/logger';
+import { Hono } from 'hono';
 import { documentDir, imageDir } from '../directories.js';
-import * as logger from '../logger.js';
-import {
-  activeHttpRequests,
-  buildRequestMetricLabels,
-  getRequestDeviceDisplayName,
-  httpRequestDuration,
-  httpRequests,
-  httpRequestsByDevice,
-  metricsRegistry,
-  shouldTrackRequest,
-} from '../metrics.js';
+import logger from '../logger.js';
+import { metricsRegistry } from '../metrics.js';
 import api from './api/index.js';
+import { type AppEnv, forwardedFor, jsonBodyLimit } from './context.js';
 import mcp from './mcp/index.js';
 import errorHandler from './middleware/errorHandler.js';
-import trimRequestStrings from './middleware/trimRequestStrings.js';
+import requestMetrics from './middleware/requestMetrics.js';
+import { staticFiles } from './middleware/staticFiles.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const serverRootDir = path.resolve(__dirname, '../..');
 
-const app: express.Application = express();
+// Not strict, so a trailing slash still reaches the route, as it did with Express.
+const app = new Hono<AppEnv>({ strict: false });
 
-if (process.env.NODE_ENV === 'production') {
-  app.set('trust proxy', true);
-}
-
-const format = process.env.NODE_ENV === 'production' ? 'combined' : 'dev';
 app.use(
-  morgan(format, {
-    stream: logger.stream,
+  honoLogger(logger, {
     // Health checks and metrics scrapes arrive every few seconds and say nothing.
-    skip: (req) => req.url === '/health' || req.url === '/metrics',
+    skip: (c) => c.req.path === '/health' || c.req.path === '/metrics',
   }),
 );
-app.use((req, res, next) => {
-  if (!shouldTrackRequest(req)) {
-    next();
-    return;
-  }
+app.use(requestMetrics);
+app.use(jsonBodyLimit());
 
-  activeHttpRequests.inc();
-  const endTimer = httpRequestDuration.startTimer();
-  let completed = false;
-
-  const finalizeRequestMetrics = () => {
-    if (completed) {
-      return;
-    }
-
-    completed = true;
-    const labels = buildRequestMetricLabels(req, res);
-    httpRequests.inc(labels);
-
-    const deviceDisplayName = getRequestDeviceDisplayName(req);
-    if (deviceDisplayName) {
-      httpRequestsByDevice.inc({ device_display_name: deviceDisplayName });
-    }
-
-    endTimer(labels);
-    activeHttpRequests.dec();
-  };
-
-  res.once('finish', finalizeRequestMetrics);
-  res.once('close', finalizeRequestMetrics);
-
-  next();
-});
-app.use(express.json());
-
-app.use((req, _res, next) => {
-  if (req.ips.length) logger.default.info(req.ips.join(', '));
-  next();
+app.use(async (c, next) => {
+  const ips = forwardedFor(c);
+  if (ips.length) logger.info(ips.join(', '));
+  await next();
 });
 
 const wwwDir = path.join(serverRootDir, '../', 'www', 'dist');
 const downloadsDir = path.join(serverRootDir, 'public', 'downloads');
 
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
+app.get('/health', (c) => c.json({ status: 'ok' }));
 
-app.get('/metrics', async (_req, res, next) => {
-  try {
-    res.set('Content-Type', metricsRegistry.contentType);
-    res.send(await metricsRegistry.metrics());
-  } catch (error) {
-    next(error);
-  }
-});
+app.get('/metrics', async (c) =>
+  c.body(await metricsRegistry.metrics(), 200, { 'Content-Type': metricsRegistry.contentType }),
+);
 
-app.use('/api', trimRequestStrings, api);
-app.use('/mcp', mcp);
-app.use('/images', express.static(imageDir));
-app.use('/documents', express.static(documentDir));
-app.use('/downloads', express.static(downloadsDir));
+app.route('/api', api);
+app.route('/mcp', mcp);
+app.use('/images/*', staticFiles({ root: imageDir, prefix: '/images' }));
+app.use('/documents/*', staticFiles({ root: documentDir, prefix: '/documents' }));
+app.use('/downloads/*', staticFiles({ root: downloadsDir, prefix: '/downloads' }));
 
 if (process.env.NODE_ENV === 'production') {
-  app.get('/', (_req, res, _next) => {
-    res.sendFile(path.join(wwwDir, 'index.html'));
-  });
-
-  app.use(express.static(wwwDir));
-
-  app.all('*path', (_req, res, _next) => {
-    res.sendFile(path.join(wwwDir, 'index.html'));
-  });
+  // The web app: its files, and its page for every other path, so its router can take over.
+  const indexPage = staticFiles({ path: path.join(wwwDir, 'index.html') });
+  app.get('/', indexPage);
+  app.use('*', staticFiles({ root: wwwDir }));
+  app.get('*', indexPage);
 }
 
-app.use(errorHandler);
+app.notFound((c) => c.json({ error: 'Not found' }, 404));
+app.onError(errorHandler);
 
 export default app;

@@ -1,7 +1,6 @@
 /// <reference types="jest" />
 
 import { jest } from '@jest/globals';
-import type { NextFunction, Request, Response } from 'express';
 
 const jestWithEsmMocks = jest as typeof jest & {
   unstable_mockModule: (
@@ -21,7 +20,19 @@ jestWithEsmMocks.unstable_mockModule('../../../database/lib/device/device_model.
   default: { findOne, updateOne },
 }));
 
-const { requireKnownDevice } = await import('../knownDevices.js');
+jestWithEsmMocks.unstable_mockModule('../../../logger.js', () => ({
+  default: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    http: jest.fn(),
+  },
+}));
+
+const { Hono } = await import('hono');
+const { requireAdmin, requireKnownDevice } = await import('../knownDevices.js');
+const { default: errorHandler } = await import('../errorHandler.js');
 
 function storedDevice() {
   return {
@@ -30,20 +41,36 @@ function storedDevice() {
     displayName: 'Dave-PC',
     approved: true,
     blocked: false,
+    isAdmin: false,
     lastSeenAt: REGISTERED_AT,
     lastIp: '10.1.1.1',
     lastUserAgent: 'old agent',
   };
 }
 
-function request(method = 'GET'): Request {
-  return {
-    method,
-    ip: '10.20.1.50',
-    socket: {},
-    headers: { 'user-agent': 'new agent' },
-    header: (name: string) => (name === 'x-device-id' ? CLIENT_DEVICE_ID : undefined),
-  } as unknown as Request;
+/** An app with one route behind the middleware, answering with what it learned. */
+function app() {
+  const routes = new Hono();
+  routes.all('/thing', requireKnownDevice, (c) =>
+    c.json({ deviceId: c.get('deviceId'), context: c.get('deviceContext') }),
+  );
+  routes.get('/admin', requireKnownDevice, requireAdmin, (c) => c.json({ ok: true }));
+  routes.onError(errorHandler);
+  return routes;
+}
+
+/** The socket the request arrived on, as @hono/node-server hands it to the app. */
+const fromSocket = { incoming: { socket: { remoteAddress: '::ffff:10.20.1.50' } } };
+
+function send(path: string, method = 'GET', headers: Record<string, string> = {}) {
+  return app().request(
+    path,
+    {
+      method,
+      headers: { 'x-device-id': CLIENT_DEVICE_ID, 'user-agent': 'new agent', ...headers },
+    },
+    fromSocket,
+  );
 }
 
 describe('requireKnownDevice', () => {
@@ -54,11 +81,14 @@ describe('requireKnownDevice', () => {
 
   it('records last seen, IP and user agent against the device the client sent', async () => {
     findOne.mockReturnValue({ exec: async () => storedDevice() });
-    const next = jest.fn() as unknown as NextFunction;
 
-    await requireKnownDevice(request(), {} as Response, next);
+    const response = await send('/thing');
 
-    expect(next).toHaveBeenCalledWith();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      deviceId: MONGO_ID,
+      context: { deviceId: CLIENT_DEVICE_ID, clientIp: '10.20.1.50', userAgent: 'new agent' },
+    });
     expect(updateOne).toHaveBeenCalledTimes(1);
     const [filter, update] = updateOne.mock.calls[0] as unknown as [
       Record<string, unknown>,
@@ -72,24 +102,69 @@ describe('requireKnownDevice', () => {
     expect((update.$set.lastSeenAt as Date).getTime()).toBeGreaterThan(REGISTERED_AT.getTime());
   });
 
+  it('takes the client address from X-Forwarded-For in production only', async () => {
+    findOne.mockReturnValue({ exec: async () => storedDevice() });
+    const forwarded = { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' };
+
+    const local = await send('/thing', 'GET', forwarded);
+    expect(((await local.json()) as { context: { clientIp: string } }).context.clientIp).toBe(
+      '10.20.1.50',
+    );
+
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const proxied = await send('/thing', 'GET', forwarded);
+      expect(((await proxied.json()) as { context: { clientIp: string } }).context.clientIp).toBe(
+        '203.0.113.9',
+      );
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+  });
+
+  it.each([
+    ['no device id', { 'x-device-id': ' ' }, null, 400, 'missing_device_id'],
+    ['an unknown device', {}, null, 403, 'device_not_registered'],
+    ['a blocked device', {}, { blocked: true }, 403, 'device_blocked'],
+  ])('turns away %s', async (_case, headers, stored, status, error) => {
+    findOne.mockReturnValue({
+      exec: async () => (stored ? { ...storedDevice(), ...stored } : null),
+    });
+
+    const response = await send('/thing', 'GET', headers);
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error, message: expect.any(String) });
+  });
+
   it('lets a device waiting for approval read, but not change anything', async () => {
     findOne.mockReturnValue({ exec: async () => ({ ...storedDevice(), approved: false }) });
-    const json = jest.fn();
-    const response = { status: jest.fn(() => ({ json })) } as unknown as Response;
 
     for (const method of ['GET', 'HEAD']) {
-      const next = jest.fn() as unknown as NextFunction;
-      await requireKnownDevice(request(method), response, next);
-      expect(next).toHaveBeenCalledWith();
+      expect((await send('/thing', method)).status).toBe(200);
     }
 
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-      const next = jest.fn() as unknown as NextFunction;
-      await requireKnownDevice(request(method), response, next);
-      expect(next).not.toHaveBeenCalled();
-      expect(json).toHaveBeenLastCalledWith(
+      const response = await send('/thing', method);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual(
         expect.objectContaining({ error: 'device_not_approved' }),
       );
     }
+  });
+});
+
+describe('requireAdmin', () => {
+  it('answers 403 for a device that is not an admin', async () => {
+    findOne.mockReturnValue({ exec: async () => storedDevice() });
+    const response = await send('/admin');
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'Forbidden: admin access required.' });
+  });
+
+  it('lets an admin through', async () => {
+    findOne.mockReturnValue({ exec: async () => ({ ...storedDevice(), isAdmin: true }) });
+    expect((await send('/admin')).status).toBe(200);
   });
 });

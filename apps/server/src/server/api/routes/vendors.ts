@@ -1,18 +1,18 @@
-import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
+import { zValidator } from '@hono/zod-validator';
 import * as z from 'zod';
 import Vendors from '../../../database/lib/vendor/vendor_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const VendorFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(20),
-  homepage: z.httpUrl().optional(),
-  logo: z.string().optional(),
-  coatings: z.array(z.string()).optional(),
+  homepage: z.string().trim().pipe(z.httpUrl()).optional(),
+  logo: z.string().trim().optional(),
+  coatings: z.array(z.string().trim()).optional(),
 });
 
 const CreateVendorRequest = z.strictObject({
@@ -26,45 +26,39 @@ const UpdateVendorRequest = z.strictObject({
   }),
 });
 
-router.get('/vendors', async (_req, res, next) => {
-  try {
-    const data = await Vendors.list();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/vendors', async (c) => {
+  const data = await Vendors.list();
+  return c.json(data);
 });
 
-router.post('/vendors', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateVendorRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid vendor data provided:', error.message);
-    return next(new HttpError(400, 'Invalid vendor data provided.'));
-  }
+router.post(
+  '/vendors',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateVendorRequest,
+    invalid('Invalid vendor data provided.', 'Invalid vendor data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Vendors.create(data.vendor, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
-  try {
-    const doc = await Vendors.create(data.vendor, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.put('/vendors', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateVendorRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid vendor data provided:', error.message);
-    return next(new HttpError(400, 'Invalid vendor data provided.'));
-  }
-
-  try {
-    const doc = await Vendors.update(data.vendor, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
+router.put(
+  '/vendors',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateVendorRequest,
+    invalid('Invalid vendor data provided.', 'Invalid vendor data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Vendors.update(data.vendor, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
 export default router;

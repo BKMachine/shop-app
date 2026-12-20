@@ -1,42 +1,43 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import { isIsoMaterialCode, MAX_ISO_MATERIAL_VALUE } from '@repo/utilities/materials';
-import { Router } from 'express';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import Tools from '../../../database/lib/tool/tool_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { normalizeQueryValue } from '../../../utilities/normalizeQueryValue.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const ToolFieldsSchema = z.strictObject({
   description: z.string().trim(),
   vendor: mongoObjectId.optional(),
   supplier: mongoObjectId.optional(),
-  item: z.string().optional(),
-  barcode: z.string().optional(),
+  item: z.string().trim().optional(),
+  barcode: z.string().trim().optional(),
   barcodes: z.array(z.string().trim()).optional(),
   stock: z.number(),
-  stockLastUpdatedAt: z.string().nullable().optional(),
-  img: z.string().optional(),
+  stockLastUpdatedAt: z.string().trim().nullable().optional(),
+  img: z.string().trim().optional(),
   category: z.enum(['milling', 'turning', 'swiss', 'other']),
-  toolType: z.string().optional(),
-  coating: z.string().optional(),
+  toolType: z.string().trim().optional(),
+  coating: z.string().trim().optional(),
   flutes: z.number().optional(),
   autoReorder: z.boolean(),
   reorderQty: z.number(),
   reorderThreshold: z.number(),
   manualOrderQty: z.number().int().min(0).optional(),
-  productLink: z.string().optional(),
-  techDataLink: z.string().optional(),
-  orderLink: z.string().optional(),
+  productLink: z.string().trim().optional(),
+  techDataLink: z.string().trim().optional(),
+  orderLink: z.string().trim().optional(),
   cost: z.number(),
   onOrder: z.boolean(),
-  orderedOn: z.string().optional(),
-  location: z.string().nullish(),
-  position: z.string().optional(),
+  orderedOn: z.string().trim().optional(),
+  location: z.string().trim().nullish(),
+  position: z.string().trim().optional(),
   cuttingDia: z.number().optional(),
   fluteLength: z.number().optional(),
   isoMaterials: z.number().int().min(0).max(MAX_ISO_MATERIAL_VALUE).optional(),
@@ -53,23 +54,16 @@ const UpdateToolRequest = z.strictObject({
   }),
 });
 
-function normalizeQueryValues(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) {
-    const normalized = normalizeQueryValue(value);
-    return normalized ? [normalized] : undefined;
-  }
-
-  const normalized = value
-    .map((entry) => normalizeQueryValue(entry))
-    .filter((entry): entry is string => Boolean(entry));
-
-  return normalized.length ? normalized : undefined;
+/** A repeated query parameter's non-empty values, or undefined when there are none. */
+function nonEmpty(values: string[] | undefined): string[] | undefined {
+  const kept = values?.filter(Boolean);
+  return kept?.length ? kept : undefined;
 }
 
 function normalizeToolScanCodes(tool: Pick<ToolFields, 'item' | 'barcode' | 'barcodes'>) {
-  return [tool.item, tool.barcode, ...(tool.barcodes ?? [])]
-    .map((scanCode) => normalizeQueryValue(scanCode))
-    .filter((scanCode): scanCode is string => Boolean(scanCode));
+  return [tool.item, tool.barcode, ...(tool.barcodes ?? [])].filter(
+    (scanCode): scanCode is string => typeof scanCode === 'string' && scanCode !== '',
+  );
 }
 
 async function assertUniqueToolScanCodes(
@@ -90,154 +84,133 @@ async function assertUniqueToolScanCodes(
 }
 
 // Pagination, filtering, and sorting for the tools table. All query parameters are optional.
-router.get('/tools', async (req, res, next) => {
-  try {
-    const isoMaterial = normalizeQueryValue(req.query.isoMaterial);
-    const data = await Tools.list({
-      category: normalizeQueryValue(req.query.category) as ToolFilterCategory | undefined,
-      search: normalizeQueryValue(req.query.search),
-      hiddenToolTypes: normalizeQueryValues(req.query.hiddenToolTypes),
-      isoMaterial: isIsoMaterialCode(isoMaterial) ? isoMaterial : undefined,
-      toolType: normalizeQueryValue(req.query.toolType),
-      location: normalizeQueryValue(req.query.location),
-      position: normalizeQueryValue(req.query.position),
-      cuttingDia: normalizeQueryValue(req.query.cuttingDia),
-      minFluteLength: normalizeQueryValue(req.query.minFluteLength),
-      sort: normalizeQueryValue(req.query.sort),
-      order: normalizeQueryValue(req.query.order) === 'desc' ? 'desc' : 'asc',
-      limit: Number(normalizeQueryValue(req.query.limit)),
-      offset: Number(normalizeQueryValue(req.query.offset)),
-    });
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/tools', async (c) => {
+  const isoMaterial = c.req.query('isoMaterial');
+  const data = await Tools.list({
+    category: c.req.query('category') as ToolFilterCategory | undefined,
+    search: c.req.query('search'),
+    hiddenToolTypes: nonEmpty(c.req.queries('hiddenToolTypes')),
+    isoMaterial: isIsoMaterialCode(isoMaterial) ? isoMaterial : undefined,
+    toolType: c.req.query('toolType'),
+    location: c.req.query('location'),
+    position: c.req.query('position'),
+    cuttingDia: c.req.query('cuttingDia'),
+    minFluteLength: c.req.query('minFluteLength'),
+    sort: c.req.query('sort'),
+    order: c.req.query('order') === 'desc' ? 'desc' : 'asc',
+    limit: Number(c.req.query('limit')),
+    offset: Number(c.req.query('offset')),
+  });
+  return c.json(data);
 });
 
 // Get distinct tool locations for dropdowns and autocomplete
-router.get('/tools/locations', async (_req, res, next) => {
-  try {
-    const locations = await Tools.getToolLocations();
-    res.status(200).json(locations);
-  } catch (e) {
-    next(e);
-  }
+router.get('/tools/locations', async (c) => {
+  const locations = await Tools.getToolLocations();
+  return c.json(locations);
 });
 
 // Get distinct tool positions for a given location
-router.get('/tools/positions', async (req, res, next) => {
-  const location = normalizeQueryValue(req.query.location);
-  if (!location) return next(new HttpError(400, 'location query parameter is required'));
+router.get('/tools/positions', async (c) => {
+  const location = c.req.query('location');
+  if (!location) throw new HttpError(400, 'location query parameter is required');
 
-  try {
-    const positions = await Tools.getToolPositions(location);
-    res.status(200).json(positions);
-  } catch (e) {
-    next(e);
-  }
+  const positions = await Tools.getToolPositions(location);
+  return c.json(positions);
 });
 
 // Get tools that need ordering: auto reorders at or below threshold, plus manual orders
-router.get('/tools/reorders', async (_req, res, next) => {
-  try {
-    const reorders = await Tools.getReorders();
-    res.status(200).json(reorders);
-  } catch (e) {
-    next(e);
-  }
+router.get('/tools/reorders', async (c) => {
+  const reorders = await Tools.getReorders();
+  return c.json(reorders);
 });
 
 // Get tool by id
-router.get('/tools/:id', async (req, res, next) => {
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid tool id'));
+router.get('/tools/:id', async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid tool id');
 
-  try {
-    const tool = await Tools.findById(id);
-    if (!tool) return next(new HttpError(404, 'Tool not found.'));
-    res.status(200).json(tool);
-  } catch (e) {
-    next(e);
-  }
+  const tool = await Tools.findById(id);
+  if (!tool) throw new HttpError(404, 'Tool not found.');
+  return c.json(tool);
 });
 
 // Get tool by scan code (item or barcode)
-router.get('/tools/info/:scanCode', async (req, res, next) => {
-  const { scanCode } = req.params;
+router.get('/tools/info/:scanCode', async (c) => {
+  const { scanCode } = c.req.param();
 
-  try {
-    const tool = await Tools.findByScanCode(scanCode);
-    if (!tool) return next(new HttpError(404, 'Tool not found.'));
-    res.status(200).json(tool);
-  } catch (e) {
-    next(e);
-  }
+  const tool = await Tools.findByScanCode(scanCode);
+  if (!tool) throw new HttpError(404, 'Tool not found.');
+  return c.json(tool);
 });
 
 // Create a new tool
-router.post('/tools', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateToolRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid tool data provided:', error.message);
-    return next(new HttpError(400, 'Invalid tool data provided.'));
-  }
-
-  try {
+router.post(
+  '/tools',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateToolRequest,
+    invalid('Invalid tool data provided.', 'Invalid tool data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     await assertUniqueToolScanCodes(data.tool);
-    const doc = await Tools.create(data.tool, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
+    const doc = await Tools.create(data.tool, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
 // Update an existing tool
-router.put('/tools', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateToolRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid tool data provided:', error.message);
-    return next(new HttpError(400, 'Invalid tool data provided.'));
-  }
-
-  try {
+router.put(
+  '/tools',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateToolRequest,
+    invalid('Invalid tool data provided.', 'Invalid tool data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     await assertUniqueToolScanCodes(data.tool, data.tool._id);
-    const response = await Tools.update(data.tool, req.deviceId);
-    res.status(200).json(response);
-  } catch (e) {
-    next(e);
-  }
-});
+    const response = await Tools.update(data.tool, c.get('deviceId'));
+    return c.json(response);
+  },
+);
 
 // Decrement a tool by scanning its item or barcode value
-router.put('/tools/pick', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { scanCode }: { scanCode?: string } = req.body;
-  if (!scanCode) return next(new HttpError(400, 'scanCode is required.'));
+router.put(
+  '/tools/pick',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    z.object({ scanCode: z.string().trim().min(1) }),
+    invalid('scanCode is required.'),
+  ),
+  async (c) => {
+    const { scanCode } = c.req.valid('json');
 
-  try {
-    const { status, tool } = await Tools.pick(scanCode, req.deviceId);
-    res.status(status).json(tool);
-  } catch (e) {
-    next(e);
-  }
-});
+    const { status, tool } = await Tools.pick(scanCode, c.get('deviceId'));
+    return c.json(tool, status as ContentfulStatusCode);
+  },
+);
 
 // Adjust or set stock by a specific amount (positive or negative)
-router.put('/tools/stock', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { id, amount }: { id: string; amount: number } = req.body;
-  if (!id || amount === undefined || amount === null)
-    return next(new HttpError(400, 'id and amount are required.'));
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid tool id'));
+router.put(
+  '/tools/stock',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    z.object({ id: z.string().trim().min(1), amount: z.number() }),
+    invalid('id and amount are required.'),
+  ),
+  async (c) => {
+    const { id, amount } = c.req.valid('json');
+    if (!isValidId(id)) throw new HttpError(400, 'Invalid tool id');
 
-  try {
-    const { status, tool } = await Tools.stock(id, amount, req.deviceId);
-    res.status(status).json(tool);
-  } catch (e) {
-    next(e);
-  }
-});
+    const { status, tool } = await Tools.stock(id, amount, c.get('deviceId'));
+    return c.json(tool, status as ContentfulStatusCode);
+  },
+);
 
 export default router;

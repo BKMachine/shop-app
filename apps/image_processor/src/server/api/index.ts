@@ -1,14 +1,13 @@
-import { Router } from 'express';
+import { Hono } from 'hono';
+import type { AppEnv } from '../request.js';
 import LabelRoutes from './routes/labels.js';
 import ProcessRoutes from './routes/process.js';
 
-const router: Router = Router();
+const api = new Hono<AppEnv>({ strict: false });
 
-router.get('/', (_req, res) => {
-  res.status(200).json({ message: 'Welcome to the image processor API' });
-});
+api.get('/', (c) => c.json({ message: 'Welcome to the image processor API' }));
 
-router.use('/labels', LabelRoutes);
-router.use('/process', ProcessRoutes);
+api.route('/labels', LabelRoutes);
+api.route('/process', ProcessRoutes);
 
-export default router;
+export default api;

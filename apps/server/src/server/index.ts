@@ -1,4 +1,5 @@
-import { Server } from 'node:http';
+import { createServer } from 'node:http';
+import { getRequestListener } from '@hono/node-server';
 import { listen } from '@repo/utilities/http';
 import logger from '../logger.js';
 import app from './app.js';
@@ -7,7 +8,7 @@ import sockets from './sockets.js';
 let close: (() => Promise<void>) | undefined;
 
 export function start(): void {
-  const server = new Server(app);
+  const server = createServer(getRequestListener(app.fetch));
   sockets(server);
   close = listen(server, logger);
 }

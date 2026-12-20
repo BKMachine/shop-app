@@ -1,12 +1,13 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import * as z from 'zod';
 import Reports from '../../../database/lib/report/report_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter, sendStatus } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const EmailSchema = z.strictObject({
   to: z.boolean(),
@@ -35,59 +36,48 @@ const UpdateReportRequest = z.strictObject({
   }),
 });
 
-router.get('/reports', async (_req, res, next) => {
-  try {
-    const data = await Reports.list();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/reports', async (c) => {
+  const data = await Reports.list();
+  return c.json(data);
 });
 
-router.post('/reports', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateReportRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid report data provided:', error.message);
-    return next(new HttpError(400, 'Invalid report data provided.'));
-  }
+router.post(
+  '/reports',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateReportRequest,
+    invalid('Invalid report data provided.', 'Invalid report data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const doc = await Reports.create(data.report, c.get('deviceId'));
+    return c.json(doc);
+  },
+);
 
-  try {
-    const doc = await Reports.create(data.report, req.deviceId);
-    res.status(200).json(doc);
-  } catch (e) {
-    next(e);
-  }
-});
+router.put(
+  '/reports',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateReportRequest,
+    invalid('Invalid report data provided.', 'Invalid report data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    await Reports.update(data.report, c.get('deviceId'));
+    return sendStatus(c, 204);
+  },
+);
 
-router.put('/reports', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateReportRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid report data provided:', error.message);
-    return next(new HttpError(400, 'Invalid report data provided.'));
-  }
+router.delete('/reports/:id', requireKnownDevice, async (c) => {
+  const id = String(c.req.param('id') ?? '');
+  if (!id) throw new HttpError(400, 'No report id provided.');
 
-  try {
-    await Reports.update(data.report, req.deviceId);
-    res.sendStatus(204);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.delete('/reports/:id', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const id = String(req.params.id ?? '');
-  if (!id) return next(new HttpError(400, 'No report id provided.'));
-
-  try {
-    const removed = await Reports.remove(id, req.deviceId);
-    if (!removed) return next(new HttpError(404, 'Report recipient not found.'));
-    res.sendStatus(204);
-  } catch (e) {
-    next(e);
-  }
+  const removed = await Reports.remove(id, c.get('deviceId'));
+  if (!removed) throw new HttpError(404, 'Report recipient not found.');
+  return sendStatus(c, 204);
 });
 
 export default router;

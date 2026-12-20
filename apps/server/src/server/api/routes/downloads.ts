@@ -1,8 +1,8 @@
 import { HttpError } from '@repo/utilities/errors';
 import bwipjs from 'bwip-js';
-import { Router } from 'express';
+import { createRouter, getRequestOrigin } from '../../context.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 export const ANDROID_APK_PATH = '/downloads/android_app/shop-app.apk';
 
@@ -33,18 +33,15 @@ export function buildQrSvg(text: string): string {
 
 // /api/downloads/android_app/qr.svg, /api/downloads/photo/qr.svg: the full link
 // built from the host the PC is browsing on.
-router.get('/downloads/:name/qr.svg', (req, res, next) => {
-  const { name } = req.params;
-  if (!isQrLinkName(name)) return next(new HttpError(404, 'Unknown QR link.'));
+router.get('/downloads/:name/qr.svg', (c) => {
+  const { name } = c.req.param();
+  if (!isQrLinkName(name)) throw new HttpError(404, 'Unknown QR link.');
 
-  try {
-    const url = new URL(QR_LINKS[name], `${req.protocol}://${req.get('host')}`).toString();
-    res.setHeader('Content-Type', 'image/svg+xml');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.status(200).send(buildQrSvg(url));
-  } catch (e) {
-    next(e);
-  }
+  const url = new URL(QR_LINKS[name], getRequestOrigin(c)).toString();
+  return c.body(buildQrSvg(url), 200, {
+    'Content-Type': 'image/svg+xml',
+    'Cache-Control': 'no-cache',
+  });
 });
 
 export default router;

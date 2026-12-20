@@ -1,3 +1,4 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import { isPieceMaterial } from '@repo/utilities/materials';
 import {
@@ -5,7 +6,7 @@ import {
   formatRoutingOp,
   routingDepartmentLabel,
 } from '@repo/utilities/parts';
-import { type Request, Router } from 'express';
+import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import Departments from '../../../database/lib/department/department_service.js';
 import Jobs from '../../../database/lib/job/job_service.js';
@@ -21,12 +22,21 @@ import {
 } from '../../../services/image_processor_client.js';
 import { getEntityId } from '../../../utilities/entities.js';
 import { toImageProcessorUrl } from '../../../utilities/imageProcessorUrl.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter, getRequestOrigin } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
-function getRequestOrigin(req: Request) {
-  return `${req.protocol}://${req.get('host')}`;
+/** A PDF shown inline in the browser under `filename`. */
+function sendPdf(pdf: Buffer, filename: string): Response {
+  return new Response(pdf as Uint8Array<ArrayBuffer>, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${filename}"`,
+    },
+  });
 }
 
 function formatTravelerDate(value: string | Date | null | undefined) {
@@ -216,36 +226,48 @@ function buildTravelerRows(
   };
 }
 
-router.post('/print/location', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { loc, pos }: PrintLocationBody = req.body;
-  if (!loc || !pos) return next(new HttpError(400, 'loc and pos are required.'));
+const labelText = z.string().trim().min(1);
 
-  try {
+const PrintLocationRequest = z.object({ loc: labelText, pos: labelText });
+
+const PrintItemRequest = z.object({
+  identifier: labelText,
+  description: labelText,
+  entity: labelText,
+  loc: labelText,
+  pos: labelText,
+  qrText: labelText,
+  imageUrl: z.string().trim().optional(),
+});
+
+router.post(
+  '/print/location',
+  requireKnownDevice,
+  zValidator('json', PrintLocationRequest, invalid('loc and pos are required.')),
+  async (c) => {
+    const { loc, pos } = c.req.valid('json');
+
     const pdf = await buildLocationLabel({ loc, pos });
     await CupsService.printLocationLabel(pdf.buffer, { loc, pos }).catch((error) => {
       logger.warn(
         `CUPS location print failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="location-label-preview.pdf"');
-    res.status(200).send(pdf.buffer);
-  } catch (e) {
-    next(e);
-  }
-});
+    return sendPdf(pdf.buffer, 'location-label-preview.pdf');
+  },
+);
 
-router.post('/print/item', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { identifier, description, entity, loc, pos, imageUrl, qrText }: PrintItemBody = req.body;
-  if (!identifier || !description || !entity || !loc || !pos || !qrText) {
-    return next(
-      new HttpError(400, 'identifier, description, entity, loc, pos, and qrText are required.'),
-    );
-  }
+router.post(
+  '/print/item',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    PrintItemRequest,
+    invalid('identifier, description, entity, loc, pos, and qrText are required.'),
+  ),
+  async (c) => {
+    const { identifier, description, entity, loc, pos, imageUrl, qrText } = c.req.valid('json');
 
-  try {
     const miscSettings = await MiscSettings.get();
     const body: PrintItemBody = {
       identifier,
@@ -254,7 +276,7 @@ router.post('/print/item', requireKnownDevice, async (req, res, next) => {
       loc,
       pos,
       qrText,
-      imageUrl: imageUrl ? toImageProcessorUrl(imageUrl, getRequestOrigin(req)) : undefined,
+      imageUrl: imageUrl ? toImageProcessorUrl(imageUrl, getRequestOrigin(c)) : undefined,
       labelOffsetX: miscSettings.itemLabelOffset.x,
       labelOffsetY: miscSettings.itemLabelOffset.y,
     };
@@ -264,47 +286,35 @@ router.post('/print/item', requireKnownDevice, async (req, res, next) => {
         `CUPS part position print failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="part-position-label-preview.pdf"');
-    res.status(200).send(pdf.buffer);
-  } catch (e) {
-    next(e);
+    return sendPdf(pdf.buffer, 'part-position-label-preview.pdf');
+  },
+);
+
+router.get('/print/jobs/:id/traveler', requireKnownDevice, async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid job id');
+
+  const job = await Jobs.findById(id);
+  if (!job) throw new HttpError(404, 'Job not found.');
+
+  const partId = getEntityId(job.part);
+  const part =
+    partId && isValidId(partId)
+      ? ((await Part.findById(partId).populate('material').lean()) as Part | null)
+      : null;
+  const departmentNameById = await Departments.getNameById();
+  const body = buildTravelerRows(job as unknown as Job, part, departmentNameById);
+
+  if (!body.partImageUrl && part) {
+    body.partImageUrl = (await Parts.listAssemblyImages())[String(part._id)];
   }
-});
 
-router.get('/print/jobs/:id/traveler', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid job id'));
-
-  try {
-    const job = await Jobs.findById(id);
-    if (!job) return next(new HttpError(404, 'Job not found.'));
-
-    const partId = getEntityId(job.part);
-    const part =
-      partId && isValidId(partId)
-        ? ((await Part.findById(partId).populate('material').lean()) as Part | null)
-        : null;
-    const departmentNameById = await Departments.getNameById();
-    const body = buildTravelerRows(job as unknown as Job, part, departmentNameById);
-
-    if (!body.partImageUrl && part) {
-      body.partImageUrl = (await Parts.listAssemblyImages())[String(part._id)];
-    }
-
-    if (body.partImageUrl) {
-      body.partImageUrl = toImageProcessorUrl(body.partImageUrl, getRequestOrigin(req));
-    }
-
-    const pdf = await buildJobTravelerPdf(body);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="job-${job.jobNumber}-traveler.pdf"`);
-    res.status(200).send(pdf.buffer);
-  } catch (e) {
-    next(e);
+  if (body.partImageUrl) {
+    body.partImageUrl = toImageProcessorUrl(body.partImageUrl, getRequestOrigin(c));
   }
+
+  const pdf = await buildJobTravelerPdf(body);
+  return sendPdf(pdf.buffer, `job-${job.jobNumber}-traveler.pdf`);
 });
 
 export default router;

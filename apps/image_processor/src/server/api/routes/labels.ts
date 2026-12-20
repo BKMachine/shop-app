@@ -1,23 +1,25 @@
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
+import { Hono } from 'hono';
 import LabelPdfService from '../../../services/label_service/index.js';
+import type { AppEnv } from '../../request.js';
 
-const router: Router = Router();
+const router = new Hono<AppEnv>({ strict: false });
 
-router.post('/location', async (req, res, next) => {
-  const { loc, pos }: PrintLocationBody = req.body;
-  if (!loc || !pos) return next(new HttpError(400, 'loc and pos are required.'));
+function sendPdf(pdf: Uint8Array): Response {
+  return new Response(pdf as Uint8Array<ArrayBuffer>, {
+    status: 200,
+    headers: { 'Content-Type': 'application/pdf' },
+  });
+}
 
-  try {
-    const pdf = await LabelPdfService.buildLocationLabel({ loc, pos });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.status(200).send(pdf);
-  } catch (error) {
-    next(error);
-  }
+router.post('/location', async (c) => {
+  const { loc, pos } = c.get('body') as PrintLocationBody;
+  if (!loc || !pos) throw new HttpError(400, 'loc and pos are required.');
+
+  return sendPdf(await LabelPdfService.buildLocationLabel({ loc, pos }));
 });
 
-router.post('/item', async (req, res, next) => {
+router.post('/item', async (c) => {
   const {
     identifier,
     description,
@@ -28,15 +30,13 @@ router.post('/item', async (req, res, next) => {
     imageUrl,
     labelOffsetX,
     labelOffsetY,
-  }: PrintItemBody = req.body;
+  } = c.get('body') as PrintItemBody;
   if (!identifier || !description || !entity || !loc || !pos || !qrText) {
-    return next(
-      new HttpError(400, 'identifier, description, entity, loc, pos, and qrText are required.'),
-    );
+    throw new HttpError(400, 'identifier, description, entity, loc, pos, and qrText are required.');
   }
 
-  try {
-    const pdf = await LabelPdfService.buildItemLabel({
+  return sendPdf(
+    await LabelPdfService.buildItemLabel({
       identifier,
       description,
       entity,
@@ -46,12 +46,8 @@ router.post('/item', async (req, res, next) => {
       imageUrl,
       labelOffsetX,
       labelOffsetY,
-    });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.status(200).send(pdf);
-  } catch (error) {
-    next(error);
-  }
+    }),
+  );
 });
 
 function trimmedStringOrEmpty(value: unknown): string {
@@ -69,19 +65,19 @@ function sanitizeLabelValueRows(rows: unknown): PrintJobTravelerRow[] {
     .filter((row) => row.label && row.value);
 }
 
-router.post('/job-traveler', async (req, res, next) => {
-  const body = req.body as PrintJobTravelerBody;
+router.post('/job-traveler', async (c) => {
+  const body = c.get('body') as PrintJobTravelerBody;
 
   if (!Number.isFinite(body?.jobNumber) || body.jobNumber < 1) {
-    return next(new HttpError(400, 'A valid job number is required.'));
+    throw new HttpError(400, 'A valid job number is required.');
   }
 
   if (!Array.isArray(body?.jobDetails) || !body.jobDetails.length) {
-    return next(new HttpError(400, 'At least one job detail row is required.'));
+    throw new HttpError(400, 'At least one job detail row is required.');
   }
 
-  try {
-    const pdf = await LabelPdfService.buildJobTravelerPdf({
+  return sendPdf(
+    await LabelPdfService.buildJobTravelerPdf({
       jobNumber: body.jobNumber,
       barcodeText: trimmedStringOrEmpty(body.barcodeText),
       partImageUrl: typeof body.partImageUrl === 'string' ? body.partImageUrl.trim() : undefined,
@@ -106,12 +102,8 @@ router.post('/job-traveler', async (req, res, next) => {
             .filter((operation) => operation.op)
         : undefined,
       operatorNotes: typeof body.operatorNotes === 'string' ? body.operatorNotes.trim() : undefined,
-    });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.status(200).send(pdf);
-  } catch (error) {
-    next(error);
-  }
+    }),
+  );
 });
 
 export default router;

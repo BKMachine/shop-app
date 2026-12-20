@@ -1,16 +1,14 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import * as z from 'zod';
 import MachineService from '../../../database/lib/machine/machine_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import {
-  narrowKnownDevice,
-  requireAdmin,
-  requireKnownDevice,
-} from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
+const invalidMachine = invalid('Invalid machine data provided.', 'Invalid machine data provided:');
 
 /**
  * Whether a location is one its source can read. The status service connects to whatever a
@@ -66,53 +64,51 @@ function isDuplicateLocation(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 11000;
 }
 
-router.get('/machines', async (_req, res, next) => {
-  try {
-    const machines = await MachineService.list();
-    res.status(200).json(machines);
-  } catch (e) {
-    next(e);
-  }
+router.get('/machines', async (c) => {
+  const machines = await MachineService.list();
+  return c.json(machines);
 });
 
-router.post('/machines', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = MachineRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid machine data provided:', error.message);
-    return next(new HttpError(400, 'Invalid machine data provided.'));
-  }
-
-  try {
-    const machine = await MachineService.create(data);
-    res.status(201).json(machine);
-  } catch (e) {
-    if (isDuplicateLocation(e)) {
-      return next(new HttpError(409, 'Another machine already has this location.'));
+router.post(
+  '/machines',
+  requireKnownDevice,
+  requireAdmin,
+  zValidator('json', MachineRequest, invalidMachine),
+  async (c) => {
+    const data = c.req.valid('json');
+    try {
+      const machine = await MachineService.create(data);
+      return c.json(machine, 201);
+    } catch (e) {
+      if (isDuplicateLocation(e)) {
+        throw new HttpError(409, 'Another machine already has this location.');
+      }
+      throw e;
     }
-    next(e);
-  }
-});
+  },
+);
 
-router.put('/machines/:id', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const id = mongoObjectId.safeParse(req.params.id);
-  const { success, data, error } = MachineRequest.safeParse(req.body);
-  if (!id.success || !success) {
-    logger.error('Invalid machine data provided:', error?.message ?? 'invalid machine id');
-    return next(new HttpError(400, 'Invalid machine data provided.'));
-  }
+router.put(
+  '/machines/:id',
+  requireKnownDevice,
+  requireAdmin,
+  zValidator('param', z.object({ id: mongoObjectId }), invalidMachine),
+  zValidator('json', MachineRequest, invalidMachine),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const data = c.req.valid('json');
 
-  try {
-    const machine = await MachineService.update(id.data, data);
-    if (!machine) return next(new HttpError(404, 'Machine not found.'));
-    res.status(200).json(machine);
-  } catch (e) {
-    if (isDuplicateLocation(e)) {
-      return next(new HttpError(409, 'Another machine already has this location.'));
+    try {
+      const machine = await MachineService.update(id, data);
+      if (!machine) throw new HttpError(404, 'Machine not found.');
+      return c.json(machine);
+    } catch (e) {
+      if (isDuplicateLocation(e)) {
+        throw new HttpError(409, 'Another machine already has this location.');
+      }
+      throw e;
     }
-    next(e);
-  }
-});
+  },
+);
 
 export default router;

@@ -1,20 +1,17 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import * as z from 'zod';
 import DeviceService from '../../../database/lib/device/device_service.js';
 import ReviewService from '../../../database/lib/review/review_service.js';
 import logger from '../../../logger.js';
 import { isPrivateIp } from '../../../utilities/ip.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import {
-  getClientIp,
-  narrowKnownDevice,
-  requireAdmin,
-  requireKnownDevice,
-} from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { getClientIp, requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
 import { emitDeviceChanged } from '../../sockets.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 /**
  * A device as the app sees it: `isLan` is true for a request from the shop network, or when the
@@ -31,20 +28,23 @@ const RegisterDeviceRequest = z.strictObject({
   deviceType: z.enum(['pc', 'android', 'unknown']).default('unknown'),
 });
 
-router.post('/devices/register', async (req, res, next) => {
-  const { success, data, error } = RegisterDeviceRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid device registration data provided:', error.message);
-    return next(new HttpError(400, 'Invalid device registration data provided.'));
-  }
-
-  try {
+router.post(
+  '/devices/register',
+  zValidator(
+    'json',
+    RegisterDeviceRequest,
+    invalid(
+      'Invalid device registration data provided.',
+      'Invalid device registration data provided:',
+    ),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     const existing = await DeviceService.findDeviceById(data.deviceId);
-    if (existing) return next(new HttpError(409, 'This device is already registered.'));
+    if (existing) throw new HttpError(409, 'This device is already registered.');
 
-    const clientIp = getClientIp(req);
-    const userAgent =
-      typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
+    const clientIp = getClientIp(c);
+    const userAgent = c.req.header('user-agent') ?? null;
 
     const device = await DeviceService.addDevice({
       deviceId: data.deviceId,
@@ -67,22 +67,14 @@ router.post('/devices/register', async (req, res, next) => {
 
     await ReviewService.raiseDeviceReview(device);
     logger.info(`Device registered, waiting for approval: ${device.displayName} (${clientIp})`);
-    return res.status(201).json({ device: withLanFlag(device, clientIp) });
-  } catch (error) {
-    next(error);
-  }
-});
+    return c.json({ device: withLanFlag(device, clientIp) }, 201);
+  },
+);
 
-router.get('/devices/me', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-
-  try {
-    return res.status(200).json({
-      device: withLanFlag(req.device, req.deviceContext.clientIp),
-    });
-  } catch (error) {
-    next(error);
-  }
+router.get('/devices/me', requireKnownDevice, async (c) => {
+  return c.json({
+    device: withLanFlag(c.get('device'), c.get('deviceContext').clientIp),
+  });
 });
 
 /**
@@ -108,51 +100,45 @@ function forAdmin(device: { toObject(): DeviceFields; lastIp?: string | null }) 
 }
 
 // Every device with its IP and browser, so admins only.
-router.get('/devices', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-  try {
-    const devices = await DeviceService.listDevices();
-    res.status(200).json(devices.map(forAdmin));
-  } catch (error) {
-    next(error);
-  }
+router.get('/devices', requireKnownDevice, requireAdmin, async (c) => {
+  const devices = await DeviceService.listDevices();
+  return c.json(devices.map(forAdmin));
 });
 
-router.patch('/devices/:id', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const id = mongoObjectId.safeParse(req.params.id);
-  const body = DeviceSettingsRequest.safeParse(req.body);
-  if (!id.success) return next(new HttpError(400, 'Invalid device id.'));
-  if (!body.success) return next(new HttpError(400, 'Invalid device settings.'));
+router.patch(
+  '/devices/:id',
+  requireKnownDevice,
+  requireAdmin,
+  zValidator('param', z.object({ id: mongoObjectId }), invalid('Invalid device id.')),
+  zValidator('json', DeviceSettingsRequest, invalid('Invalid device settings.')),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const body = c.req.valid('json');
 
-  try {
-    if (body.data.blocked) {
-      if (id.data === req.deviceId)
-        return next(new HttpError(400, 'A device cannot block itself.'));
-      const target = await DeviceService.findDeviceByDbId(id.data);
-      if (target?.isAdmin) return next(new HttpError(400, 'An admin device cannot be blocked.'));
+    if (body.blocked) {
+      if (id === c.get('deviceId')) throw new HttpError(400, 'A device cannot block itself.');
+      const target = await DeviceService.findDeviceByDbId(id);
+      if (target?.isAdmin) throw new HttpError(400, 'An admin device cannot be blocked.');
     }
 
-    const device = await DeviceService.updateDeviceSettings(id.data, body.data);
-    if (!device) return next(new HttpError(404, 'No such device.'));
+    const device = await DeviceService.updateDeviceSettings(id, body);
+    if (!device) throw new HttpError(404, 'No such device.');
     logger.info(
-      `Device ${device.displayName} (${id.data}) changed by ${req.device.displayName}: ` +
-        JSON.stringify(body.data),
+      `Device ${device.displayName} (${id}) changed by ${c.get('device').displayName}: ` +
+        JSON.stringify(body),
     );
     // Approving lets it in; blocking one still waiting turns it away. Either answers its review.
-    if (body.data.approved || (body.data.blocked && !device.approved)) {
+    if (body.approved || (body.blocked && !device.approved)) {
       await ReviewService.closeDeviceReview(
-        id.data,
-        Boolean(body.data.approved),
-        { deviceId: req.deviceId, displayName: req.device.displayName },
+        id,
+        Boolean(body.approved),
+        { deviceId: c.get('deviceId'), displayName: c.get('device').displayName },
         device.displayName,
       );
     }
     emitDeviceChanged(device.deviceId);
-    res.status(200).json(forAdmin(device));
-  } catch (error) {
-    next(error);
-  }
-});
+    return c.json(forAdmin(device));
+  },
+);
 
 export default router;

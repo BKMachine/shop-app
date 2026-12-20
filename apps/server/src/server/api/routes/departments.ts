@@ -1,17 +1,18 @@
-import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
+import { zValidator } from '@hono/zod-validator';
 import * as z from 'zod';
 import DepartmentService from '../../../database/lib/department/department_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const DepartmentFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(40),
   color: z
     .string()
+    .trim()
     .regex(/^#[0-9a-f]{6}$/i)
     .optional(),
 });
@@ -27,45 +28,39 @@ const UpdateDepartmentRequest = z.strictObject({
   }),
 });
 
-router.get('/departments', async (_req, res, next) => {
-  try {
-    const departments = await DepartmentService.list();
-    res.status(200).json(departments);
-  } catch (e) {
-    next(e);
-  }
+router.get('/departments', async (c) => {
+  const departments = await DepartmentService.list();
+  return c.json(departments);
 });
 
-router.post('/departments', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateDepartmentRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid department data provided:', error.message);
-    return next(new HttpError(400, 'Invalid department data provided.'));
-  }
-
-  try {
+router.post(
+  '/departments',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateDepartmentRequest,
+    invalid('Invalid department data provided.', 'Invalid department data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     const department = await DepartmentService.create(data.department);
-    res.status(200).json(department);
-  } catch (e) {
-    next(e);
-  }
-});
+    return c.json(department);
+  },
+);
 
-router.put('/departments', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateDepartmentRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid department data provided:', error.message);
-    return next(new HttpError(400, 'Invalid department data provided.'));
-  }
-
-  try {
+router.put(
+  '/departments',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateDepartmentRequest,
+    invalid('Invalid department data provided.', 'Invalid department data provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
     const department = await DepartmentService.update(data.department);
-    res.status(200).json(department);
-  } catch (e) {
-    next(e);
-  }
-});
+    return c.json(department);
+  },
+);
 
 export default router;

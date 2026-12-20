@@ -1,21 +1,22 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import { isDayKey, MAX_SCHEDULE_DAYS } from '@repo/utilities/schedule';
-import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import ScheduleService, {
   ScheduleNotFoundError,
 } from '../../../database/lib/schedule/schedule_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { narrowKnownDevice, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { createRouter, sendStatus } from '../../context.js';
+import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 /** The most entries one move can shift; a full row on the busiest machine is well under this. */
 const MAX_PLACEMENTS = 500;
 
-const dayKey = z.string().refine(isDayKey, { message: 'Expected a YYYY-MM-DD date.' });
+const dayKey = z.string().trim().refine(isDayKey, { message: 'Expected a YYYY-MM-DD date.' });
 
 const placementFields = {
   machineId: mongoObjectId,
@@ -69,102 +70,93 @@ const ListScheduleQuery = z.strictObject({
 });
 
 const ListEndedScheduleQuery = z.strictObject({ before: dayKey });
+const invalidRange = invalid('Invalid schedule range.');
 
-router.get('/schedule', async (req, res, next) => {
-  const { success, data } = ListScheduleQuery.safeParse(req.query);
-  if (!success) return next(new HttpError(400, 'Invalid schedule range.'));
+router.get('/schedule', zValidator('query', ListScheduleQuery, invalidRange), async (c) => {
+  const data = c.req.valid('query');
 
-  try {
-    const entries = await ScheduleService.list(data);
-    res.status(200).json(entries);
-  } catch (e) {
-    next(e);
-  }
+  const entries = await ScheduleService.list(data);
+  return c.json(entries);
 });
 
-router.get('/schedule/ended', async (req, res, next) => {
-  const { success, data } = ListEndedScheduleQuery.safeParse(req.query);
-  if (!success) return next(new HttpError(400, 'Invalid schedule range.'));
+router.get(
+  '/schedule/ended',
+  zValidator('query', ListEndedScheduleQuery, invalidRange),
+  async (c) => {
+    const data = c.req.valid('query');
 
-  try {
     const ended = await ScheduleService.listEnded(data.before);
-    res.status(200).json(ended);
-  } catch (e) {
-    next(e);
-  }
+    return c.json(ended);
+  },
+);
+
+router.get('/schedule/settings', async (c) => {
+  const settings = await ScheduleService.getSettings();
+  return c.json(settings);
 });
 
-router.get('/schedule/settings', async (_req, res, next) => {
-  try {
-    const settings = await ScheduleService.getSettings();
-    res.status(200).json(settings);
-  } catch (e) {
-    next(e);
-  }
-});
+router.put(
+  '/schedule/settings',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    UpdateScheduleSettingsRequest,
+    invalid('Invalid schedule settings.', 'Invalid schedule settings provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    const settings = await ScheduleService.updateSettings(data.settings, c.get('deviceId'));
+    return c.json(settings);
+  },
+);
 
-router.put('/schedule/settings', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateScheduleSettingsRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid schedule settings provided:', error.message);
-    return next(new HttpError(400, 'Invalid schedule settings.'));
-  }
+router.post(
+  '/schedule',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    CreateScheduleEntryRequest,
+    invalid('Invalid schedule entry.', 'Invalid schedule entry provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    try {
+      const entry = await ScheduleService.create(data.entry, data.pushed ?? [], c.get('deviceId'));
+      return c.json(entry, 201);
+    } catch (e) {
+      if (e instanceof ScheduleNotFoundError) throw new HttpError(404, e.message);
+      throw e;
+    }
+  },
+);
 
-  try {
-    const settings = await ScheduleService.updateSettings(data.settings, req.deviceId);
-    res.status(200).json(settings);
-  } catch (e) {
-    next(e);
-  }
-});
+router.put(
+  '/schedule',
+  requireKnownDevice,
+  zValidator(
+    'json',
+    PlaceScheduleEntriesRequest,
+    invalid('Invalid schedule placements.', 'Invalid schedule placements provided:'),
+  ),
+  async (c) => {
+    const data = c.req.valid('json');
+    try {
+      await ScheduleService.place(data.entries, c.get('deviceId'));
+      return sendStatus(c, 204);
+    } catch (e) {
+      if (e instanceof ScheduleNotFoundError) throw new HttpError(404, e.message);
+      throw e;
+    }
+  },
+);
 
-router.post('/schedule', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateScheduleEntryRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid schedule entry provided:', error.message);
-    return next(new HttpError(400, 'Invalid schedule entry.'));
-  }
+router.delete('/schedule/:id', requireKnownDevice, async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid schedule entry id.');
 
-  try {
-    const entry = await ScheduleService.create(data.entry, data.pushed ?? [], req.deviceId);
-    res.status(201).json(entry);
-  } catch (e) {
-    if (e instanceof ScheduleNotFoundError) return next(new HttpError(404, e.message));
-    next(e);
-  }
-});
-
-router.put('/schedule', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = PlaceScheduleEntriesRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid schedule placements provided:', error.message);
-    return next(new HttpError(400, 'Invalid schedule placements.'));
-  }
-
-  try {
-    await ScheduleService.place(data.entries, req.deviceId);
-    res.sendStatus(204);
-  } catch (e) {
-    if (e instanceof ScheduleNotFoundError) return next(new HttpError(404, e.message));
-    next(e);
-  }
-});
-
-router.delete('/schedule/:id', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid schedule entry id.'));
-
-  try {
-    const removed = await ScheduleService.remove(id, req.deviceId);
-    if (!removed) return next(new HttpError(404, 'Schedule entry not found.'));
-    res.sendStatus(204);
-  } catch (e) {
-    next(e);
-  }
+  const removed = await ScheduleService.remove(id, c.get('deviceId'));
+  if (!removed) throw new HttpError(404, 'Schedule entry not found.');
+  return sendStatus(c, 204);
 });
 
 export default router;

@@ -1,6 +1,5 @@
 /// <reference path="./src/api.d.ts" />
 /// <reference path="./src/elastic.d.ts" />
-/// <reference path="./src/express.d.ts" />
 /// <reference path="./src/machine.d.ts" />
 /// <reference path="./src/materials.d.ts" />
 /// <reference path="./src/mtconnect.d.ts" />

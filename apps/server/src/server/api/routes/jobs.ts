@@ -1,21 +1,17 @@
+import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { Router } from 'express';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import Jobs, {
   JobNotFoundError,
   JobValidationError,
 } from '../../../database/lib/job/job_service.js';
-import logger from '../../../logger.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
-import { normalizeQueryValue } from '../../../utilities/normalizeQueryValue.js';
-import {
-  narrowKnownDevice,
-  requireAdmin,
-  requireKnownDevice,
-} from '../../middleware/knownDevices.js';
+import { createRouter } from '../../context.js';
+import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
+import { invalid } from '../../validation.js';
 
-const router: Router = Router();
+const router = createRouter();
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -54,15 +50,15 @@ const productionTaskSchema = z.strictObject({
 const shipmentScheduleEntrySchema = z.strictObject({
   shipDate: z.preprocess(coerceJobDate, z.coerce.date()),
   qty: z.coerce.number().int().positive(),
-  po: z.string().optional(),
-  lineId: z.string().optional(),
+  po: z.string().trim().optional(),
+  lineId: z.string().trim().optional(),
 });
 const shipmentRecordSchema = z.strictObject({
   id: z.string().trim().min(1),
   shippedAt: z.preprocess(coerceJobDate, z.coerce.date()),
   qty: z.coerce.number().int().positive(),
-  po: z.string().optional(),
-  lineId: z.string().optional(),
+  po: z.string().trim().optional(),
+  lineId: z.string().trim().optional(),
 });
 
 const JobFieldsSchema = z.strictObject({
@@ -76,13 +72,13 @@ const JobFieldsSchema = z.strictObject({
   completedOn: jobDateSchema,
   materialOrderedOn: jobDateSchema,
   materialOnHandOn: jobDateSchema,
-  customerPo: z.string().optional(),
+  customerPo: z.string().trim().optional(),
   priority: z.enum(['low', 'normal', 'rush']).optional(),
-  notes: z.string().optional(),
-  customerName: z.string().optional(),
-  partNumber: z.string().optional(),
-  partDescription: z.string().optional(),
-  partRevision: z.string().optional(),
+  notes: z.string().trim().optional(),
+  customerName: z.string().trim().optional(),
+  partNumber: z.string().trim().optional(),
+  partDescription: z.string().trim().optional(),
+  partRevision: z.string().trim().optional(),
   shipmentSchedule: z.array(shipmentScheduleEntrySchema).optional(),
   shipmentRecords: z.array(shipmentRecordSchema).optional(),
   productionTasks: z.array(productionTaskSchema).optional(),
@@ -106,46 +102,38 @@ function toJobHttpError(error: unknown): HttpError | null {
   return null;
 }
 
-router.get('/jobs', async (req, res, next) => {
-  try {
-    const data = await Jobs.list({
-      search: normalizeQueryValue(req.query.search),
-      jobNumber: Number(normalizeQueryValue(req.query.jobNumber)),
-      customer: normalizeQueryValue(req.query.customer),
-      part: normalizeQueryValue(req.query.part),
-      status:
-        normalizeQueryValue(req.query.status) === 'closed'
-          ? 'closed'
-          : normalizeQueryValue(req.query.status) === 'not_closed'
-            ? 'not_closed'
-            : normalizeQueryValue(req.query.status) === 'in_process'
-              ? 'in_process'
-              : normalizeQueryValue(req.query.status) === 'machining_complete'
-                ? 'machining_complete'
-                : normalizeQueryValue(req.query.status) === 'open'
-                  ? 'open'
-                  : undefined,
-      departments: normalizeQueryValue(req.query.departments),
-      dueBefore: normalizeQueryValue(req.query.dueBefore),
-      dueAfter: normalizeQueryValue(req.query.dueAfter),
-      sort: normalizeQueryValue(req.query.sort),
-      order: normalizeQueryValue(req.query.order) === 'desc' ? 'desc' : 'asc',
-      limit: Number(normalizeQueryValue(req.query.limit)),
-      offset: Number(normalizeQueryValue(req.query.offset)),
-    });
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/jobs', async (c) => {
+  const data = await Jobs.list({
+    search: c.req.query('search'),
+    jobNumber: Number(c.req.query('jobNumber')),
+    customer: c.req.query('customer'),
+    part: c.req.query('part'),
+    status:
+      c.req.query('status') === 'closed'
+        ? 'closed'
+        : c.req.query('status') === 'not_closed'
+          ? 'not_closed'
+          : c.req.query('status') === 'in_process'
+            ? 'in_process'
+            : c.req.query('status') === 'machining_complete'
+              ? 'machining_complete'
+              : c.req.query('status') === 'open'
+                ? 'open'
+                : undefined,
+    departments: c.req.query('departments'),
+    dueBefore: c.req.query('dueBefore'),
+    dueAfter: c.req.query('dueAfter'),
+    sort: c.req.query('sort'),
+    order: c.req.query('order') === 'desc' ? 'desc' : 'asc',
+    limit: Number(c.req.query('limit')),
+    offset: Number(c.req.query('offset')),
+  });
+  return c.json(data);
 });
 
 // Every job's part id, by job id (pictures schedule bookings in the audit trail)
-router.get('/jobs/part-ids', async (_req, res, next) => {
-  try {
-    res.status(200).json(await Jobs.listPartIds());
-  } catch (e) {
-    next(e);
-  }
+router.get('/jobs/part-ids', async (c) => {
+  return c.json(await Jobs.listPartIds());
 });
 
 const PartsPerCountQuery = z.object({
@@ -154,107 +142,88 @@ const PartsPerCountQuery = z.object({
 });
 
 // The parts per cycle the part's latest task for an op was set to, which a new one starts at
-router.get('/jobs/parts-per-count', async (req, res, next) => {
-  const { success, data } = PartsPerCountQuery.safeParse(req.query);
-  if (!success) return next(new HttpError(400, 'Give the part id, and the op if there is one.'));
-  try {
-    res
-      .status(200)
-      .json({ partsPerCount: await Jobs.lastPartsPerCount(data.part, data.op ?? null) });
-  } catch (e) {
-    next(e);
-  }
+router.get(
+  '/jobs/parts-per-count',
+  zValidator('query', PartsPerCountQuery, invalid('Give the part id, and the op if there is one.')),
+  async (c) => {
+    const data = c.req.valid('query');
+    return c.json({ partsPerCount: await Jobs.lastPartsPerCount(data.part, data.op ?? null) });
+  },
+);
+
+router.get('/jobs/machine-dashboard', async (c) => {
+  const data = await Jobs.listMachineDashboard();
+  return c.json(data);
 });
 
-router.get('/jobs/machine-dashboard', async (_req, res, next) => {
-  try {
-    const data = await Jobs.listMachineDashboard();
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+router.get('/jobs/history/part/:partId', async (c) => {
+  const { partId } = c.req.param();
+  if (!isValidId(partId)) throw new HttpError(400, 'Invalid part id');
+
+  const data = await Jobs.listHistoryByPart(partId, {
+    sort: c.req.query('sort'),
+    order: c.req.query('order') === 'desc' ? 'desc' : 'asc',
+    limit: Number(c.req.query('limit')),
+    offset: Number(c.req.query('offset')),
+  });
+  return c.json(data);
 });
 
-router.get('/jobs/history/part/:partId', async (req, res, next) => {
-  const { partId } = req.params;
-  if (!isValidId(partId)) return next(new HttpError(400, 'Invalid part id'));
+router.get('/jobs/:id', async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid job id');
 
-  try {
-    const data = await Jobs.listHistoryByPart(partId, {
-      sort: normalizeQueryValue(req.query.sort),
-      order: normalizeQueryValue(req.query.order) === 'desc' ? 'desc' : 'asc',
-      limit: Number(normalizeQueryValue(req.query.limit)),
-      offset: Number(normalizeQueryValue(req.query.offset)),
-    });
-    res.status(200).json(data);
-  } catch (e) {
-    next(e);
-  }
+  const job = await Jobs.findById(id);
+  if (!job) throw new HttpError(404, 'Job not found.');
+  return c.json(job);
 });
 
-router.get('/jobs/:id', async (req, res, next) => {
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid job id'));
+router.post(
+  '/jobs',
+  requireKnownDevice,
+  zValidator('json', CreateJobRequest, invalid('Invalid job data.', 'Invalid job data provided:')),
+  async (c) => {
+    const data = c.req.valid('json');
+    try {
+      const job = await Jobs.create(data.job, c.get('deviceId'));
+      return c.json(job);
+    } catch (e) {
+      const httpError = toJobHttpError(e);
+      if (httpError) throw httpError;
+      throw e;
+    }
+  },
+);
+
+router.put(
+  '/jobs',
+  requireKnownDevice,
+  zValidator('json', UpdateJobRequest, invalid('Invalid job data.', 'Invalid job data provided:')),
+  async (c) => {
+    const data = c.req.valid('json');
+    try {
+      const job = await Jobs.update(data.job, c.get('deviceId'));
+      return c.json(job);
+    } catch (e) {
+      const httpError = toJobHttpError(e);
+      if (httpError) throw httpError;
+      throw e;
+    }
+  },
+);
+
+router.delete('/jobs/:id', requireKnownDevice, requireAdmin, async (c) => {
+  const { id } = c.req.param();
+  if (!isValidId(id)) throw new HttpError(400, 'Invalid job id');
 
   try {
-    const job = await Jobs.findById(id);
-    if (!job) return next(new HttpError(404, 'Job not found.'));
-    res.status(200).json(job);
-  } catch (e) {
-    next(e);
-  }
-});
-
-router.post('/jobs', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = CreateJobRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid job data provided:', error.message);
-    return next(new HttpError(400, 'Invalid job data.'));
-  }
-
-  try {
-    const job = await Jobs.create(data.job, req.deviceId);
-    res.status(200).json(job);
+    const removed = await Jobs.remove(id, c.get('deviceId'));
+    if (!removed) throw new HttpError(404, 'Job not found.');
+    return c.json({ success: true, id });
   } catch (e) {
     const httpError = toJobHttpError(e);
-    if (httpError) return next(httpError);
-    next(e);
-  }
-});
-
-router.put('/jobs', requireKnownDevice, async (req, res, next) => {
-  narrowKnownDevice(req);
-  const { success, data, error } = UpdateJobRequest.safeParse(req.body);
-  if (!success) {
-    logger.error('Invalid job data provided:', error.message);
-    return next(new HttpError(400, 'Invalid job data.'));
-  }
-
-  try {
-    const job = await Jobs.update(data.job, req.deviceId);
-    res.status(200).json(job);
-  } catch (e) {
-    const httpError = toJobHttpError(e);
-    if (httpError) return next(httpError);
-    next(e);
-  }
-});
-
-router.delete('/jobs/:id', requireKnownDevice, requireAdmin, async (req, res, next) => {
-  narrowKnownDevice(req);
-
-  const { id } = req.params;
-  if (!isValidId(id)) return next(new HttpError(400, 'Invalid job id'));
-
-  try {
-    const removed = await Jobs.remove(id, req.deviceId);
-    if (!removed) return next(new HttpError(404, 'Job not found.'));
-    res.status(200).json({ success: true, id });
-  } catch (e) {
-    const httpError = toJobHttpError(e);
-    if (httpError) return next(httpError);
-    next(e);
+    if (httpError) throw httpError;
+    throw e;
   }
 });
 
