@@ -14,6 +14,7 @@ import type { ShipmentDoc } from '../shipment/shipment_model.js';
 import type { ShipperDoc } from '../shipper/shipper_model.js';
 import type { SupplierDoc } from '../supplier/supplier_model.js';
 import type { ToolDoc, ToolPopulatedDoc } from '../tool/tool_model.js';
+import ToolModel from '../tool/tool_model.js';
 import type { VendorDoc } from '../vendor/vendor_model.js';
 import Audit from './audit_model.js';
 
@@ -710,6 +711,80 @@ async function rankStockChanges(
   };
 }
 
+// Each tool's stock taken out and put back, by shop day, with what it cost. Outliers (see
+// maxChange) are left out. A tool's name and category are its current ones, or its last edit's if
+// it has been deleted since.
+async function getToolUseByDay(filter: {
+  from: Date;
+  to: Date;
+  timeZone: string;
+  maxChange: number;
+}): Promise<ToolUseRow[]> {
+  const unitsOut = { $max: [{ $subtract: ['$old.stock', '$new.stock'] }, 0] };
+  const unitsIn = { $max: [deltaExpr, 0] };
+  const cost = { $ifNull: ['$new.cost', { $ifNull: ['$old.cost', 0] }] };
+  const groups = await Audit.aggregate<{
+    _id: { day: string; tool: Types.ObjectId };
+    unitsOut: number;
+    unitsIn: number;
+    costOut: number;
+    costIn: number;
+    snapshot: { item?: string; description?: string; category?: string; toolType?: unknown };
+  }>([
+    ...stockChangeMatch({
+      type: 'tool',
+      from: filter.from,
+      to: filter.to,
+      maxChange: filter.maxChange,
+    }),
+    { $match: { $expr: { $lt: [{ $abs: deltaExpr }, filter.maxChange] } } },
+    { $sort: { timestamp: 1, _id: 1 } },
+    {
+      $group: {
+        _id: {
+          day: {
+            $dateToString: { format: '%Y-%m-%d', date: '$timestamp', timezone: filter.timeZone },
+          },
+          tool: '$new._id',
+        },
+        unitsOut: { $sum: unitsOut },
+        unitsIn: { $sum: unitsIn },
+        costOut: { $sum: { $multiply: [unitsOut, cost] } },
+        costIn: { $sum: { $multiply: [unitsIn, cost] } },
+        snapshot: {
+          $last: {
+            item: '$new.item',
+            description: '$new.description',
+            category: '$new.category',
+            toolType: '$new.toolType',
+          },
+        },
+      },
+    },
+    { $sort: { '_id.day': 1 } },
+  ]);
+
+  const ids = [...new Set(groups.map((group) => String(group._id.tool)))];
+  const tools = await ToolModel.find({ _id: { $in: ids } }, 'item description category toolType')
+    .lean()
+    .exec();
+  const toolById = new Map(tools.map((tool) => [String(tool._id), tool]));
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+  return groups.map(({ _id, snapshot, ...totals }) => {
+    const tool = toolById.get(String(_id.tool));
+    return {
+      day: _id.day,
+      id: String(_id.tool),
+      item: text(tool?.item ?? snapshot.item),
+      description: text(tool?.description ?? snapshot.description),
+      category: text(tool?.category ?? snapshot.category) || 'other',
+      toolType: text(tool?.toolType ?? snapshot.toolType),
+      ...totals,
+    };
+  });
+}
+
 // One item's stock changes over a range, oldest first, outliers included and flagged, with totals
 // over the whole range.
 async function getStockChanges(
@@ -782,6 +857,7 @@ const AuditService = {
   addAudit,
   rankStockChanges,
   getStockChanges,
+  getToolUseByDay,
   getAllAudits,
   addToolAudit,
   getToolAudits,

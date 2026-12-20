@@ -21,7 +21,6 @@ import ShopMapView from '@/views/ShopMapView.vue';
 import StatusView from '@/views/StatusView.vue';
 import StatusSettingsView from '@/views/status/StatusSettingsView.vue';
 import TestView from '@/views/TestView.vue';
-import ToolReportView from '@/views/tools/ToolReportView.vue';
 import ToolsView from '@/views/tools/ToolsView.vue';
 import ToolView from '@/views/tools/ToolView.vue';
 
@@ -105,11 +104,6 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: SettingsView,
-    },
-    {
-      path: '/report',
-      name: 'toolReport',
-      component: ToolReportView,
     },
     {
       path: '/parts',

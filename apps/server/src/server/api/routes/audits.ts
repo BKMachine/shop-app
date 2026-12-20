@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { DateTime } from 'luxon';
 import { Types } from 'mongoose';
 import Audit from '../../../database/lib/audit/audit_service.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
@@ -17,6 +18,33 @@ router.post('/audits/tools', async (req, res, next) => {
   try {
     const audits = await Audit.getAllToolAudits(from, to);
     res.status(200).json(audits);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Tool stock taken out and put back by shop day, for the Tooling report. from and to are shop days
+// (YYYY-MM-DD), both included.
+const SHOP_TIME_ZONE = 'America/Denver';
+// A stock change this large is a data-entry mistake, such as a barcode scanned into the field.
+const TOOL_USE_MAX_CHANGE = 10_000;
+
+router.get('/audits/tools/use', async (req, res, next) => {
+  const day = (value: unknown) =>
+    typeof value === 'string' ? DateTime.fromISO(value, { zone: SHOP_TIME_ZONE }) : null;
+  const from = day(req.query.from);
+  const to = day(req.query.to);
+  if (!from?.isValid || !to?.isValid || from > to)
+    return next(new HttpError(400, 'from and to must be dates, from no later than to.'));
+
+  try {
+    const rows = await Audit.getToolUseByDay({
+      from: from.startOf('day').toJSDate(),
+      to: to.endOf('day').toJSDate(),
+      timeZone: SHOP_TIME_ZONE,
+      maxChange: TOOL_USE_MAX_CHANGE,
+    });
+    res.status(200).json(rows);
   } catch (e) {
     next(e);
   }

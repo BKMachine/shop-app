@@ -1,8 +1,8 @@
 <template>
-  <v-container class="tool-reorder">
+  <v-card class="tool-reorder" rounded="lg">
     <div class="tool-reorder__top">
       <div>
-        <h1 class="tool-reorder__title">Tool Reorder</h1>
+        <div class="text-title-large">Reorder</div>
         <p class="tool-reorder__intro">
           Tools at or below their minimum with Auto Reorder on, plus manual orders. The reorder
           email lists the ones not yet ordered, every Monday at 8 AM.
@@ -114,7 +114,7 @@
       title="Send the reorder email?"
       @confirm="mail"
     />
-  </v-container>
+  </v-card>
 </template>
 
 <script setup lang="ts">
@@ -245,6 +245,10 @@ async function mail() {
 </script>
 
 <style scoped>
+.tool-reorder {
+  padding: 16px;
+}
+
 .tool-reorder__top {
   display: flex;
   align-items: flex-end;
@@ -253,15 +257,9 @@ async function mail() {
   margin-bottom: 8px;
 }
 
-.tool-reorder__title {
-  margin: 8px 0 2px;
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
 .tool-reorder__intro,
 .tool-reorder__empty {
-  margin: 0 0 12px;
+  margin: 2px 0 12px;
   color: rgba(var(--v-theme-on-surface), 0.65);
   font-size: 0.875rem;
 }
@@ -277,7 +275,7 @@ async function mail() {
 }
 
 .tool-reorder__vendor {
-  margin: 22px 0 4px;
+  margin: 18px 0 4px;
   font-size: 1rem;
   font-weight: 700;
 }

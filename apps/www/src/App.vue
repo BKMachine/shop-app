@@ -142,9 +142,6 @@
         >
           Activity
         </v-list-item>
-        <v-list-item link prepend-icon="mdi-cart-outline" :to="{ name: 'toolReport' }">
-          Tool Reorder
-        </v-list-item>
         <v-divider />
         <v-list-item
           v-if="isAdmin"

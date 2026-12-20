@@ -61,6 +61,22 @@ declare global {
   type ToolCategory = 'milling' | 'turning' | 'swiss' | 'other';
   type ToolFilterCategory = ToolCategory | 'all';
 
+  /** One tool's stock taken out and put back on one shop day, at the tool's cost then. */
+  interface ToolUseRow {
+    /** The shop day, YYYY-MM-DD. */
+    day: string;
+    id: string;
+    item: string;
+    description: string;
+    category: string;
+    toolType: string;
+    unitsOut: number;
+    unitsIn: number;
+    /** Dollars: the units out at the cost the tool had when each was taken. */
+    costOut: number;
+    costIn: number;
+  }
+
   interface ToolCategoryGroups {
     milling: string[];
     turning: string[];
