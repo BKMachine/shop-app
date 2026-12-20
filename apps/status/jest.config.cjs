@@ -4,6 +4,8 @@ module.exports = {
   transform: {
     // Types are covered by `check-types`; Jest only needs the code transpiled.
     // The package is ESM, but Jest runs here in CommonJS mode so that jest.mock() works.
+    // ESM-only dependencies such as hono load through require(esm), which needs the
+    // --experimental-vm-modules flag the test script sets.
     '^.+.tsx?$': [
       'ts-jest',
       {

@@ -1,5 +1,5 @@
+import client from '@prometheus-io/client';
 import type { Request, Response } from 'express';
-import client from 'prom-client';
 
 const METRIC_PREFIX = 'shop_app_server_';
 const METRIC_LABELS = ['method', 'route', 'status'] as const;

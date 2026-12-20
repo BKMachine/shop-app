@@ -51,35 +51,32 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-new CronJob(
-  '0 0 8 * * 1',
-  () => {
+CronJob.from({
+  cronTime: '0 0 8 * * 1',
+  onTick: () => {
     reorders().catch((error) => logger.error(error));
   },
-  null,
-  true,
-  REPORT_TIME_ZONE,
-);
+  start: true,
+  timeZone: REPORT_TIME_ZONE,
+});
 
-new CronJob(
-  '0 0 17 * * 1-5',
-  () => {
+CronJob.from({
+  cronTime: '0 0 17 * * 1-5',
+  onTick: () => {
     jobReport('daily').catch((error) => logger.error(error));
   },
-  null,
-  true,
-  REPORT_TIME_ZONE,
-);
+  start: true,
+  timeZone: REPORT_TIME_ZONE,
+});
 
-new CronJob(
-  '0 5 17 * * 5',
-  () => {
+CronJob.from({
+  cronTime: '0 5 17 * * 5',
+  onTick: () => {
     jobReport('weekly').catch((error) => logger.error(error));
   },
-  null,
-  true,
-  REPORT_TIME_ZONE,
-);
+  start: true,
+  timeZone: REPORT_TIME_ZONE,
+});
 
 // TODO: Rework the reorder email, or send each supplier its own order
 // directly (the list is already grouped by supplier). Not decided yet.

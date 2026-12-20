@@ -25,7 +25,7 @@ api.route('/presence', presence);
 
 /** Tells every open status board to reload itself. */
 api.post('/refresh', bodyLimit({ maxSize: 1024 }), async (c) => {
-  const body: { token?: unknown } | null = await c.req.json().catch(() => null);
+  const body = await c.req.json<{ token?: unknown } | null>().catch(() => null);
   if (!isRefreshToken(body?.token)) return c.body(null, 401);
   emit('refresh');
   return c.body(null, 204);
