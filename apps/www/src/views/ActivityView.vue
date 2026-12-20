@@ -93,6 +93,7 @@
                 'activity-row',
                 {
                   'activity-row--edit': row.kind === 'edit',
+                  'activity-row--recent': isRecent(row),
                   'activity-row--selected': selected?.id === row.id,
                 },
               ]"
@@ -685,6 +686,16 @@ onBeforeUnmount(() => {
 .activity-row:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: -2px;
+}
+
+/* In the last hour: a faint tint and a thin bar, lighter than a selected row. */
+.activity-row--recent {
+  background: rgba(var(--v-theme-primary), 0.04);
+  box-shadow: inset 2px 0 0 rgba(var(--v-theme-primary), 0.45);
+}
+
+.activity-row--recent:hover {
+  background: rgba(var(--v-theme-primary), 0.06);
 }
 
 .activity-row--selected,
