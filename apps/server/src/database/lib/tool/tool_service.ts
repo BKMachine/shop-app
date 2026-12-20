@@ -5,6 +5,9 @@ import escapeRegExp from '../../../utilities/escapeRegExp.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
 import { getSortDirection } from '../../../utilities/sorting.js';
 import Audit from '../audit/audit_service.js';
+// Registers the supplier and vendor models that tools populate from.
+import '../supplier/supplier_model.js';
+import '../vendor/vendor_model.js';
 import Tool, { type ToolDoc, type ToolPopulatedDoc } from './tool_model.js';
 
 const validSortFields = new Set([

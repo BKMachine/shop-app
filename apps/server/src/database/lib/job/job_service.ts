@@ -466,6 +466,31 @@ function buildListFilter(query: JobListQuery): Record<string, unknown> {
     ];
   }
 
+  // A PO or line ID is matched whole, in any case, against the job's PO and its planned and
+  // recorded shipments'.
+  const and: Record<string, unknown>[] = [];
+  const exactly = (text: string) => ({ $regex: `^${escapeRegExp(text)}$`, $options: 'i' });
+  const po = normalizeText(query.po);
+  if (po) {
+    and.push({
+      $or: [
+        { customerPo: exactly(po) },
+        { 'shipmentSchedule.po': exactly(po) },
+        { 'shipmentRecords.po': exactly(po) },
+      ],
+    });
+  }
+  const lineId = normalizeText(query.lineId);
+  if (lineId) {
+    and.push({
+      $or: [
+        { 'shipmentSchedule.lineId': exactly(lineId) },
+        { 'shipmentRecords.lineId': exactly(lineId) },
+      ],
+    });
+  }
+  if (and.length) filter.$and = and;
+
   return filter;
 }
 
@@ -702,7 +727,10 @@ async function list(query: JobListQuery = {}): Promise<JobListResponse> {
       .map((id) => id.trim())
       .filter(Boolean);
     const partIds = await Part.distinct('_id', { 'routing.department': { $in: departments } });
-    filter.$and = [{ part: { $in: partIds } }];
+    filter.$and = [
+      ...((filter.$and as Record<string, unknown>[] | undefined) ?? []),
+      { part: { $in: partIds } },
+    ];
   }
   const limit = clampLimit(query.limit, 50, 200);
   const offset = clampOffset(query.offset);

@@ -1,3 +1,4 @@
+import { getOrderQty, isManualOrderQty } from '@repo/utilities/tools';
 import { CronJob } from 'cron';
 import nodemailer from 'nodemailer';
 import Reports from '../database/lib/report/report_service.js';
@@ -16,26 +17,6 @@ type ReorderTool = ToolPopulatedDoc & {
 
 function isReorderTool(tool: ToolPopulatedDoc): tool is ReorderTool {
   return Boolean(tool.vendor && tool.supplier && tool.item);
-}
-
-type OrderQtyFields = Pick<
-  ToolFields,
-  'autoReorder' | 'stock' | 'reorderThreshold' | 'reorderQty' | 'manualOrderQty'
->;
-
-// Reorder qty only counts when the auto reorder has actually triggered
-function getAutoOrderQty(tool: OrderQtyFields): number {
-  const triggered = tool.autoReorder && tool.stock <= tool.reorderThreshold;
-  return triggered ? Number(tool.reorderQty) || 0 : 0;
-}
-
-// Order the larger of the triggered auto reorder qty and the manual order qty
-function getOrderQty(tool: OrderQtyFields): number {
-  return Math.max(getAutoOrderQty(tool), Number(tool.manualOrderQty) || 0);
-}
-
-function isManualOrderQty(tool: OrderQtyFields): boolean {
-  return (Number(tool.manualOrderQty) || 0) > getAutoOrderQty(tool);
 }
 
 const transporter = nodemailer.createTransport({

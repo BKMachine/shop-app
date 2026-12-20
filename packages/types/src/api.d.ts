@@ -355,6 +355,10 @@ declare global {
     status?: JobListStatusFilter;
     /** Department `_id`s, comma separated: only jobs whose part has a routing op in one of them. */
     departments?: string;
+    /** A PO, matched whole against the job's PO and its planned and recorded shipments'. */
+    po?: string;
+    /** A PO line ID, matched whole against the job's planned and recorded shipments'. */
+    lineId?: string;
     dueBefore?: string;
     dueAfter?: string;
     sort?: string;

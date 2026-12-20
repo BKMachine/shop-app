@@ -2,6 +2,7 @@ import { HttpError } from '@repo/utilities/errors';
 import type { Types } from 'mongoose';
 import logger from '../../../logger.js';
 import { emit } from '../../../server/sockets.js';
+import { getCycleTimes } from '../../../services/status_api_client.js';
 import type { DeviceDoc } from '../device/device_model.js';
 import Job from '../job/job_model.js';
 import JobService from '../job/job_service.js';
@@ -24,7 +25,6 @@ const CYCLE_TIME_DAYS = 14;
 const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 /** After the server starts, so a restart loop doesn't hammer the status app. */
 const FIRST_REFRESH_MS = 60 * 1000;
-const STATUS_TIMEOUT_MS = 60 * 1000;
 
 let refreshTimer: NodeJS.Timeout | undefined;
 let firstTimer: NodeJS.Timeout | undefined;
@@ -368,28 +368,13 @@ async function closeDeviceReview(
   announce();
 }
 
-/**
- * Ops summed from ended tasks, and the tasks still running. A status app older than the split
- * gives no running tasks, so nothing is warned about or taken back.
- */
-async function fetchCycleTimes(baseUrl: string): Promise<CycleTimes> {
-  const url = new URL('api/stats/cycle-times', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
-  url.searchParams.set('days', String(CYCLE_TIME_DAYS));
-  const response = await fetch(url, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`the status app answered ${response.status}`);
-  const body = (await response.json()) as Partial<CycleTimes>;
-  return {
-    ops: Array.isArray(body.ops) ? body.ops : [],
-    running: Array.isArray(body.running) ? body.running : [],
-  };
-}
-
 /** Brings the cycle time reviews up to date with what the machines have taken lately. */
 async function refreshCycleTimes(): Promise<ReviewRefreshResult> {
-  const baseUrl = process.env.STATUS_API_URL;
-  if (!baseUrl)
+  if (!process.env.STATUS_API_URL)
     throw new HttpError(503, 'STATUS_API_URL is not set, so cycle times can’t be read.');
-  const { ops, running } = await fetchCycleTimes(baseUrl);
+  // A status app older than the split gives no running tasks, so nothing is warned about or
+  // taken back.
+  const { ops, running } = await getCycleTimes(CYCLE_TIME_DAYS);
   const result: ReviewRefreshResult = {
     created: 0,
     updated: 0,

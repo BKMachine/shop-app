@@ -995,6 +995,7 @@
 </template>
 
 <script setup lang="ts">
+import { allocateShipments } from '@repo/utilities/jobs';
 import { formatRoutingOp } from '@repo/utilities/parts';
 import { calculateTaskBusinessDurationMs } from '@repo/utilities/time';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -1690,46 +1691,20 @@ const plannedShipmentGapMessage = computed(() => {
 
 // Recorded shipments fill the plan. A shipment with a line ID fills the planned row with the same
 // line ID first (and the same PO, when both have one); everything else fills rows in plan order.
-const shipmentAllocation = computed(() => {
-  const schedule = draft.value.shipmentSchedule;
-  const plannedQtys = schedule.map((_, index) => plannedShipmentQtyAt(index));
-  const shippedQtys = schedule.map(() => 0);
-  const recordRows = draft.value.shipmentRecords.map(() => new Set<number>());
-  const leftoverQtys = draft.value.shipmentRecords.map((record, recordIndex) => {
-    let qty = draftQtyValue(record.qty);
-    const lineId = record.lineId.trim();
-    const po = record.po.trim();
-    if (!lineId) return qty;
-
-    schedule.forEach((entry, index) => {
-      if (qty < 1 || entry.lineId.trim() !== lineId) return;
-      const entryPo = entry.po.trim();
-      if (po && entryPo && po !== entryPo) return;
-      const fillQty = Math.min(qty, plannedQtys[index] - shippedQtys[index]);
-      if (fillQty < 1) return;
-      shippedQtys[index] += fillQty;
-      recordRows[recordIndex].add(index);
-      qty -= fillQty;
-    });
-    return qty;
-  });
-
-  leftoverQtys.forEach((leftoverQty, recordIndex) => {
-    let qty = leftoverQty;
-    schedule.forEach((_, index) => {
-      const fillQty = Math.min(qty, plannedQtys[index] - shippedQtys[index]);
-      if (fillQty < 1) return;
-      shippedQtys[index] += fillQty;
-      recordRows[recordIndex].add(index);
-      qty -= fillQty;
-    });
-  });
-
-  return {
-    shippedQtys,
-    recordRows: recordRows.map((rows) => [...rows].sort((left, right) => left - right)),
-  };
-});
+const shipmentAllocation = computed(() =>
+  allocateShipments(
+    draft.value.shipmentSchedule.map((entry, index) => ({
+      qty: plannedShipmentQtyAt(index),
+      po: entry.po,
+      lineId: entry.lineId,
+    })),
+    draft.value.shipmentRecords.map((record) => ({
+      qty: draftQtyValue(record.qty),
+      po: record.po,
+      lineId: record.lineId,
+    })),
+  ),
+);
 
 function plannedShipmentShippedQtyAt(index: number) {
   return shipmentAllocation.value.shippedQtys[index] ?? 0;

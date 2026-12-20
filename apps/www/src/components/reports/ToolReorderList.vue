@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { getOrderQty, isManualOrderQty } from '@repo/utilities/tools';
 import { computed, onMounted, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import api from '@/plugins/axios';
@@ -141,21 +142,6 @@ const mailSending = ref(false);
 
 function formatCost(cost: number): string {
   return USDollar.format(cost);
-}
-
-// Reorder qty only counts when the auto reorder has actually triggered
-function getAutoOrderQty(tool: Tool): number {
-  const triggered = tool.autoReorder && tool.stock <= tool.reorderThreshold;
-  return triggered ? tool.reorderQty || 0 : 0;
-}
-
-// Order the larger of the triggered auto reorder qty and the manual order qty
-function getOrderQty(tool: Tool): number {
-  return Math.max(getAutoOrderQty(tool), tool.manualOrderQty || 0);
-}
-
-function isManualOrderQty(tool: Tool): boolean {
-  return (tool.manualOrderQty || 0) > getAutoOrderQty(tool);
 }
 
 function getCost(tool: Tool): string {

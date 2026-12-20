@@ -1,9 +1,13 @@
+import { isDayKey } from '@repo/utilities/schedule';
 import { DEFAULT_BUSINESS_TIME_ZONE } from '@repo/utilities/time';
 import { DateTime } from 'luxon';
 import * as z from 'zod';
 import Customers from '../../database/lib/customer/customer_service.js';
+import Departments from '../../database/lib/department/department_service.js';
 
 export const dateFormat = `an ISO 8601 date or date-time; a value without an offset is read in ${DEFAULT_BUSINESS_TIME_ZONE}`;
+
+export const dayKey = z.string().refine(isDayKey, { message: 'Expected a YYYY-MM-DD date.' });
 
 export const PageInput = {
   limit: z.number().int().min(1).max(100).default(25),
@@ -59,6 +63,37 @@ export function parseRange(
     throw new Error(`${fromName} must be before ${toName}.`);
   }
   return { fromDate, toDate };
+}
+
+/** An exact name, or a part of one that only one candidate contains. */
+export function matchName<T>(
+  items: T[],
+  names: (item: T) => string[],
+  wanted: string,
+  label: string,
+  hint = '',
+) {
+  const search = wanted.trim().toLowerCase();
+  const exact = items.filter((item) => names(item).some((name) => name.toLowerCase() === search));
+  if (exact.length) return exact;
+  const partial = items.filter((item) =>
+    names(item).some((name) => name.toLowerCase().includes(search)),
+  );
+  if (partial.length === 1) return partial;
+  const all = [...new Set(items.map((item) => names(item)[0]))].join(', ');
+  if (partial.length) {
+    const several = [...new Set(partial.map((item) => names(item)[0]))].join(', ');
+    throw new Error(`"${wanted}" matches several ${label}s: ${several}.`);
+  }
+  throw new Error(`No ${label} matches "${wanted}". The ${label}s are: ${all}.${hint}`);
+}
+
+/** The id of the department with this name, or enough of it to match only one. */
+export async function findDepartmentId(name: string): Promise<string> {
+  const departments = await Departments.list();
+  const [department] = matchName(departments, (item) => [item.name], name, 'department');
+  if (!department) throw new Error(`No department matches "${name}".`);
+  return department._id.toString();
 }
 
 // An exact name, or a part of one that only one customer's name contains.

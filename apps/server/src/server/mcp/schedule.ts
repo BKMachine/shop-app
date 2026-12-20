@@ -4,7 +4,6 @@ import {
   addDays,
   diffDays,
   estimateScheduleLength,
-  isDayKey,
   isSchedulableOperation,
   scheduleEnd,
 } from '@repo/utilities/schedule';
@@ -18,18 +17,16 @@ import ScheduleService, {
 } from '../../database/lib/schedule/schedule_service.js';
 import { getEntityIdOrNull } from '../../utilities/entities.js';
 import { countWorkdays, findMachineOpenings, finishDay } from './schedule_openings.js';
-import { jsonResult, PageInput, pageResult } from './utils.js';
+import { dayKey, jsonResult, matchName, PageInput, pageResult } from './utils.js';
 
 /** How far find_bookings looks ahead when given no end and no job. */
 const DEFAULT_RANGE_DAYS = 28;
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const dayKey = z.string().refine(isDayKey, { message: 'Expected a YYYY-MM-DD date.' });
-
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-const ScopeInput = {
+export const ScopeInput = {
   machineType: z
     .enum(['mill', 'lathe', 'swiss'])
     .optional()
@@ -46,12 +43,14 @@ const ScopeInput = {
     .describe('One machine, by name or enough of it to match only one.'),
 };
 
-type Scope = { machineType?: MachineType; department?: string; machine?: string };
+export type Scope = { machineType?: MachineType; department?: string; machine?: string };
 
-const oneScope = (input: Scope) =>
+export const oneScope = (input: Scope) =>
   [input.machineType, input.department, input.machine].filter((value) => value !== undefined)
     .length <= 1;
-const oneScopeMessage = { message: 'Give at most one of machineType, department or machine.' };
+export const oneScopeMessage = {
+  message: 'Give at most one of machineType, department or machine.',
+};
 
 const FindBookingsInput = z
   .object({
@@ -105,30 +104,7 @@ const FindOpeningsInput = z
     message: 'op needs a jobNumber.',
   });
 
-/** An exact name, or a part of one that only one candidate contains. */
-function matchName<T>(
-  items: T[],
-  names: (item: T) => string[],
-  wanted: string,
-  label: string,
-  hint = '',
-) {
-  const search = wanted.trim().toLowerCase();
-  const exact = items.filter((item) => names(item).some((name) => name.toLowerCase() === search));
-  if (exact.length) return exact;
-  const partial = items.filter((item) =>
-    names(item).some((name) => name.toLowerCase().includes(search)),
-  );
-  if (partial.length === 1) return partial;
-  const all = [...new Set(items.map((item) => names(item)[0]))].join(', ');
-  if (partial.length) {
-    const several = [...new Set(partial.map((item) => names(item)[0]))].join(', ');
-    throw new Error(`"${wanted}" matches several ${label}s: ${several}.`);
-  }
-  throw new Error(`No ${label} matches "${wanted}". The ${label}s are: ${all}.${hint}`);
-}
-
-function machineName(machine: MachineConfig) {
+export function machineName(machine: MachineConfig) {
   return machine.displayName || machine.name;
 }
 
@@ -141,7 +117,7 @@ function sortMachines(machines: MachineConfig[]) {
 }
 
 /** The machines a scope names; null when it names none, which means every machine. */
-function scopeMachines(machines: MachineConfig[], scope: Scope): MachineConfig[] | null {
+export function scopeMachines(machines: MachineConfig[], scope: Scope): MachineConfig[] | null {
   if (scope.machineType) {
     const matched = machines.filter((machine) => machine.type === scope.machineType);
     if (!matched.length) throw new Error(`No machines of type ${scope.machineType}.`);

@@ -4,14 +4,16 @@ import { requireKnownDevice } from '../middleware/knownDevices.js';
 import registerJobTools from './jobs.js';
 import registerMaterialTools from './materials.js';
 import registerPartTools from './parts.js';
+import registerProductionTools from './production.js';
 import registerScheduleTools from './schedule.js';
+import registerShipmentTools from './shipments.js';
 import registerStockTools from './stock.js';
 import registerToolingTools from './tooling.js';
 
 const router = createRouter();
 
 // Sent to the client when it connects, as guidance for the model using the tools.
-const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. The part, cutting tool, stock history, job and schedule tools are read-only.
+const instructions = `Tools for the machine shop's data. The material tools look up and add the bar stock and pieces the shop buys, record their prices (including past prices from old invoices), and read price history. Every other tool (parts, cutting tools, stock history, jobs, shipments, the schedule and the production and tooling reports) is read-only.
 
 Materials
 - "stock" is bar or tube priced per foot (costPerFoot); a "piece" is a pre-formed blank such as a molding or casting, priced per piece (costPerPiece). Use the cost field that matches the material's kind.
@@ -40,10 +42,17 @@ Price history with get_material_cost_history
 Reviewing for duplicates with list_materials
 - It pages through every material, sorted so materials of nearly the same size sit together. Report suspected duplicates to the user; merging them is done in the shop app, not with these tools.
 
-Parts, cutting tools and jobs (read-only)
-- find_parts searches the parts made for customers; get_part has cycle times, material, costs and assembly structure. A part's material links to the material tools.
-- find_cutting_tools searches the tool crib: specs, stock, reorder settings and storage location. lowStock finds tools at or below their reorder threshold.
-- find_jobs searches production jobs by status, customer, part or due date; get_job has shipments and machine time. A job's partId works with get_part.
+Parts, cutting tools, jobs and shipments (read-only)
+- find_parts searches the parts made for customers; get_part has cycle times, material, costs, assembly structure and the notes left on the part. A part's material links to the material tools.
+- find_cutting_tools searches the tool crib: specs, stock, reorder settings and storage location. lowStock finds tools at or below their reorder threshold; get_tool_reorder_list is what actually needs ordering (auto reorders that triggered and manual orders), with quantities and cost.
+- find_jobs searches production jobs by status, customer, part, department or due date, and by a customer's PO and PO line ID (po, lineId). get_job has the shipment plan and shipments made (each with PO and line ID, and what is left to ship on each plan row), machine time by op, and bookings. A job's partId works with get_part.
+- find_shipments searches the shipment archive: dates, customers, carriers, tracking numbers. Quantities shipped against a job are in get_job.
+
+Production and tooling reports (read-only)
+- get_parts_ran is the production report from the machines' part counters: parts made and their dollar value by machine, department, day or job, over shop days. "What did we make", "what was the mill worth last week" and "how many of job 1234 ran" go here. Parts counted with no job task open have no value (unmatchedParts); say so when they are a large share.
+- get_measured_cycle_times compares how long routing ops really take on the machines with the routing's minutes a part, the number quotes and the schedule use. Use it before trusting or questioning a routing time.
+- get_department_utilization gives how much of their online time each department's machines spent running, by shop day, up to 7 days.
+- get_tool_use is the Tooling report: tools taken from the crib and what they cost, by tool, type, category or over time. For "what do we spend on tooling" use it; rank_stock_changes counts units instead.
 
 Stock movement (read-only)
 - Part and cutting tool stock changes are kept in the shop's edit history. rank_stock_changes ranks parts or tools by how their stock moved over a range; get_stock_history lists one item's changes.
@@ -68,6 +77,8 @@ function createServer(deviceId: string): McpServer {
   registerJobTools(server);
   registerScheduleTools(server);
   registerStockTools(server);
+  registerProductionTools(server);
+  registerShipmentTools(server);
   return server;
 }
 

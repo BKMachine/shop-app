@@ -81,8 +81,12 @@ function createJobDoc(record: JobRecord) {
   };
 }
 
+/** A path into an array gives each entry's value, as Mongo matches any of them. */
 function getNestedValue(record: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((value, key) => {
+    if (Array.isArray(value)) {
+      return value.map((entry) => (entry as Record<string, unknown> | null)?.[key]);
+    }
     if (!value || typeof value !== 'object') return undefined;
     return (value as Record<string, unknown>)[key];
   }, record);
@@ -192,7 +196,9 @@ class MockJobQuery extends Array<ReturnType<typeof createJobDoc>> {
 }
 
 function matchesRegex(value: unknown, query: { $regex: string; $options: string }): boolean {
-  return new RegExp(query.$regex, query.$options).test(String(value ?? ''));
+  const regex = new RegExp(query.$regex, query.$options);
+  const values = Array.isArray(value) ? value : [value];
+  return values.some((entry) => regex.test(String(entry ?? '')));
 }
 
 /** Enough of $elemMatch for the queries jobs make: plain values (null matches unset) and $gte. */
@@ -212,6 +218,13 @@ function jobMatchesQuery(record: JobRecord, query?: Record<string, unknown>): bo
   for (const [key, value] of Object.entries(query)) {
     if (key === '$or' && Array.isArray(value)) {
       if (!value.some((entry) => jobMatchesQuery(record, entry as Record<string, unknown>))) {
+        return false;
+      }
+      continue;
+    }
+
+    if (key === '$and' && Array.isArray(value)) {
+      if (!value.every((entry) => jobMatchesQuery(record, entry as Record<string, unknown>))) {
         return false;
       }
       continue;
@@ -1768,6 +1781,54 @@ test('list sorts by job number ascending', async () => {
   });
 
   expect(response.items.map((job) => job.jobNumber)).toEqual([1, 3, 6]);
+});
+
+test('list finds jobs by a PO or line ID on the job or its shipments, matched whole', async () => {
+  const job = (id: string, jobNumber: number, fields: Partial<JobRecord>): JobRecord => ({
+    _id: id,
+    jobNumber,
+    customer: CUSTOMER_ID_1 as unknown as Customer,
+    part: PART_ID_1 as unknown as Part,
+    qty: 10,
+    status: 'open',
+    dueDate: null,
+    startedOn: null,
+    completedOn: null,
+    customerPo: '',
+    priority: 'normal',
+    notes: '',
+    customerName: 'Acme',
+    partNumber: 'PART-100',
+    partDescription: 'Widget',
+    partRevision: 'A',
+    createdAt: new Date('2026-07-15T00:00:00.000Z'),
+    updatedAt: new Date('2026-07-15T00:00:00.000Z'),
+    ...fields,
+  });
+  jobStore.set('job-1', job('job-1', 1, { customerPo: 'PO-77' }));
+  jobStore.set(
+    'job-2',
+    job('job-2', 2, {
+      shipmentSchedule: [{ shipDate: '2026-08-01', qty: 10, po: 'po-77', lineId: '3' }],
+    }),
+  );
+  jobStore.set(
+    'job-3',
+    job('job-3', 3, {
+      shipmentRecords: [{ id: 'r1', shippedAt: '2026-08-01', qty: 5, po: 'PO-770', lineId: '30' }],
+    }),
+  );
+
+  const { default: JobService } = await loadJobService();
+  const numbers = async (query: JobListQuery) =>
+    (await JobService.list({ ...query, sort: 'jobNumber', order: 'asc' })).items.map(
+      (item) => item.jobNumber,
+    );
+
+  expect(await numbers({ po: 'PO-77' })).toEqual([1, 2]);
+  expect(await numbers({ lineId: '3' })).toEqual([2]);
+  expect(await numbers({ po: 'po-77', lineId: '3' })).toEqual([2]);
+  expect(await numbers({ lineId: '30' })).toEqual([3]);
 });
 
 test('listMachineDashboard flags incomplete cost data for in-process subcomponent jobs', async () => {
