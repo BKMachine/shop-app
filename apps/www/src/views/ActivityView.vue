@@ -910,6 +910,13 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+/* A 1080p screen and up has room for a wider panel, so long values read whole. */
+@media (min-width: 1600px) {
+  .activity__body {
+    grid-template-columns: minmax(0, 3fr) minmax(380px, 2fr);
+  }
+}
+
 @media (max-width: 1099px) {
   .activity__body {
     grid-template-columns: minmax(0, 1fr);
