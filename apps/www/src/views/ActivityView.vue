@@ -1,19 +1,5 @@
 <template>
   <div class="container">
-    <div class="stats-header">
-      <h1 class="stats-title">Tool Cost Summary</h1>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Yesterday</div>
-          <div class="stat-value">${{ toolCosts.yesterday.toFixed(2) }}</div>
-        </div>
-        <div class="stat-card highlight">
-          <div class="stat-label">Today</div>
-          <div class="stat-value">${{ toolCosts.today.toFixed(2) }}</div>
-        </div>
-      </div>
-    </div>
-
     <div class="activities-grid">
       <div class="activity-column">
         <h2 class="column-title">Tools</h2>
@@ -271,7 +257,6 @@ const jobAudits = ref<Audit[]>([]);
 const to = ref<DateTime>(DateTime.now());
 const now = ref(DateTime.now());
 const from = computed<DateTime>(() => DateTime.now().minus({ days: 7 }));
-const toolCosts = ref<{ today: number; yesterday: number }>({ today: 0, yesterday: 0 });
 let recentActivityTimer: ReturnType<typeof setInterval> | null = null;
 
 const toolActivities = computed(() => transformInventoryAudits(toolAudits.value));
@@ -576,7 +561,7 @@ function formatMachineType(machineType: MachineType | null) {
 
 async function refreshAudits() {
   to.value = DateTime.now();
-  await Promise.all([getToolCosts(), getAudits('tools'), getAudits('parts'), getAudits('jobs')]);
+  await Promise.all([getAudits('tools'), getAudits('parts'), getAudits('jobs')]);
 }
 
 async function getAudits(type: 'tools' | 'parts' | 'jobs') {
@@ -596,54 +581,6 @@ async function getAudits(type: 'tools' | 'parts' | 'jobs') {
   }
 
   jobAudits.value = response.data;
-}
-
-async function getToolCosts() {
-  const now = DateTime.now();
-  const startOfDay = now.startOf('day');
-  let startOfYesterday = startOfDay.minus({ days: 1 });
-
-  if (now.weekday === 1) {
-    startOfYesterday = startOfYesterday.minus({ days: 2 });
-  }
-
-  function calcCosts(response: { data: Audit[] }) {
-    const audits: Audit[] = response.data;
-    const costs: Record<string, number> = {};
-
-    audits
-      .filter((audit) => {
-        const oldStock = audit.old?.stock ?? 0;
-        const newStock = audit.new?.stock ?? 0;
-        return oldStock > newStock;
-      })
-      .forEach((audit) => {
-        const toolId = audit.new._id;
-        if (!costs[toolId]) costs[toolId] = 0;
-
-        const oldStock = audit.old?.stock ?? 0;
-        const newStock = audit.new?.stock ?? 0;
-        const diff = newStock - oldStock;
-        if (diff !== 0) {
-          costs[toolId] += Math.abs(diff) * audit.new.cost;
-        }
-      });
-
-    return costs;
-  }
-
-  const todayCosts = await api
-    .post('/audits/tools', { from: startOfDay.toISO(), to: now.toISO() })
-    .then(calcCosts);
-
-  const yesterdayCosts = await api
-    .post('/audits/tools', { from: startOfYesterday.toISO(), to: startOfDay.toISO() })
-    .then(calcCosts);
-
-  toolCosts.value = {
-    today: Object.values(todayCosts).reduce((sum, cost) => sum + cost, 0),
-    yesterday: Object.values(yesterdayCosts).reduce((sum, cost) => sum + cost, 0),
-  };
 }
 
 function openInventory(item: Tool | Part, type: 'tool' | 'part') {
@@ -666,7 +603,6 @@ function openJob(jobId: string | null) {
   --act-divider: #ecf0f1;
   --act-shadow: rgba(0, 0, 0, 0.05);
   --act-shadow-hover: rgba(0, 0, 0, 0.1);
-  --act-stat-bg: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
   --act-nodata-bg: #f8f9fa;
   --act-card-bg: #ffffff;
   --act-card-border: #e8eef5;
@@ -707,7 +643,6 @@ function openJob(jobId: string | null) {
   --act-divider: rgba(255, 255, 255, 0.08);
   --act-shadow: rgba(0, 0, 0, 0.3);
   --act-shadow-hover: rgba(0, 0, 0, 0.45);
-  --act-stat-bg: linear-gradient(135deg, #222d38 0%, #2f3e52 100%);
   --act-nodata-bg: rgb(var(--v-theme-surface));
   --act-card-bg: rgb(var(--v-theme-surface));
   --act-card-border: rgba(255, 255, 255, 0.08);
@@ -737,61 +672,6 @@ function openJob(jobId: string | null) {
   --act-merge-bg: rgba(100, 181, 246, 0.16);
   --act-device: #8fa6c0;
   --act-device-hover: #b7c9dc;
-}
-
-.stats-header {
-  margin-bottom: 12px;
-}
-
-.stats-title {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0 0 8px 0;
-  color: var(--act-ink);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.stat-card {
-  background: var(--act-stat-bg);
-  color: var(--act-ink);
-  border-radius: 6px;
-  padding: 10px 12px;
-  box-shadow: 0 1px 3px var(--act-shadow);
-  transition: all 0.2s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px var(--act-shadow-hover);
-}
-
-.stat-card.highlight {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-}
-
-.stat-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  opacity: 0.8;
-  margin-bottom: 4px;
-}
-
-.stat-card.highlight .stat-label {
-  opacity: 0.9;
-}
-
-.stat-value {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
 }
 
 .activities-grid {
@@ -1114,10 +994,6 @@ function openJob(jobId: string | null) {
 @media (max-width: 480px) {
   .container {
     padding: 12px 8px;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
   }
 
   .card-content {
