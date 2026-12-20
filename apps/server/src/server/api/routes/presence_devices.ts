@@ -1,11 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import * as z from 'zod';
-import logger from '../../../logger.js';
-import { calibrateDevice } from '../../../services/espresense_settings.js';
 import { createRouter } from '../../context.js';
 import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
 import { invalid } from '../../validation.js';
+import Presence from '../services/presence_service.js';
 
 const router = createRouter();
 
@@ -32,13 +31,10 @@ router.put(
   async (c) => {
     const { id } = c.req.valid('param');
     const body = c.req.valid('json');
-    const url = process.env.MQTT_URL;
-    if (!url) throw new HttpError(503, 'No MQTT broker set (MQTT_URL).', { expose: true });
-    const saved = await calibrateDevice(url, id, body.rssiAt1m);
+    const saved = await Presence.calibrate(id, body.rssiAt1m);
     if (!saved) {
       throw new HttpError(404, 'That device has no ESPresense setting. Name it first.');
     }
-    logger.info(`Presence: ${id} rssi@1m set to ${body.rssiAt1m ?? 'default'}`);
     return c.json(saved);
   },
 );

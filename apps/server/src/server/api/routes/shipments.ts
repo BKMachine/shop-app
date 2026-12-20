@@ -1,12 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
-import ImageService from '../../../database/lib/image/image_service.js';
 import Shipments from '../../../database/lib/shipment/shipment_service.js';
-import { imageDir } from '../../../directories.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter } from '../../context.js';
 import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
@@ -35,11 +31,6 @@ const UpdateShipmentRequest = z.strictObject({
     __v: z.number().optional(),
   }),
 });
-
-function deleteImageFileIfPresent(relPath: string) {
-  const filePath = path.join(imageDir, relPath);
-  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-}
 
 router.get('/shipments', async (c) => {
   const data = await Shipments.list({
@@ -95,12 +86,6 @@ router.put(
 router.delete('/shipments/:id', requireKnownDevice, requireAdmin, async (c) => {
   const { id } = c.req.param();
   if (!isValidId(id)) throw new HttpError(400, 'Invalid shipment id');
-
-  const attachedImages = await ImageService.listByEntity('shipment', id);
-  for (const image of attachedImages) {
-    deleteImageFileIfPresent(image.relPath);
-    await ImageService.remove(image._id.toString(), c.get('deviceId'));
-  }
 
   const removed = await Shipments.remove(id, c.get('deviceId'));
   if (!removed) throw new HttpError(404, 'Shipment not found.');

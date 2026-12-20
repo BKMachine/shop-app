@@ -60,29 +60,6 @@ function nonEmpty(values: string[] | undefined): string[] | undefined {
   return kept?.length ? kept : undefined;
 }
 
-function normalizeToolScanCodes(tool: Pick<ToolFields, 'item' | 'barcode' | 'barcodes'>) {
-  return [tool.item, tool.barcode, ...(tool.barcodes ?? [])].filter(
-    (scanCode): scanCode is string => typeof scanCode === 'string' && scanCode !== '',
-  );
-}
-
-async function assertUniqueToolScanCodes(
-  tool: Pick<ToolFields, 'item' | 'barcode' | 'barcodes'>,
-  currentToolId?: string,
-) {
-  const scanCodes = normalizeToolScanCodes(tool);
-  if (new Set(scanCodes).size !== scanCodes.length) {
-    throw new HttpError(400, 'Tool scan codes must be unique.');
-  }
-
-  for (const scanCode of scanCodes) {
-    const existingTool = await Tools.findByScanCode(scanCode);
-    if (!existingTool) continue;
-    if (currentToolId && String(existingTool._id) === currentToolId) continue;
-    throw new HttpError(400, `Scan code already exists: ${scanCode}`);
-  }
-}
-
 // Pagination, filtering, and sorting for the tools table. All query parameters are optional.
 router.get('/tools', async (c) => {
   const isoMaterial = c.req.query('isoMaterial');
@@ -155,7 +132,6 @@ router.post(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    await assertUniqueToolScanCodes(data.tool);
     const doc = await Tools.create(data.tool, c.get('deviceId'));
     return c.json(doc);
   },
@@ -172,7 +148,6 @@ router.put(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    await assertUniqueToolScanCodes(data.tool, data.tool._id);
     const response = await Tools.update(data.tool, c.get('deviceId'));
     return c.json(response);
   },

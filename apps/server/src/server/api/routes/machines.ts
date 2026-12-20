@@ -59,11 +59,6 @@ export const MachineRequest = z
     message: 'Location is not an address this source can read.',
   });
 
-/** Two machines can't be read from the same place. */
-function isDuplicateLocation(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === 11000;
-}
-
 router.get('/machines', async (c) => {
   const machines = await MachineService.list();
   return c.json(machines);
@@ -76,15 +71,7 @@ router.post(
   zValidator('json', MachineRequest, invalidMachine),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const machine = await MachineService.create(data);
-      return c.json(machine, 201);
-    } catch (e) {
-      if (isDuplicateLocation(e)) {
-        throw new HttpError(409, 'Another machine already has this location.');
-      }
-      throw e;
-    }
+    return c.json(await MachineService.create(data), 201);
   },
 );
 
@@ -98,16 +85,9 @@ router.put(
     const { id } = c.req.valid('param');
     const data = c.req.valid('json');
 
-    try {
-      const machine = await MachineService.update(id, data);
-      if (!machine) throw new HttpError(404, 'Machine not found.');
-      return c.json(machine);
-    } catch (e) {
-      if (isDuplicateLocation(e)) {
-        throw new HttpError(409, 'Another machine already has this location.');
-      }
-      throw e;
-    }
+    const machine = await MachineService.update(id, data);
+    if (!machine) throw new HttpError(404, 'Machine not found.');
+    return c.json(machine);
   },
 );
 

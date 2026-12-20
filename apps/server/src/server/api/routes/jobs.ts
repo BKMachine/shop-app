@@ -2,10 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
-import Jobs, {
-  JobNotFoundError,
-  JobValidationError,
-} from '../../../database/lib/job/job_service.js';
+import Jobs from '../../../database/lib/job/job_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter } from '../../context.js';
 import { requireAdmin, requireKnownDevice } from '../../middleware/knownDevices.js';
@@ -96,12 +93,6 @@ const UpdateJobRequest = z.strictObject({
   }),
 });
 
-function toJobHttpError(error: unknown): HttpError | null {
-  if (error instanceof JobValidationError) return new HttpError(400, error.message);
-  if (error instanceof JobNotFoundError) return new HttpError(404, error.message);
-  return null;
-}
-
 router.get('/jobs', async (c) => {
   const data = await Jobs.list({
     search: c.req.query('search'),
@@ -184,14 +175,7 @@ router.post(
   zValidator('json', CreateJobRequest, invalid('Invalid job data.', 'Invalid job data provided:')),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const job = await Jobs.create(data.job, c.get('deviceId'));
-      return c.json(job);
-    } catch (e) {
-      const httpError = toJobHttpError(e);
-      if (httpError) throw httpError;
-      throw e;
-    }
+    return c.json(await Jobs.create(data.job, c.get('deviceId')));
   },
 );
 
@@ -201,14 +185,7 @@ router.put(
   zValidator('json', UpdateJobRequest, invalid('Invalid job data.', 'Invalid job data provided:')),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const job = await Jobs.update(data.job, c.get('deviceId'));
-      return c.json(job);
-    } catch (e) {
-      const httpError = toJobHttpError(e);
-      if (httpError) throw httpError;
-      throw e;
-    }
+    return c.json(await Jobs.update(data.job, c.get('deviceId')));
   },
 );
 
@@ -216,15 +193,9 @@ router.delete('/jobs/:id', requireKnownDevice, requireAdmin, async (c) => {
   const { id } = c.req.param();
   if (!isValidId(id)) throw new HttpError(400, 'Invalid job id');
 
-  try {
-    const removed = await Jobs.remove(id, c.get('deviceId'));
-    if (!removed) throw new HttpError(404, 'Job not found.');
-    return c.json({ success: true, id });
-  } catch (e) {
-    const httpError = toJobHttpError(e);
-    if (httpError) throw httpError;
-    throw e;
-  }
+  const removed = await Jobs.remove(id, c.get('deviceId'));
+  if (!removed) throw new HttpError(404, 'Job not found.');
+  return c.json({ success: true, id });
 });
 
 export default router;

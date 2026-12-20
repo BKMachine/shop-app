@@ -3,9 +3,7 @@ import { HttpError } from '@repo/utilities/errors';
 import { isDayKey, MAX_SCHEDULE_DAYS } from '@repo/utilities/schedule';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
-import ScheduleService, {
-  ScheduleNotFoundError,
-} from '../../../database/lib/schedule/schedule_service.js';
+import ScheduleService from '../../../database/lib/schedule/schedule_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter, sendStatus } from '../../context.js';
 import { requireKnownDevice } from '../../middleware/knownDevices.js';
@@ -120,13 +118,8 @@ router.post(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const entry = await ScheduleService.create(data.entry, data.pushed ?? [], c.get('deviceId'));
-      return c.json(entry, 201);
-    } catch (e) {
-      if (e instanceof ScheduleNotFoundError) throw new HttpError(404, e.message);
-      throw e;
-    }
+    const entry = await ScheduleService.create(data.entry, data.pushed ?? [], c.get('deviceId'));
+    return c.json(entry, 201);
   },
 );
 
@@ -140,13 +133,8 @@ router.put(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      await ScheduleService.place(data.entries, c.get('deviceId'));
-      return sendStatus(c, 204);
-    } catch (e) {
-      if (e instanceof ScheduleNotFoundError) throw new HttpError(404, e.message);
-      throw e;
-    }
+    await ScheduleService.place(data.entries, c.get('deviceId'));
+    return sendStatus(c, 204);
   },
 );
 

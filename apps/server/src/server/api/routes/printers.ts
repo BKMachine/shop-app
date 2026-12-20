@@ -4,18 +4,13 @@ import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import PrinterService from '../../../database/lib/printer/printer_service.js';
 import logger from '../../../logger.js';
-import { IppError, printPdf } from '../../../services/ipp_service.js';
-import {
-  buildPhotoPdf,
-  MAX_CAPTION_LENGTH,
-  MAX_TIMESTAMP_LENGTH,
-  UnsupportedImageError,
-} from '../../../services/photo_print_service.js';
+import { MAX_CAPTION_LENGTH, MAX_TIMESTAMP_LENGTH } from '../../../services/photo_print_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter } from '../../context.js';
 import { requireKnownDevice } from '../../middleware/knownDevices.js';
 import { MB, singleFile } from '../../middleware/upload.js';
 import { invalid } from '../../validation.js';
+import Print from '../services/print_service.js';
 
 const router = createRouter();
 
@@ -50,10 +45,6 @@ const PrintPhotoRequest = z.object({
   timestamp: z.string().trim().min(1).max(MAX_TIMESTAMP_LENGTH),
 });
 
-function isDuplicateKeyError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
-}
-
 router.get('/printers', async (c) => {
   const printers = await PrinterService.list();
   return c.json(printers);
@@ -69,15 +60,7 @@ router.post(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const printer = await PrinterService.create(data.printer);
-      return c.json(printer);
-    } catch (e) {
-      if (isDuplicateKeyError(e)) {
-        throw new HttpError(409, 'A printer with that name or hostname already exists.');
-      }
-      throw e;
-    }
+    return c.json(await PrinterService.create(data.printer));
   },
 );
 
@@ -91,15 +74,7 @@ router.put(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const printer = await PrinterService.update(data.printer);
-      return c.json(printer);
-    } catch (e) {
-      if (isDuplicateKeyError(e)) {
-        throw new HttpError(409, 'A printer with that name or hostname already exists.');
-      }
-      throw e;
-    }
+    return c.json(await PrinterService.update(data.printer));
   },
 );
 
@@ -117,32 +92,13 @@ router.post('/printers/:id/print', requireKnownDevice, uploadPhoto, async (c) =>
     throw new HttpError(400, 'Invalid photo print request.');
   }
 
-  try {
-    const printer = await PrinterService.findById(id);
-    if (!printer) throw new HttpError(404, 'Printer not found.');
-
-    const pdf = await buildPhotoPdf({
-      image: file.buffer,
-      caption: data.caption,
-      timestamp: data.timestamp,
-    });
-
-    const deviceName = c.get('device').displayName || c.get('deviceId');
-    const result = await printPdf(printer.hostname, pdf, {
-      jobName: data.caption ? `Photo - ${data.caption}` : 'Photo',
-      userName: deviceName,
-    });
-
-    logger.info(`Photo printed on ${printer.name} (${printer.hostname}) for device ${deviceName}`);
-    return c.json({ printer: printer.name, jobId: result.jobId });
-  } catch (e) {
-    if (e instanceof UnsupportedImageError) throw new HttpError(415, e.message);
-    if (e instanceof IppError) {
-      logger.warn(`Photo print failed: ${e.message}`);
-      throw new HttpError(502, e.message, { expose: true });
-    }
-    throw e;
-  }
+  const printed = await Print.printPhoto(
+    id,
+    { image: file.buffer, caption: data.caption, timestamp: data.timestamp },
+    c.get('device').displayName || c.get('deviceId'),
+  );
+  if (!printed) throw new HttpError(404, 'Printer not found.');
+  return c.json(printed);
 });
 
 export default router;

@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { isIsoMaterialCode, isoMaterialGroupIndexByCode } from '@repo/utilities/materials';
 import { emit } from '../../../server/sockets.js';
 import escapeRegExp from '../../../utilities/escapeRegExp.js';
@@ -200,7 +201,33 @@ async function getReorders(): Promise<ToolPopulatedDoc[]> {
     .populate<{ supplier?: Supplier | null }>('supplier');
 }
 
+/** A tool's item number and barcodes: whatever a scan can match it by. */
+function scanCodesOf(tool: Pick<ToolFields, 'item' | 'barcode' | 'barcodes'>): string[] {
+  return [tool.item, tool.barcode, ...(tool.barcodes ?? [])].filter(
+    (scanCode): scanCode is string => typeof scanCode === 'string' && scanCode !== '',
+  );
+}
+
+/** A scan has to find one tool, so no two tools (and no two codes on one) may share a code. */
+async function assertUniqueScanCodes(
+  tool: Pick<ToolFields, 'item' | 'barcode' | 'barcodes'>,
+  currentToolId?: string,
+) {
+  const scanCodes = scanCodesOf(tool);
+  if (new Set(scanCodes).size !== scanCodes.length) {
+    throw new HttpError(400, 'Tool scan codes must be unique.');
+  }
+
+  for (const scanCode of scanCodes) {
+    const existingTool = await findByScanCode(scanCode);
+    if (!existingTool) continue;
+    if (currentToolId && String(existingTool._id) === currentToolId) continue;
+    throw new HttpError(400, `Scan code already exists: ${scanCode}`);
+  }
+}
+
 async function create(data: ToolCreate, deviceId: string): Promise<ToolDoc> {
+  await assertUniqueScanCodes(data);
   const tool = new Tool({ ...data, stockLastUpdatedAt: null });
   await tool.save();
   emit('tool', tool);
@@ -210,6 +237,7 @@ async function create(data: ToolCreate, deviceId: string): Promise<ToolDoc> {
 
 async function update(newTool: ToolUpdate, deviceId: string): Promise<ToolPopulatedDoc | null> {
   const id = newTool._id;
+  await assertUniqueScanCodes(newTool, id);
   const oldTool: ToolDoc | null = await Tool.findById(id);
   if (!oldTool) throw new Error(`Missing tool document id: ${id}`);
   const computedTool = computedToolChanges(oldTool, newTool);

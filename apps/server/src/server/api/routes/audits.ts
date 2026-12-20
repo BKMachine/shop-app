@@ -1,13 +1,12 @@
 import { zValidator } from '@hono/zod-validator';
 import { HttpError } from '@repo/utilities/errors';
-import { DateTime } from 'luxon';
 import { Types } from 'mongoose';
 import * as z from 'zod';
 import Audit from '../../../database/lib/audit/audit_service.js';
-import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
 import { createRouter } from '../../context.js';
 import { requireKnownDevice } from '../../middleware/knownDevices.js';
 import { invalid } from '../../validation.js';
+import Audits from '../services/audits_service.js';
 
 const router = createRouter();
 
@@ -48,27 +47,9 @@ router.post('/audits/tools', dateRange, async (c) => {
   return c.json(audits);
 });
 
-// Tool stock taken out and put back by shop day, for the Tooling report. from and to are shop days
-// (YYYY-MM-DD), both included.
-const SHOP_TIME_ZONE = 'America/Denver';
-// A stock change this large is a data-entry mistake, such as a barcode scanned into the field.
-const TOOL_USE_MAX_CHANGE = 10_000;
-
+// Tool stock taken out and put back by shop day, for the Tooling report.
 router.get('/audits/tools/use', async (c) => {
-  const day = (value: string | undefined) =>
-    value === undefined ? null : DateTime.fromISO(value, { zone: SHOP_TIME_ZONE });
-  const from = day(c.req.query('from'));
-  const to = day(c.req.query('to'));
-  if (!from?.isValid || !to?.isValid || from > to)
-    throw new HttpError(400, 'from and to must be dates, from no later than to.');
-
-  const rows = await Audit.getToolUseByDay({
-    from: from.startOf('day').toJSDate(),
-    to: to.endOf('day').toJSDate(),
-    timeZone: SHOP_TIME_ZONE,
-    maxChange: TOOL_USE_MAX_CHANGE,
-  });
-  return c.json(rows);
+  return c.json(await Audits.toolUseByDay(c.req.query('from'), c.req.query('to')));
 });
 
 router.post('/audits/tools/stock', recordDateRange, async (c) => {
@@ -125,17 +106,15 @@ router.post(
     }
     const feedKind = kind ? activityKind(kind) : undefined;
 
-    const safeLimit = clampLimit(limit, 20, 100);
-    const safeOffset = clampOffset(offset);
-    const auditPage = await Audit.getActivityFeed({
+    const page = await Audits.activityFeed({
       every: Boolean(every),
       kind: feedKind,
       deviceId,
-      search: search?.slice(0, 100),
-      limit: safeLimit,
-      offset: safeOffset,
+      search,
+      limit,
+      offset,
     });
-    return c.json(auditPage);
+    return c.json(page);
   },
 );
 

@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { hasIncompleteMachineDashboardPartData } from '@repo/utilities/parts';
 import { isValidObjectId, type Types } from 'mongoose';
 import { emit } from '../../../server/sockets.js';
@@ -15,9 +16,21 @@ import ScheduleService from '../schedule/schedule_service.js';
 import SequenceService from '../sequence/sequence_service.js';
 import Job, { type JobDoc } from './job_model.js';
 
-export class JobValidationError extends Error {}
+/** A job change the shop's rules don't allow; answered as a 400. */
+export class JobValidationError extends HttpError {
+  constructor(message: string) {
+    super(400, message);
+    this.name = 'JobValidationError';
+  }
+}
 
-export class JobNotFoundError extends Error {}
+/** A change to a job that no longer exists; answered as a 404. */
+export class JobNotFoundError extends HttpError {
+  constructor(message: string) {
+    super(404, message);
+    this.name = 'JobNotFoundError';
+  }
+}
 
 function normalizeDate(value: unknown): Date | null {
   if (!value) return null;

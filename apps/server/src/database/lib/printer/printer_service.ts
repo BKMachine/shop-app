@@ -1,4 +1,7 @@
+import { conflictOnDuplicate } from '../../../utilities/duplicateKey.js';
 import Printer, { type PrinterDoc } from './printer_model.js';
+
+const DUPLICATE_PRINTER = 'A printer with that name or hostname already exists.';
 
 /** The shop's printers, added the first time the server starts with no printers saved. */
 const DEFAULT_PRINTERS: PrinterCreate[] = [
@@ -16,16 +19,15 @@ async function findById(id: string): Promise<PrinterDoc | null> {
 
 async function create(data: PrinterCreate): Promise<PrinterDoc> {
   const printer = new Printer(data);
-  await printer.save();
+  await conflictOnDuplicate(DUPLICATE_PRINTER, () => printer.save());
   return printer;
 }
 
 async function update(data: PrinterUpdate): Promise<PrinterDoc> {
   const { _id, __v: _version, ...fields } = data;
-  const updatedPrinter = await Printer.findByIdAndUpdate(_id, fields, {
-    returnDocument: 'after',
-    runValidators: true,
-  });
+  const updatedPrinter = await conflictOnDuplicate(DUPLICATE_PRINTER, () =>
+    Printer.findByIdAndUpdate(_id, fields, { returnDocument: 'after', runValidators: true }),
+  );
 
   if (!updatedPrinter) {
     throw new Error(`Unable to update printer document id: ${_id}`);

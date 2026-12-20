@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import {
   calculateAssemblyCycleMinutes,
   calculateAssemblyMaterialCost,
@@ -344,11 +345,11 @@ function compareParts(left: PartDoc, right: PartDoc, field: string, direction: 1
 async function validateSubComponentIds(subComponentIds: PartSubComponent[], partId?: string) {
   if (!partId) return subComponentIds;
   if (subComponentIds.some((entry) => entry.partId === partId))
-    throw new Error('A part cannot include itself as a sub-component.');
+    throw new HttpError(400, 'A part cannot include itself as a sub-component.');
 
   const subComponentPartIds = subComponentIds.map((entry) => entry.partId);
   if (await assemblyDescendantsIncludePart(subComponentPartIds, partId)) {
-    throw new Error('Sub-components cannot create recursive assembly relationships.');
+    throw new HttpError(400, 'Sub-components cannot create recursive assembly relationships.');
   }
 
   return subComponentIds;

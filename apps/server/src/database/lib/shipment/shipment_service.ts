@@ -6,6 +6,7 @@ import { normalizeText } from '../../../utilities/normalizeText.js';
 import { clampLimit, clampOffset } from '../../../utilities/pagination.js';
 import AuditService from '../audit/audit_service.js';
 import Customer from '../customer/customer_model.js';
+import ImageService from '../image/image_service.js';
 import Shipper from '../shipper/shipper_model.js';
 import Shipment, { type ShipmentDoc } from './shipment_model.js';
 
@@ -111,7 +112,9 @@ async function update(data: ShipmentUpdate, deviceId: string): Promise<ShipmentD
   return updated;
 }
 
+/** Deletes a shipment and its photos. */
 async function remove(id: string, deviceId: string): Promise<boolean> {
+  await ImageService.removeAllForEntity('shipment', id, deviceId);
   const oldShipment = await findById(id);
   const result = await Shipment.findByIdAndDelete(id);
   if (result) {

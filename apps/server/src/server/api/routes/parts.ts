@@ -74,14 +74,6 @@ const UpdatePartStockRequest = z.strictObject({
   amount: z.number(),
 });
 
-const isAssemblyValidationError = (error: unknown): error is Error => {
-  if (!(error instanceof Error)) return false;
-  return (
-    error.message === 'A part cannot include itself as a sub-component.' ||
-    error.message === 'Sub-components cannot create recursive assembly relationships.'
-  );
-};
-
 // Pagination, filtering, and sorting for the parts table. All query parameters are optional.
 router.get('/parts', async (c) => {
   const includeSubcomponents = c.req.query('includeSubcomponents');
@@ -185,13 +177,7 @@ router.post(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const doc = await Parts.create(data.data, c.get('deviceId'));
-      return c.json(doc);
-    } catch (e) {
-      if (isAssemblyValidationError(e)) throw new HttpError(400, e.message);
-      throw e;
-    }
+    return c.json(await Parts.create(data.data, c.get('deviceId')));
   },
 );
 
@@ -206,15 +192,10 @@ router.put(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    try {
-      const response = await Parts.update(data.data, c.get('deviceId'), {
-        preserveManagedMediaFields: true,
-      });
-      return c.json(response);
-    } catch (e) {
-      if (isAssemblyValidationError(e)) throw new HttpError(400, e.message);
-      throw e;
-    }
+    const part = await Parts.update(data.data, c.get('deviceId'), {
+      preserveManagedMediaFields: true,
+    });
+    return c.json(part);
   },
 );
 

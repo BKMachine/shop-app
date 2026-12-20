@@ -3,13 +3,12 @@ import { HttpError } from '@repo/utilities/errors';
 import { materialPieceForms } from '@repo/utilities/materials';
 import * as z from 'zod';
 import Materials from '../../../database/lib/material/material_service.js';
-import { buildHighlightedPdf } from '../../../services/pdfs/pdf_highlight_service.js';
-import pdfParserService from '../../../services/pdfs/pdf_parser_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter } from '../../context.js';
 import { requireKnownDevice } from '../../middleware/knownDevices.js';
 import { MB, singleFile } from '../../middleware/upload.js';
 import { invalid } from '../../validation.js';
+import MaterialPrices from '../services/materials_service.js';
 
 const router = createRouter();
 const uploadPdf = singleFile('pdf', {
@@ -105,13 +104,7 @@ router.post('/materials/parse-pdf', uploadPdf, async (c) => {
   if (!file) throw new HttpError(400, 'No PDF file uploaded.');
   if (file.mimetype !== 'application/pdf') throw new HttpError(400, 'Uploaded file must be a PDF.');
 
-  const { parsedResults, previewResults } = await pdfParserService(file.buffer);
-  const highlightedPdfBuffer = await buildHighlightedPdf(file.buffer, parsedResults);
-  const response: ParsePdfResponse = {
-    previews: previewResults,
-    highlightedPdf: highlightedPdfBuffer ? highlightedPdfBuffer.toString('base64') : null,
-  };
-  return c.json(response);
+  return c.json(await MaterialPrices.parsePriceSheet(file.buffer));
 });
 
 router.post(
@@ -124,13 +117,7 @@ router.post(
   ),
   async (c) => {
     const data = c.req.valid('json');
-    const updated = await Promise.all(
-      data.updates.map(async ({ materialId, costPerFoot }) => {
-        return await Materials.updateCostPerFoot(materialId, costPerFoot, c.get('deviceId'));
-      }),
-    );
-
-    return c.json(updated.filter(Boolean));
+    return c.json(await MaterialPrices.applyCostsPerFoot(data.updates, c.get('deviceId')));
   },
 );
 

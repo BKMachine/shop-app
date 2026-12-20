@@ -1,4 +1,5 @@
 import '../department/department_model.js';
+import { conflictOnDuplicate } from '../../../utilities/duplicateKey.js';
 import Machine, { type MachineDoc } from './machine_model.js';
 
 interface MachineFields {
@@ -20,15 +21,20 @@ async function list(): Promise<MachineConfig[]> {
   return docs.map(toConfig);
 }
 
+/** Two machines can't be read from the same place. */
+const DUPLICATE_LOCATION = 'Another machine already has this location.';
+
 async function create(fields: MachineFields): Promise<MachineConfig> {
-  const { _id } = await Machine.create(fields);
+  const { _id } = await conflictOnDuplicate(DUPLICATE_LOCATION, () => Machine.create(fields));
   const created = await find(_id.toString());
   if (!created) throw new Error(`Unable to read back machine document id: ${_id}`);
   return created;
 }
 
 async function update(id: string, fields: MachineFields): Promise<MachineConfig | null> {
-  const updated = await Machine.findByIdAndUpdate(id, fields, { runValidators: true });
+  const updated = await conflictOnDuplicate(DUPLICATE_LOCATION, () =>
+    Machine.findByIdAndUpdate(id, fields, { runValidators: true }),
+  );
   return updated ? find(id) : null;
 }
 

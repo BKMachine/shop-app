@@ -1,4 +1,4 @@
-import { ANDROID_APK_PATH, buildQrSvg, isQrLinkName, QR_LINKS } from '../downloads.js';
+import { ANDROID_APK_PATH, buildQrSvg, isQrLinkName, QR_LINKS } from '../downloads_service.js';
 
 describe('buildQrSvg', () => {
   it('returns an SVG QR code with a white background', () => {

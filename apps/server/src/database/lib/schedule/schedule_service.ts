@@ -1,3 +1,4 @@
+import { HttpError } from '@repo/utilities/errors';
 import { addDays, DEFAULT_SCHEDULE_SETTINGS, scheduleEnd } from '@repo/utilities/schedule';
 import { DEFAULT_BUSINESS_TIME_ZONE } from '@repo/utilities/time';
 import type { Types } from 'mongoose';
@@ -11,7 +12,13 @@ import { createScheduleAuditQueue, type QueuedScheduleChange } from './schedule_
 import ScheduleEntryModel from './schedule_model.js';
 import ScheduleSettingsModel, { SCHEDULE_SETTINGS_ID } from './schedule_settings_model.js';
 
-export class ScheduleNotFoundError extends Error {}
+/** A booking or job that no longer exists; answered as a 404. */
+export class ScheduleNotFoundError extends HttpError {
+  constructor(message: string) {
+    super(404, message);
+    this.name = 'ScheduleNotFoundError';
+  }
+}
 
 type PopulatedJob = {
   _id: Types.ObjectId;

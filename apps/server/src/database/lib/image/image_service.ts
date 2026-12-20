@@ -81,6 +81,20 @@ async function remove(id: string, deviceId: string): Promise<boolean> {
   return result !== null;
 }
 
+/** Deletes every image attached to a record, with its file. */
+async function removeAllForEntity(
+  entityType: 'tool' | 'part' | 'customer' | 'supplier' | 'shipper' | 'vendor' | 'shipment',
+  entityId: string,
+  deviceId: string,
+): Promise<void> {
+  const images = await listByEntity(entityType, entityId);
+  for (const image of images) {
+    const filePath = path.join(imageDir, image.relPath);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    await remove(image._id.toString(), deviceId);
+  }
+}
+
 async function removeAllTemps(ids: string[], _deviceId: string): Promise<number> {
   if (!ids.length) return 0;
   const result = await Image.deleteMany({ _id: { $in: ids }, status: 'temp' });
@@ -138,6 +152,7 @@ export default {
   listByEntity,
   findLatestByEntity,
   remove,
+  removeAllForEntity,
   removeAllTemps,
   cleanupExpired,
 };
