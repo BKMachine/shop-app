@@ -222,8 +222,8 @@
 
     <v-dialog
       v-if="!wide"
-      :model-value="Boolean(selected)"
       max-width="520"
+      :model-value="Boolean(selected)"
       scrollable
       @update:model-value="selected = null"
     >

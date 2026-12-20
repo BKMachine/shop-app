@@ -27,7 +27,7 @@
     if (event.key === 'Escape') setNavOpen(false);
   });
 
- // Hero photo slider.
+  // Hero photo slider.
   const slider = document.querySelector('[data-slider]');
   if (slider) {
     const slides = [...slider.querySelectorAll('.hero__slide')];

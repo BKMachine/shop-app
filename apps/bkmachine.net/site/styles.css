@@ -502,7 +502,7 @@ p {
   cursor: pointer;
 }
 
-.hero__dots button[aria-current='true'] {
+.hero__dots button[aria-current="true"] {
   background: #fff;
 }
 

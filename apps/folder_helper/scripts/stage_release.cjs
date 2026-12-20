@@ -49,10 +49,8 @@ if (fs.existsSync(installerExe)) {
 }
 
 changed =
-  writeIfChanged(
-    path.join(serverDownloadDir, 'latest.json'),
-    JSON.stringify(manifest, null, 2),
-  ) || changed;
+  writeIfChanged(path.join(serverDownloadDir, 'latest.json'), JSON.stringify(manifest, null, 2)) ||
+  changed;
 
 console.log(
   changed
