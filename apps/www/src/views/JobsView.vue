@@ -256,13 +256,7 @@ type JobSortKey =
   | 'customerPo';
 
 type JobFilterQueryKey =
-  | 'search'
-  | 'jobNumber'
-  | 'customer'
-  | 'status'
-  | 'mydepartments'
-  | 'sort'
-  | 'order';
+  'search' | 'jobNumber' | 'customer' | 'status' | 'mydepartments' | 'sort' | 'order';
 
 const FILTER_QUERY_KEYS: JobFilterQueryKey[] = [
   'search',

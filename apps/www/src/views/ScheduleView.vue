@@ -106,7 +106,10 @@
                 v-for="month in months"
                 :key="month.key"
                 class="schedule-board__month"
-                :style="{ left: `${month.offset * dayWidth}px`, width: `${month.days * dayWidth}px` }"
+                :style="{
+                  left: `${month.offset * dayWidth}px`,
+                  width: `${month.days * dayWidth}px`,
+                }"
               >
                 <span>{{ month.label }}</span>
               </div>
@@ -150,7 +153,9 @@
               :class="[
                 'schedule-board__label',
                 { 'schedule-board__label--department-start': departmentBreaks.includes(row) },
-                display ? `schedule-board__label--status-${statusTones.get(machine.id) ?? 'none'}` : '',
+                display
+                  ? `schedule-board__label--status-${statusTones.get(machine.id) ?? 'none'}`
+                  : '',
                 { 'schedule-board__label--flash-off': display && flashOffPhase },
                 { 'schedule-board__label--mismatch': runningByMachine.get(machine.id)?.mismatch },
                 { 'schedule-board__label--blocked': blockedMachineIds.has(machine.id) },
@@ -198,7 +203,9 @@
               :key="day.key"
               :class="[
                 'schedule-board__column',
-                day.key === today ? 'schedule-board__column--today' : 'schedule-board__column--weekend',
+                day.key === today
+                  ? 'schedule-board__column--today'
+                  : 'schedule-board__column--weekend',
               ]"
               :style="{ left: `${day.offset * dayWidth}px`, width: `${dayWidth}px` }"
             />
@@ -317,7 +324,10 @@
             :key="item.key"
             :class="[
               'schedule-backlog__card',
-              { 'schedule-backlog__card--dragging': drag?.kind === 'new' && drag.bookable?.key === item.key },
+              {
+                'schedule-backlog__card--dragging':
+                  drag?.kind === 'new' && drag.bookable?.key === item.key,
+              },
             ]"
             :style="{ '--customer-color': colorForCustomer(item.job.customerId) }"
             @contextmenu.prevent
@@ -398,7 +408,13 @@
     >
       <ScheduleTile
         active
-        :entry="{ job: drag.job, op: drag.bookable?.op, operation: drag.bookable?.operation, start: today, days: 1 }"
+        :entry="{
+          job: drag.job,
+          op: drag.bookable?.op,
+          operation: drag.bookable?.operation,
+          start: today,
+          days: 1,
+        }"
         :today="today"
         :width="150"
       />

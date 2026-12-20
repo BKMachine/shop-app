@@ -114,7 +114,12 @@
                   <span
                     v-for="trackingNumber in trackingNumbersForShipment(shipment)"
                     :key="`${shipment._id}-${trackingNumber}`"
-                    :class="{ 'shipment-tracking-link': trackingUrlForCarrier(shipperName(shipment), trackingNumber) }"
+                    :class="{
+                      'shipment-tracking-link': trackingUrlForCarrier(
+                        shipperName(shipment),
+                        trackingNumber,
+                      ),
+                    }"
                     @click.stop="openTrackingLink(shipperName(shipment), trackingNumber)"
                   >
                     {{ trackingNumber }}

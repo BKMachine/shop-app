@@ -2,7 +2,7 @@
   <svg
     aria-labelledby="sketchTitle"
     :height="svgSize"
-    style="border:1px solid #ccc; background:#fafafa"
+    style="border: 1px solid #ccc; background: #fafafa;"
     viewBox="0 0 100 100"
     :width="svgSize"
   >
@@ -55,18 +55,34 @@
       <line
         stroke="#888"
         stroke-width="1"
-        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(225 * Math.PI / 180)"
-        :x2="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(225 * Math.PI / 180) + 120 * Math.cos(-Math.PI/4)"
-        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(225 * Math.PI / 180)"
-        :y2="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(225 * Math.PI / 180) + 120 * Math.sin(-Math.PI/4)"
+        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos((225 * Math.PI) / 180)"
+        :x2="
+          (sketchProps.cx ?? 0) +
+          (sketchProps.r ?? 0) * Math.cos((225 * Math.PI) / 180) +
+          120 * Math.cos(-Math.PI / 4)
+        "
+        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin((225 * Math.PI) / 180)"
+        :y2="
+          (sketchProps.cy ?? 0) +
+          (sketchProps.r ?? 0) * Math.sin((225 * Math.PI) / 180) +
+          120 * Math.sin(-Math.PI / 4)
+        "
       />
       <line
         stroke="#888"
         stroke-width="1"
-        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(45 * Math.PI / 180)"
-        :x2="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(45 * Math.PI / 180) + 120 * Math.cos(-Math.PI/4)"
-        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(45 * Math.PI / 180)"
-        :y2="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(45 * Math.PI / 180) + 120 * Math.sin(-Math.PI/4)"
+        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos((45 * Math.PI) / 180)"
+        :x2="
+          (sketchProps.cx ?? 0) +
+          (sketchProps.r ?? 0) * Math.cos((45 * Math.PI) / 180) +
+          120 * Math.cos(-Math.PI / 4)
+        "
+        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin((45 * Math.PI) / 180)"
+        :y2="
+          (sketchProps.cy ?? 0) +
+          (sketchProps.r ?? 0) * Math.sin((45 * Math.PI) / 180) +
+          120 * Math.sin(-Math.PI / 4)
+        "
       />
     </g>
     <g v-else-if="sketchProps && sketchProps.type === 'rect-tube'">
@@ -118,9 +134,18 @@
         stroke="#888"
         stroke-width="1"
         :x1="(sketchProps.x ?? 0) + (sketchProps.wall ?? 0)"
-        :x2="(sketchProps.x ?? 0) + (sketchProps.wall ?? 0) + ((sketchProps.h ?? 0) - 2 * (sketchProps.wall ?? 0))"
+        :x2="
+          (sketchProps.x ?? 0) +
+          (sketchProps.wall ?? 0) +
+          ((sketchProps.h ?? 0) - 2 * (sketchProps.wall ?? 0))
+        "
         :y1="(sketchProps.y ?? 0) + (sketchProps.h ?? 0) - (sketchProps.wall ?? 0)"
-        :y2="(sketchProps.y ?? 0) + (sketchProps.h ?? 0) - (sketchProps.wall ?? 0) - ((sketchProps.h ?? 0) - 2 * (sketchProps.wall ?? 0))"
+        :y2="
+          (sketchProps.y ?? 0) +
+          (sketchProps.h ?? 0) -
+          (sketchProps.wall ?? 0) -
+          ((sketchProps.h ?? 0) - 2 * (sketchProps.wall ?? 0))
+        "
       />
     </g>
     <g v-else-if="sketchProps && sketchProps.type === 'circle-tube'">
@@ -143,18 +168,34 @@
       <line
         stroke="#888"
         stroke-width="1"
-        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(225 * Math.PI / 180)"
-        :x2="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(225 * Math.PI / 180) + 120 * Math.cos(-Math.PI/4)"
-        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(225 * Math.PI / 180)"
-        :y2="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(225 * Math.PI / 180) + 120 * Math.sin(-Math.PI/4)"
+        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos((225 * Math.PI) / 180)"
+        :x2="
+          (sketchProps.cx ?? 0) +
+          (sketchProps.r ?? 0) * Math.cos((225 * Math.PI) / 180) +
+          120 * Math.cos(-Math.PI / 4)
+        "
+        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin((225 * Math.PI) / 180)"
+        :y2="
+          (sketchProps.cy ?? 0) +
+          (sketchProps.r ?? 0) * Math.sin((225 * Math.PI) / 180) +
+          120 * Math.sin(-Math.PI / 4)
+        "
       />
       <line
         stroke="#888"
         stroke-width="1"
-        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(45 * Math.PI / 180)"
-        :x2="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos(45 * Math.PI / 180) + 120 * Math.cos(-Math.PI/4)"
-        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(45 * Math.PI / 180)"
-        :y2="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin(45 * Math.PI / 180) + 120 * Math.sin(-Math.PI/4)"
+        :x1="(sketchProps.cx ?? 0) + (sketchProps.r ?? 0) * Math.cos((45 * Math.PI) / 180)"
+        :x2="
+          (sketchProps.cx ?? 0) +
+          (sketchProps.r ?? 0) * Math.cos((45 * Math.PI) / 180) +
+          120 * Math.cos(-Math.PI / 4)
+        "
+        :y1="(sketchProps.cy ?? 0) + (sketchProps.r ?? 0) * Math.sin((45 * Math.PI) / 180)"
+        :y2="
+          (sketchProps.cy ?? 0) +
+          (sketchProps.r ?? 0) * Math.sin((45 * Math.PI) / 180) +
+          120 * Math.sin(-Math.PI / 4)
+        "
       />
     </g>
     <!-- Placeholder when no material is selected -->

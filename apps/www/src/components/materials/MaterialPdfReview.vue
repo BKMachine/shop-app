@@ -133,7 +133,12 @@
                   >
                     <mark
                       v-if="seg.label"
-                      :style="{ background: fieldColor(seg.label), color: 'inherit', borderRadius: '2px', padding: '0 2px' }"
+                      :style="{
+                        background: fieldColor(seg.label),
+                        color: 'inherit',
+                        borderRadius: '2px',
+                        padding: '0 2px',
+                      }"
                       :title="seg.label"
                       >{{
                         seg.text
@@ -250,7 +255,9 @@
           </v-card-text>
 
           <v-card-actions
-            v-if="entry.result.existingMaterial && entry.result.hasCostChange && !decisions[entry.index]"
+            v-if="
+              entry.result.existingMaterial && entry.result.hasCostChange && !decisions[entry.index]
+            "
           >
             <v-spacer />
             <v-btn

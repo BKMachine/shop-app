@@ -243,7 +243,7 @@
                         </span>
                       </template>
 
-                      <span style="white-space: nowrap">{{
+                      <span style="white-space: nowrap;">{{
                         displayMachinePartText(item.machine)
                       }}</span>
                     </v-tooltip>

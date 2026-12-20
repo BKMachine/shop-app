@@ -16,13 +16,13 @@
       >
         <defs>
           <linearGradient id="mm-metal-x" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" style="stop-color: var(--metal-lo)" />
-            <stop offset="0.35" style="stop-color: var(--metal-hi)" />
-            <stop offset="1" style="stop-color: var(--metal-lo)" />
+            <stop offset="0" style="stop-color: var(--metal-lo);" />
+            <stop offset="0.35" style="stop-color: var(--metal-hi);" />
+            <stop offset="1" style="stop-color: var(--metal-lo);" />
           </linearGradient>
           <radialGradient id="mm-face" cx="0.38" cy="0.35" r="0.75">
-            <stop offset="0" style="stop-color: var(--metal-hi)" />
-            <stop offset="1" style="stop-color: var(--metal-lo)" />
+            <stop offset="0" style="stop-color: var(--metal-hi);" />
+            <stop offset="1" style="stop-color: var(--metal-lo);" />
           </radialGradient>
           <pattern
             id="mm-hatch"

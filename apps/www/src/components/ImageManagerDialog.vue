@@ -43,7 +43,7 @@
                   ref="fileInputRef"
                   accept="image/*"
                   :disabled="uploadLoading || !!urlInput"
-                  style="display: none"
+                  style="display: none;"
                   type="file"
                   @change="onFileInputChange"
                 />
@@ -65,7 +65,7 @@
               <div v-if="filePreviewUrl" class="upload-file-preview">
                 <img alt="Preview" class="upload-file-img-preview" :src="filePreviewUrl" />
               </div>
-              <div v-if="!urlInput && !selectedFile " class="upload-or-divider">
+              <div v-if="!urlInput && !selectedFile" class="upload-or-divider">
                 <span>or</span>
               </div>
               <div class="upload-url-row">
@@ -174,7 +174,12 @@
                       </v-btn>
                       <v-btn
                         color="primary"
-                        :disabled="(!entityId && !canStageForUnsavedEntity) || !selectedTempImageIds.length || assignLoading || deleteAllLoading"
+                        :disabled="
+                          (!entityId && !canStageForUnsavedEntity) ||
+                          !selectedTempImageIds.length ||
+                          assignLoading ||
+                          deleteAllLoading
+                        "
                         :loading="assignLoading"
                         size="small"
                         variant="flat"
@@ -218,7 +223,13 @@
                     @click="toggleTempSelection(img.id)"
                   >
                     <div
-                      v-if="backgroundRemovalId === img.id || autoAlignId === img.id || autoCropId === img.id || stackProcessingId === img.id || rotatingId === img.id"
+                      v-if="
+                        backgroundRemovalId === img.id ||
+                        autoAlignId === img.id ||
+                        autoCropId === img.id ||
+                        stackProcessingId === img.id ||
+                        rotatingId === img.id
+                      "
                       class="image-card__busy-overlay"
                     >
                       <v-progress-circular color="primary" indeterminate />
@@ -301,7 +312,9 @@
                       >
                         <button
                           class="image-card__stack-button"
-                          :class="{ 'image-card__stack-button--busy': stackProcessingId === img.id }"
+                          :class="{
+                            'image-card__stack-button--busy': stackProcessingId === img.id,
+                          }"
                           :disabled="
                             deleteAllLoading ||
                             backgroundRemovalId === img.id ||
@@ -353,7 +366,7 @@
                                     stackProcessingId === img.id ||
                                     rotatingId === img.id ||
                                     deletingId === img.id
-                                    "
+                                  "
                                   size="x-small"
                                   title="Choose background removal backend"
                                   v-bind="menuProps"

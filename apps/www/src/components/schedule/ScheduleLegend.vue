@@ -131,16 +131,7 @@ import { useCustomerStore } from '@/stores/customer_store';
 
 type SampleEntry = Pick<ScheduleEntry, 'start' | 'days' | 'job' | 'op' | 'operation'>;
 type CalloutKey =
-  | 'stripe'
-  | 'rush'
-  | 'job'
-  | 'op'
-  | 'customer'
-  | 'part'
-  | 'border'
-  | 'days'
-  | 'clipped'
-  | 'resize';
+  'stripe' | 'rush' | 'job' | 'op' | 'customer' | 'part' | 'border' | 'days' | 'clipped' | 'resize';
 interface Box {
   x: number;
   y: number;

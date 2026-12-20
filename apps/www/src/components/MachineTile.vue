@@ -95,7 +95,11 @@
                       <RouterLink
                         v-if="job.partId && partText(job)"
                         class="job-row__link"
-                        :to="{ name: 'viewPart', params: { id: job.partId }, query: { tab: 'cost' } }"
+                        :to="{
+                          name: 'viewPart',
+                          params: { id: job.partId },
+                          query: { tab: 'cost' },
+                        }"
                       >
                         {{ partText(job) }}
                       </RouterLink>

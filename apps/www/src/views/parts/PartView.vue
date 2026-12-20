@@ -295,9 +295,9 @@
                                   icon="mdi-open-in-app"
                                   size="small"
                                   :to="{
-                                  name: 'viewPart',
-                                  params: { id: resolveSubComponentItem(element)?.part._id },
-                                }"
+                                    name: 'viewPart',
+                                    params: { id: resolveSubComponentItem(element)?.part._id },
+                                  }"
                                   variant="text"
                                 />
                               </div>

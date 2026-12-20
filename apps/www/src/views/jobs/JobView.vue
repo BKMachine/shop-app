@@ -354,7 +354,9 @@
                           v-if="plannedShipmentShippedQtyAt(index) > 0"
                           class="shipment-table__index-icon"
                           :color="plannedShipmentStatusColor(index)"
-                          :icon="isPlannedShipmentShipped(index) ? 'mdi-check' : 'mdi-circle-half-full'"
+                          :icon="
+                            isPlannedShipmentShipped(index) ? 'mdi-check' : 'mdi-circle-half-full'
+                          "
                           size="14"
                         />
                       </span>
@@ -584,7 +586,9 @@
                         :model-value="entry.qty"
                         variant="outlined"
                         @input="keepDigitsInInput"
-                        @update:model-value="updateShipmentRecord(index, { qty: digitsOnly($event) })"
+                        @update:model-value="
+                          updateShipmentRecord(index, { qty: digitsOnly($event) })
+                        "
                       />
                       <div class="shipment-table__status text-body-medium text-medium-emphasis">
                         {{ shipmentRecordFillsLabel(index) }}

@@ -6,13 +6,7 @@ import { statusApi } from '@/plugins/axios';
 const RED_FLASH_AFTER_MS = 15 * 60 * 1000;
 
 export type MachineStatusTone =
-  | 'green'
-  | 'yellow'
-  | 'red'
-  | 'red-flash'
-  | 'idle'
-  | 'offline'
-  | 'none';
+  'green' | 'yellow' | 'red' | 'red-flash' | 'idle' | 'offline' | 'none';
 
 /**
  * The colour a machine's status shows, matching the status tiles: offline, or while online

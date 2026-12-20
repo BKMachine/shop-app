@@ -131,7 +131,9 @@
                 class="routing-row__action routing-row__no-time"
                 :color="element.operation.noCycleTime ? 'warning' : undefined"
                 density="comfortable"
-                :icon="element.operation.noCycleTime ? 'mdi-clock-minus-outline' : 'mdi-clock-outline'"
+                :icon="
+                  element.operation.noCycleTime ? 'mdi-clock-minus-outline' : 'mdi-clock-outline'
+                "
                 :title="
                   element.operation.noCycleTime
                     ? 'No cycle time: op is not costed. Click to give it a cycle time.'
@@ -206,7 +208,9 @@
                       prefix="$"
                       type="text"
                       @blur="onCostBlur(entry.rowId, entry.idx)"
-                      @focus="costInputs[entry.rowId] = entry.item.cost ? formatCost(entry.item.cost) : ''"
+                      @focus="
+                        costInputs[entry.rowId] = entry.item.cost ? formatCost(entry.item.cost) : ''
+                      "
                       @keydown="onlyAllowNumeric($event)"
                       @update:model-value="onAdditionalCostsUpdate($event, entry.rowId, entry.idx)"
                     />

@@ -14,7 +14,9 @@
     <v-icon
       v-if="structure"
       class="rate-pill__structure"
-      :icon="structure === 'assembly' ? 'mdi-layers-triple-outline' : 'mdi-subdirectory-arrow-right'"
+      :icon="
+        structure === 'assembly' ? 'mdi-layers-triple-outline' : 'mdi-subdirectory-arrow-right'
+      "
       :size="large ? 16 : 13"
     />
   </span>

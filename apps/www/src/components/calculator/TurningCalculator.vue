@@ -11,13 +11,13 @@
       >
         <defs>
           <linearGradient id="mc-metal" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" style="stop-color: var(--metal-lo)" />
-            <stop offset="0.32" style="stop-color: var(--metal-hi)" />
-            <stop offset="1" style="stop-color: var(--metal-lo)" />
+            <stop offset="0" style="stop-color: var(--metal-lo);" />
+            <stop offset="0.32" style="stop-color: var(--metal-hi);" />
+            <stop offset="1" style="stop-color: var(--metal-lo);" />
           </linearGradient>
           <radialGradient id="mc-face" cx="0.38" cy="0.35" r="0.75">
-            <stop offset="0" style="stop-color: var(--metal-hi)" />
-            <stop offset="1" style="stop-color: var(--metal-lo)" />
+            <stop offset="0" style="stop-color: var(--metal-hi);" />
+            <stop offset="1" style="stop-color: var(--metal-lo);" />
           </radialGradient>
           <clipPath id="mc-part-clip">
             <rect height="128" width="170" x="80" y="96" />

@@ -29,7 +29,10 @@
         </div>
         <div class="mb-8 adjust-stock-block">
           <v-btn
-            :class="['h-arrow-select stock-button', { 'stock-button--pressed': activeAdjustButton === 'left' }]"
+            :class="[
+              'h-arrow-select stock-button',
+              { 'stock-button--pressed': activeAdjustButton === 'left' },
+            ]"
             icon="mdi-minus"
             @mousedown.left="arrowLeft"
           />
@@ -45,7 +48,10 @@
             <span v-else>Adjust Stock</span>
           </v-btn>
           <v-btn
-            :class="['h-arrow-select stock-button', { 'stock-button--pressed': activeAdjustButton === 'right' }]"
+            :class="[
+              'h-arrow-select stock-button',
+              { 'stock-button--pressed': activeAdjustButton === 'right' },
+            ]"
             icon="mdi-plus"
             @mousedown.left="arrowRight"
           />
