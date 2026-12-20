@@ -19,11 +19,6 @@ allowBuilds:
   protobufjs: true
   unrs-resolver: true
 
-ignoredBuiltDependencies:
-  - '@parcel/watcher'
-  - onnxruntime-node
-
-onlyBuiltDependencies:
-  - esbuild
-  - protobufjs
-  - unrs-resolver
+permissions:
+  vue-router:
+    skills: true
