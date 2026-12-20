@@ -9,5 +9,5 @@ data
 __pycache__/
 *.py[cod]
 .codex
-*:Zone.Identifier
 .claude/worktrees
+*:Zone.Identifier
