@@ -67,7 +67,7 @@ const Images = service('create', 'findById', 'listTemps', 'listByEntity', 'remov
 const Documents = service('create', 'findById', 'listByEntity', 'remove');
 const Printers = service('list', 'findById', 'create', 'update');
 const Reviews = service('list', 'counts', 'listWarnings', 'raiseDeviceReview', 'closeDeviceReview');
-const Mail = service('reorders', 'jobReport');
+const Mail = service('reorders', 'rfq', 'jobReport');
 const buildPhotoPdf = jest.fn();
 const printPdf = jest.fn();
 
@@ -404,6 +404,22 @@ describe('statuses and response shapes', () => {
     const ok = await send('/api/mail/job-reports/daily?date=2026-12-01');
     expect(ok.status).toBe(204);
     expect(Mail.jobReport).toHaveBeenCalledWith('daily', '2026-12-01');
+  });
+
+  it('emails a supplier RFQ from the reorder email link and answers with a page', async () => {
+    const bad = await send('/api/mail/rfq/not-an-id?to=buyer@example.com');
+    expect(bad.status).toBe(400);
+    expect(Mail.rfq).not.toHaveBeenCalled();
+
+    Mail.rfq.mockResolvedValueOnce({ result: 'not-recipient' });
+    const stranger = await send(`/api/mail/rfq/${PART_ID}?to=someone@example.com`);
+    expect(stranger.status).toBe(403);
+
+    Mail.rfq.mockResolvedValueOnce({ result: 'sent', supplier: 'Blackhawk' });
+    const ok = await send(`/api/mail/rfq/${PART_ID}?to=buyer@example.com`);
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toContain('The Blackhawk RFQ was emailed to buyer@example.com.');
+    expect(Mail.rfq).toHaveBeenLastCalledWith(PART_ID, 'buyer@example.com');
   });
 
   it('keeps a 404 thrown inside a handler that wraps its failures', async () => {

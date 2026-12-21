@@ -62,26 +62,43 @@ CronJob.from({
 // TODO: Rework the reorder email, or send each supplier its own order
 // directly (the list is already grouped by supplier). Not decided yet.
 async function reorders() {
-  const tools = await Tool.getReorders();
-  const sorted = tools
-    .filter((tool) => !tool.onOrder)
-    .filter(isReorderTool)
-    .sort((left, right) => {
-      if (left.supplier.name === right.supplier.name) {
-        if (left.vendor.name === right.vendor.name) return left.item > right.item ? 1 : -1;
-        return left.vendor.name > right.vendor.name ? 1 : -1;
-      }
-      return left.supplier.name > right.supplier.name ? 1 : -1;
-    });
+  const sorted = sortReorders(await getOpenReorders());
   const totalCost = sorted.reduce((sum, tool) => sum + Number(tool.cost) * getOrderQty(tool), 0);
 
+  const recipients = await getToolReportRecipients();
+  if (recipients.to.length === 0 && recipients.cc.length === 0) {
+    logger.warn('Skipping tool reorder email because no recipients are configured.');
+    return null;
+  }
+
+  // Each recipient gets their own copy, so its RFQ links know who asked. The headers still list
+  // everyone, as the one shared email did.
+  const to = recipients.to.join(', ');
+  const cc = recipients.cc.length ? recipients.cc.join(', ') : undefined;
+  return Promise.all(
+    [...recipients.to, ...recipients.cc].map((recipient) =>
+      transporter.sendMail({
+        from: 'noreply@bkmachine.net',
+        to,
+        cc,
+        envelope: { from: 'noreply@bkmachine.net', to: recipient },
+        subject: 'Tool Reorders 🛒',
+        html: reordersHtml(sorted, totalCost, recipient),
+      }),
+    ),
+  );
+}
+
+function reordersHtml(sorted: ReorderTool[], totalCost: number, recipient: string) {
   let html = `<p style="color: #c62828; font-size: 18px; font-weight: 700; margin: 0;">Estimated Total: ${formatCurrency(totalCost)}</p><br>`;
-  let supplier: string;
-  let vendor: string;
+  let supplier: string | undefined;
+  let vendor: string | undefined;
   sorted.forEach((tool) => {
     if (tool.supplier.name !== supplier) {
       supplier = tool.supplier.name;
-      html += `<h3 style="text-decoration: underline">${escapeHtml(supplier)}</h3>`;
+      vendor = undefined;
+      const rfqLink = `<a href="${escapeHtml(rfqUrl(tool.supplier._id, recipient))}" style="font-size: 13px; font-weight: 400;">[Email me an RFQ]</a>`;
+      html += `<h3><span style="text-decoration: underline">${escapeHtml(supplier)}</span> ${rfqLink}</h3>`;
     }
     if (tool.vendor.name !== vendor) {
       vendor = tool.vendor.name;
@@ -93,19 +110,73 @@ async function reorders() {
     const manual = isManualOrderQty(tool) ? ' (manual)' : '';
     html += `${escapeHtml(tool.item)} - Qty: ${getOrderQty(tool)}${manual} - $${tool.cost}/ea.${orderLink}<br>`;
   });
+  return html;
+}
 
+function rfqUrl(supplierId: unknown, recipient: string) {
+  const baseUrl = (process.env.BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const id = encodeURIComponent(String(supplierId));
+  return `${baseUrl}/api/mail/rfq/${id}?to=${encodeURIComponent(recipient)}`;
+}
+
+export type RfqResult = 'sent' | 'not-recipient' | 'no-items';
+
+/**
+ * Emails `recipient` one supplier's open reorders as a request for quote, ready to forward to the
+ * supplier: grouped by vendor, with quantity, item number and description, and no prices. Only a
+ * tooling report recipient can be sent one, since the link that asks for it carries the address.
+ */
+async function rfq(
+  supplierId: string,
+  recipient: string,
+): Promise<{ result: RfqResult; supplier?: string }> {
+  const email = recipient.trim().toLowerCase();
   const recipients = await getToolReportRecipients();
-  if (recipients.to.length === 0 && recipients.cc.length === 0) {
-    logger.warn('Skipping tool reorder email because no recipients are configured.');
-    return null;
+  if (!recipients.to.includes(email) && !recipients.cc.includes(email)) {
+    return { result: 'not-recipient' };
   }
 
-  return transporter.sendMail({
+  const tools = sortReorders(await getOpenReorders()).filter(
+    (tool) => String(tool.supplier._id) === supplierId,
+  );
+  const supplier = tools[0]?.supplier.name;
+  if (!supplier) return { result: 'no-items' };
+
+  const cell = 'padding: 4px 16px 4px 0; text-align: left; vertical-align: top;';
+  let html = '<p>Please quote the following items:</p>';
+  let vendor: string | undefined;
+  tools.forEach((tool) => {
+    if (tool.vendor.name !== vendor) {
+      if (vendor !== undefined) html += '</tbody></table>';
+      vendor = tool.vendor.name;
+      html += `<h4 style="margin: 16px 0 4px;">${escapeHtml(vendor)}</h4>`;
+      html += `<table style="border-collapse: collapse;"><thead><tr><th style="${cell}">Qty</th><th style="${cell}">Item #</th><th style="${cell}">Description</th></tr></thead><tbody>`;
+    }
+    html += `<tr><td style="${cell}">${getOrderQty(tool)}</td><td style="${cell}">${escapeHtml(tool.item)}</td><td style="${cell}">${escapeHtml(tool.description ?? '')}</td></tr>`;
+  });
+  html += '</tbody></table>';
+
+  await transporter.sendMail({
     from: 'noreply@bkmachine.net',
-    to: recipients.to.join(', '),
-    cc: recipients.cc.length ? recipients.cc.join(', ') : undefined,
-    subject: 'Tool Reorders 🛒',
+    to: email,
+    subject: `RFQ - ${supplier}`,
     html,
+  });
+  return { result: 'sent', supplier };
+}
+
+async function getOpenReorders(): Promise<ReorderTool[]> {
+  const tools = await Tool.getReorders();
+  return tools.filter((tool) => !tool.onOrder).filter(isReorderTool);
+}
+
+function sortReorders(tools: ReorderTool[]) {
+  return tools.sort((left, right) => {
+    if (left.supplier.name === right.supplier.name) {
+      if (left.vendor.name === right.vendor.name) return left.item > right.item ? 1 : -1;
+      return left.vendor.name > right.vendor.name ? 1 : -1;
+    }
+    return left.supplier.name > right.supplier.name ? 1 : -1;
   });
 }
 
@@ -146,5 +217,6 @@ function formatCurrency(value: number) {
 
 export default {
   reorders,
+  rfq,
   jobReport,
 };

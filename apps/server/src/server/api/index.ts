@@ -70,6 +70,24 @@ router.get('/mail/reorders', async (c) => {
   return sendStatus(c, 204);
 });
 
+// Opened from the [Email me an RFQ] link in the tool reorder email, so it answers with a page.
+router.get('/mail/rfq/:supplierId', async (c) => {
+  const supplierId = c.req.param('supplierId');
+  const to = c.req.query('to') ?? '';
+  if (!/^[a-f\d]{24}$/i.test(supplierId) || !to) {
+    return c.html(rfqPage('That RFQ link is not valid.'), 400);
+  }
+
+  const { result, supplier } = await SMTPService.rfq(supplierId, to);
+  if (result === 'not-recipient') {
+    return c.html(rfqPage('RFQs are only sent to tool report recipients.'), 403);
+  }
+  if (result === 'no-items') {
+    return c.html(rfqPage('That supplier has nothing left to reorder.'), 404);
+  }
+  return c.html(rfqPage(`The ${supplier ?? ''} RFQ was emailed to ${to}.`));
+});
+
 router.get('/mail/job-reports/:period', async (c) => {
   const period = c.req.param('period');
   if (period !== 'daily' && period !== 'weekly') {
@@ -84,5 +102,14 @@ router.get('/mail/job-reports/:period', async (c) => {
   await SMTPService.jobReport(period, reportDate);
   return sendStatus(c, 204);
 });
+
+function rfqPage(message: string) {
+  const text = message
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RFQ</title></head><body style="font-family: sans-serif; padding: 2rem;"><p>${text}</p></body></html>`;
+}
 
 export default router;
