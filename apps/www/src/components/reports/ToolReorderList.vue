@@ -11,6 +11,13 @@
           Total <b>{{ formatCost(total) }}</b>
           <span class="tool-reorder__dot">·</span>
           Not yet ordered <b>{{ formatCost(unOrderedTotal) }}</b>
+          <template v-if="overdueCount">
+            <span class="tool-reorder__dot">·</span>
+            <span class="tool-reorder__overdue-total" :title="OVERDUE_HINT">
+              <v-icon icon="mdi-alert" size="small" />
+              {{ overdueCount }} ordered over {{ OVERDUE_DAYS / 7 }} weeks ago
+            </span>
+          </template>
         </div>
       </div>
       <v-btn
@@ -31,22 +38,26 @@
       <table class="tool-reorder__table">
         <colgroup>
           <col class="col-ordered" />
+          <col class="col-ordered-on" />
           <col class="col-item" />
           <col />
           <col class="col-supplier" />
           <col class="col-stock" />
           <col class="col-qty" />
+          <col class="col-each" />
           <col class="col-cost" />
           <col class="col-links" />
         </colgroup>
         <thead>
           <tr>
             <th class="center" :title="ORDERED_HINT">Ordered</th>
+            <th>Ordered on</th>
             <th>Item</th>
             <th>Description</th>
             <th>Supplier</th>
             <th class="num">Stock / Min</th>
             <th class="num">Qty</th>
+            <th class="num">Each</th>
             <th class="num">Cost</th>
             <th class="center">Links</th>
           </tr>
@@ -67,6 +78,23 @@
                 @update:model-value="toggleOnOrder(tool)"
               />
             </td>
+            <td class="tool-reorder__ordered-on">
+              <template v-if="tool.onOrder && tool.orderedOn">
+                <span :title="orderedOnTitle(tool)">{{ formatOrderedOn(tool.orderedOn) }}</span>
+                <v-chip
+                  v-if="isOverdue(tool)"
+                  class="tool-reorder__overdue"
+                  color="warning"
+                  label
+                  prepend-icon="mdi-alert"
+                  size="x-small"
+                  :title="OVERDUE_HINT"
+                  variant="flat"
+                >
+                  {{ daysSinceOrdered(tool) }}d
+                </v-chip>
+              </template>
+            </td>
             <td>{{ tool.item }}</td>
             <td class="tool-reorder__description" :title="tool.description">
               {{ tool.description }}
@@ -77,6 +105,7 @@
               {{ getOrderQty(tool) }}
               <span v-if="isManualOrderQty(tool)" class="tool-reorder__manual">manual</span>
             </td>
+            <td class="num">{{ formatCost(tool.cost || 0) }}</td>
             <td class="num">{{ getCost(tool) }}</td>
             <td class="center tool-reorder__links">
               <v-btn
@@ -119,6 +148,7 @@
 
 <script setup lang="ts">
 import { getOrderQty, isManualOrderQty } from '@repo/utilities/tools';
+import { DateTime } from 'luxon';
 import { computed, onMounted, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import api from '@/plugins/axios';
@@ -127,6 +157,12 @@ import router from '@/router';
 import { useToolStore } from '@/stores/tool_store';
 
 const ORDERED_HINT = 'Marks the tool On Order. Saves right away.';
+
+/** An order still open after this long has likely arrived without being scanned in, or is lost. */
+const OVERDUE_DAYS = 14;
+const OVERDUE_HINT =
+  `Ordered over ${OVERDUE_DAYS / 7} weeks ago and still on order: it may have arrived without ` +
+  'being scanned in, or not been delivered.';
 
 const toolStore = useToolStore();
 
@@ -183,6 +219,35 @@ const unOrderedTools = computed(() => tools.value.filter((tool) => !tool.onOrder
 const total = computed(() => sumCost(tools.value));
 const unOrderedTotal = computed(() => sumCost(unOrderedTools.value));
 const unOrderedCount = computed(() => unOrderedTools.value.length);
+const overdueCount = computed(() => tools.value.filter(isOverdue).length);
+
+/** Whole days since it was marked ordered; null when it isn't on order or has no date. */
+function daysSinceOrdered(tool: Tool): number | null {
+  if (!tool.onOrder || !tool.orderedOn) return null;
+  const ordered = DateTime.fromISO(tool.orderedOn);
+  if (!ordered.isValid) return null;
+  return Math.floor(DateTime.now().diff(ordered, 'days').days);
+}
+
+function isOverdue(tool: Tool) {
+  const days = daysSinceOrdered(tool);
+  return days !== null && days > OVERDUE_DAYS;
+}
+
+function formatOrderedOn(value: string) {
+  const date = DateTime.fromISO(value);
+  if (!date.isValid) return '';
+  return date.hasSame(DateTime.now(), 'year')
+    ? date.toFormat('LLL d')
+    : date.toFormat('LLL d, yyyy');
+}
+
+function orderedOnTitle(tool: Tool) {
+  const days = daysSinceOrdered(tool);
+  const date = tool.orderedOn ? DateTime.fromISO(tool.orderedOn).toLocaleString() : '';
+  if (days === null) return date;
+  return `${date}: ${days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'} ago`}`;
+}
 
 const mailConfirmMessage = computed(() => {
   const count = unOrderedCount.value;
@@ -203,6 +268,8 @@ onMounted(() => {
 
 function toggleOnOrder(tool: Tool) {
   tool.onOrder = !tool.onOrder;
+  // The server stamps the same date as it saves; this list doesn't get the saved tool back.
+  if (tool.onOrder) tool.orderedOn = new Date().toISOString();
   toolStore.update(tool);
 }
 
@@ -283,11 +350,30 @@ async function mail() {
   width: 110px;
 }
 
+.col-ordered-on {
+  width: 124px;
+}
+
+.tool-reorder__ordered-on {
+  white-space: nowrap;
+}
+
+.tool-reorder__overdue {
+  margin-left: 6px;
+}
+
+/* Stands out from the grey totals line, as the chips do in the rows. */
+.tool-reorder__overdue-total {
+  color: rgb(var(--v-theme-warning));
+  font-weight: 600;
+}
+
 .col-supplier {
   width: 120px;
 }
 
 .col-stock,
+.col-each,
 .col-cost {
   width: 96px;
 }
