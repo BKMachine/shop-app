@@ -8,6 +8,16 @@
 
     <div class="device-settings__connections">
       <v-chip
+        color="success"
+        label
+        prepend-icon="mdi-circle"
+        size="small"
+        title="Registered devices with the app open right now."
+        :variant="onlineDevices ? 'tonal' : 'outlined'"
+      >
+        {{ onlineDevices }} {{ onlineDevices === 1 ? 'device' : 'devices' }} online
+      </v-chip>
+      <v-chip
         label
         prepend-icon="mdi-incognito"
         size="small"
@@ -149,6 +159,9 @@ const FLAG_COLUMNS: { key: FlagKey; label: string; help: string }[] = [
 const devices = ref<AdminDevice[]>([]);
 const connections = ref<DeviceConnections>({ devices: {}, anonymous: 0 });
 const anonymousConnections = computed(() => connections.value.anonymous);
+const onlineDevices = computed(
+  () => Object.values(connections.value.devices).filter((count) => count > 0).length,
+);
 const saving = reactive(new Set<string>());
 const currentId = computed(() => deviceState.current?._id);
 
