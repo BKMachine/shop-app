@@ -63,6 +63,11 @@ router.get('/devices', requireKnownDevice, requireAdmin, async (c) => {
   return c.json(await Devices.listForAdmin());
 });
 
+// Which devices have the app open right now, and how many pages that aren't a registered device do.
+router.get('/devices/connections', requireKnownDevice, requireAdmin, async (c) => {
+  return c.json(await Devices.connections());
+});
+
 router.patch(
   '/devices/:id',
   requireKnownDevice,

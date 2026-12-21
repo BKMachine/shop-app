@@ -6,6 +6,19 @@
       admin is done in the database.
     </p>
 
+    <div class="device-settings__connections">
+      <v-chip
+        label
+        prepend-icon="mdi-incognito"
+        size="small"
+        title="Pages open on browsers that aren't a registered device, such as one that hasn't registered yet."
+        :variant="anonymousConnections ? 'tonal' : 'outlined'"
+      >
+        {{ anonymousConnections }} anonymous
+        {{ anonymousConnections === 1 ? 'connection' : 'connections' }}
+      </v-chip>
+    </div>
+
     <v-table class="device-settings__table" density="compact" fixed-header hover>
       <thead>
         <tr>
@@ -22,6 +35,16 @@
             <div class="device-settings__name">
               <v-icon :icon="deviceIcon(device)" size="small" />
               <span>{{ device.displayName }}</span>
+              <v-chip
+                v-if="connectionCount(device)"
+                color="success"
+                label
+                prepend-icon="mdi-circle"
+                size="x-small"
+                :title="connectionTitle(device)"
+              >
+                Online{{ connectionCount(device) > 1 ? ` · ${connectionCount(device)}` : '' }}
+              </v-chip>
               <v-chip v-if="device.isAdmin" color="primary" label size="x-small">Admin</v-chip>
               <v-chip v-if="!device.approved" color="warning" label size="x-small">
                 Waiting for approval
@@ -124,6 +147,8 @@ const FLAG_COLUMNS: { key: FlagKey; label: string; help: string }[] = [
 ];
 
 const devices = ref<AdminDevice[]>([]);
+const connections = ref<DeviceConnections>({ devices: {}, anonymous: 0 });
+const anonymousConnections = computed(() => connections.value.anonymous);
 const saving = reactive(new Set<string>());
 const currentId = computed(() => deviceState.current?._id);
 
@@ -137,21 +162,46 @@ const rules = {
   counter: (value: string) => value.trim().length <= 60 || 'Max 60 characters',
 } satisfies Rules;
 
-// A newly registered device raises a review; show it here as it arrives.
+// A newly registered device raises a review; show it here as it arrives. The server says when
+// connections open or close, and a reconnect of this page may have missed some.
 onMounted(() => {
   void fetchDevices();
   socket.on('reviews', fetchDevices);
+  socket.on('connections', fetchConnections);
+  socket.on('connect', fetchConnections);
 });
 
 onBeforeUnmount(() => {
   socket.off('reviews', fetchDevices);
+  socket.off('connections', fetchConnections);
+  socket.off('connect', fetchConnections);
 });
+
+async function fetchConnections() {
+  try {
+    const { data } = await api.get<DeviceConnections>('/devices/connections');
+    connections.value = data;
+  } catch (error) {
+    console.error('Error fetching connections:', error);
+  }
+}
+
+function connectionCount(device: Device) {
+  return connections.value.devices[device._id] ?? 0;
+}
+
+function connectionTitle(device: Device) {
+  const count = connectionCount(device);
+  return `Connected now: ${count} open ${count === 1 ? 'page' : 'pages'}`;
+}
 
 async function fetchDevices() {
   try {
     const { data } = await api.get<AdminDevice[]>('/devices');
     // Devices waiting for approval first, as someone is waiting on them.
     devices.value = [...data].sort((left, right) => Number(left.approved) - Number(right.approved));
+    // A device just registered was counted as anonymous until now.
+    void fetchConnections();
   } catch (error) {
     console.error('Error fetching devices:', error);
     toastError('Unable to load devices.');
@@ -245,6 +295,11 @@ function seenTitle(device: Device) {
 
 .device-settings__copy {
   margin: 0;
+}
+
+.device-settings__connections {
+  display: flex;
+  gap: 8px;
 }
 
 /* The list scrolls inside the panel with its column titles pinned, so the switches stay labelled. */

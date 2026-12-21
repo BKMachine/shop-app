@@ -11,6 +11,11 @@ import { SERVER_VERSION } from '../version.js';
 
 let io: Server;
 
+/** Each open socket by its id, with the device id its page sent (null when it sent none). */
+const liveSockets = new Map<string, string | null>();
+const ADMIN_ROOM = 'admins';
+let connectionsChangedTimer: ReturnType<typeof setTimeout> | null = null;
+
 function getHeaderValue(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) {
     return value[0]?.trim() || undefined;
@@ -53,6 +58,8 @@ export default function (server: http.Server) {
     // Its own room, for the pings that say its settings changed. They carry no data, so a page
     // that claims another device's id learns nothing.
     if (deviceId) void socket.join(deviceRoom(deviceId));
+    liveSockets.set(socket.id, deviceId);
+    connectionsChanged();
     let displayName = ip;
     let finalized = false;
 
@@ -62,6 +69,8 @@ export default function (server: http.Server) {
       }
 
       finalized = true;
+      liveSockets.delete(socket.id);
+      connectionsChanged();
       activeWebSocketConnections.dec();
       logger.info(`SOCKET DISCONNECTED: ${displayName}`);
     };
@@ -70,7 +79,11 @@ export default function (server: http.Server) {
     socket.once('disconnecting', finalizeDisconnect);
 
     (deviceId ? DeviceService.findDeviceById(deviceId) : Promise.resolve(null))
-      .then((device) => device ?? DeviceService.findByIp(ip))
+      .then((device) => {
+        // Admins hear when connections change, for the device list in Settings.
+        if (device?.isAdmin && !finalized) void socket.join(ADMIN_ROOM);
+        return device ?? DeviceService.findByIp(ip);
+      })
       .then((device) => {
         displayName = device ? device.displayName : ip;
       })
@@ -84,6 +97,24 @@ export default function (server: http.Server) {
 
 export function emit(event: string, data?: unknown): void {
   if (io) io.emit(event, data);
+}
+
+/** The device id each open socket's page sent, one entry per socket; null when it sent none. */
+export function liveSocketDeviceIds(): (string | null)[] {
+  return [...liveSockets.values()];
+}
+
+/**
+ * Tells admin pages the open connections changed. Held back a second, so a burst (every page
+ * reconnecting after a restart) is one message.
+ */
+function connectionsChanged() {
+  if (connectionsChangedTimer) return;
+  connectionsChangedTimer = setTimeout(() => {
+    connectionsChangedTimer = null;
+    if (io) io.to(ADMIN_ROOM).emit('connections');
+  }, 1000);
+  connectionsChangedTimer.unref?.();
 }
 
 function deviceRoom(deviceId: string) {

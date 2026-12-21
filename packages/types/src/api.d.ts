@@ -595,6 +595,14 @@ declare global {
     offSite: boolean;
   }
 
+  /** The open websocket connections, for the admin's device list. */
+  interface DeviceConnections {
+    /** Open connections (one per open page) by registered device, keyed by the device's _id. */
+    devices: Record<string, number>;
+    /** Open connections from pages that aren't a registered device. */
+    anonymous: number;
+  }
+
   /** What an admin may change on a device in Settings. Admin itself is set in the database only. */
   type DeviceSettingsUpdate = Partial<
     Pick<

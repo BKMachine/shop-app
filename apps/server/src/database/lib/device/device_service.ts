@@ -9,6 +9,12 @@ async function findDeviceByDbId(id: string): Promise<DeviceDoc | null> {
   return Device.findById(id).exec();
 }
 
+/** The registered devices among these device ids (the ids pages send, not database ids). */
+async function findDevicesByIds(deviceIds: string[]): Promise<DeviceDoc[]> {
+  if (deviceIds.length === 0) return [];
+  return Device.find({ deviceId: { $in: deviceIds } }).exec();
+}
+
 async function findByIp(ip: string): Promise<DeviceDoc | null> {
   return Device.findOne({ lastIp: normalizeIp(ip) }).exec();
 }
@@ -39,6 +45,7 @@ async function addDevice(data: DeviceCreate): Promise<DeviceDoc> {
 export default {
   findDeviceById,
   findDeviceByDbId,
+  findDevicesByIds,
   findByIp,
   updateDevice,
   listDevices,

@@ -4,7 +4,7 @@ import ReviewService from '../../../database/lib/review/review_service.js';
 import logger from '../../../logger.js';
 import { isPrivateIp } from '../../../utilities/ip.js';
 import type { DeviceDoc } from '../../context.js';
-import { emitDeviceChanged } from '../../sockets.js';
+import { emitDeviceChanged, liveSocketDeviceIds } from '../../sockets.js';
 
 type DeviceSettingsChange = Parameters<typeof DeviceService.updateDeviceSettings>[1];
 
@@ -63,6 +63,31 @@ async function listForAdmin() {
 }
 
 /**
+ * The open websocket connections: how many each registered device has (one per open page), and
+ * how many come from pages that aren't a registered device. A page sends its device id when it
+ * connects, so one registered since is matched here, at the time of asking.
+ */
+async function connections(): Promise<DeviceConnections> {
+  const claimed = liveSocketDeviceIds();
+  const ids = [...new Set(claimed.filter((id): id is string => id !== null))];
+  const known = new Map(
+    (await DeviceService.findDevicesByIds(ids)).map((device) => [
+      device.deviceId,
+      String(device._id),
+    ]),
+  );
+
+  const devices: Record<string, number> = {};
+  let anonymous = 0;
+  for (const deviceId of claimed) {
+    const id = deviceId === null ? undefined : known.get(deviceId);
+    if (id) devices[id] = (devices[id] ?? 0) + 1;
+    else anonymous += 1;
+  }
+  return { devices, anonymous };
+}
+
+/**
  * An admin's change to a device. Approving it, or blocking one still waiting, answers its review.
  * Null when there is no such device.
  */
@@ -99,5 +124,6 @@ export default {
   forClient,
   register,
   listForAdmin,
+  connections,
   updateSettings,
 };
