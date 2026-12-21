@@ -78,7 +78,7 @@ const text = computed(() => {
 }
 
 .rate-pill--rate {
-  background: rgba(var(--rate-pill-color), 0.16);
+  background: rgba(var(--rate-pill-color), 0.3);
 }
 
 .rate-pill__dot {
