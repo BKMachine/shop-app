@@ -210,6 +210,7 @@ async function checkFolderHelper() {
 .extra-card {
   display: flex;
   flex-direction: column;
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
 }
 
 .extra-body {

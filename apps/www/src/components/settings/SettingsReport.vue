@@ -1,10 +1,9 @@
 <template>
-  <v-card class="report-settings" rounded="lg">
+  <div class="report-settings">
     <div class="report-settings__hero">
-      <div>
-        <div class="report-settings__eyebrow">Automated delivery</div>
-        <h3 class="report-settings__title">Email Report Recipients</h3>
-      </div>
+      <p class="report-settings__copy">
+        Who gets the tool reorder email and the daily and weekly job reports.
+      </p>
 
       <div class="report-settings__chips">
         <v-chip prepend-icon="mdi-email-multiple-outline" variant="tonal">
@@ -153,7 +152,7 @@
       This will permanently remove {{ deleteTarget?.email || 'this email recipient' }} from report
       delivery.
     </ConfirmDialog>
-  </v-card>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -372,7 +371,6 @@ function isValidEmail(value: string) {
 
 <style scoped>
 .report-settings {
-  padding: 20px;
   container-type: inline-size;
 }
 
@@ -384,24 +382,9 @@ function isValidEmail(value: string) {
   margin-bottom: 16px;
 }
 
-.report-settings__eyebrow {
-  margin-bottom: 6px;
-  color: rgb(var(--v-theme-primary));
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.report-settings__title {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 700;
-}
-
 .report-settings__copy {
   max-width: 60ch;
-  margin: 8px 0 0;
+  margin: 0;
 }
 
 .report-settings__chips {
@@ -600,12 +583,6 @@ function isValidEmail(value: string) {
     display: block;
     color: rgb(var(--v-theme-on-surface));
     font-size: 0.8125rem;
-  }
-}
-
-@media (max-width: 760px) {
-  .report-settings {
-    padding: 12px;
   }
 }
 </style>

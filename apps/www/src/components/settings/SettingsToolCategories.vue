@@ -1,12 +1,9 @@
 <template>
-  <v-card class="tool-category-settings" rounded="lg">
+  <div class="tool-category-settings">
     <div class="tool-category-settings__hero">
-      <div>
-        <h3 class="tool-category-settings__title">Tool Type Categories</h3>
-        <p class="tool-category-settings__copy">
-          Edit the ordered tool type lists used by filters and tool forms for each department.
-        </p>
-      </div>
+      <p class="tool-category-settings__copy">
+        Edit the ordered tool type lists used by filters and tool forms for each department.
+      </p>
 
       <div class="tool-category-settings__actions">
         <v-btn
@@ -34,7 +31,12 @@
       indeterminate
     />
 
-    <v-expansion-panels v-model="activeGroup" class="mt-1" variant="accordion">
+    <v-expansion-panels
+      v-model="activeGroup"
+      class="tool-category-settings__groups"
+      elevation="0"
+      variant="accordion"
+    >
       <v-expansion-panel v-for="group in GROUPS" :key="group.key" :value="group.key">
         <v-expansion-panel-title>
           <div class="tool-category-settings__panel-title">
@@ -42,7 +44,9 @@
               <div class="tool-category-settings__group-title">{{ group.label }}</div>
               <div class="tool-category-settings__group-copy">{{ group.copy }}</div>
             </div>
-            <v-chip size="small" variant="tonal">{{ draftGroups[group.key].length }} types</v-chip>
+            <v-chip class="flex-shrink-0" size="small" variant="tonal">
+              {{ draftGroups[group.key].length }} types
+            </v-chip>
           </div>
         </v-expansion-panel-title>
 
@@ -125,7 +129,7 @@
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
-  </v-card>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -311,10 +315,6 @@ async function save() {
 </script>
 
 <style scoped>
-.tool-category-settings {
-  padding: 20px;
-}
-
 .tool-category-settings__hero {
   display: flex;
   justify-content: space-between;
@@ -323,15 +323,8 @@ async function save() {
   margin-bottom: 12px;
 }
 
-.tool-category-settings__title {
-  margin: 6px 0 8px;
-  font-size: 1.35rem;
-  line-height: 1.2;
-}
-
 .tool-category-settings__copy {
   margin: 0;
-  max-width: 62ch;
 }
 
 .tool-category-settings__actions {
@@ -349,8 +342,15 @@ async function save() {
   gap: 12px;
 }
 
+/* A thin outline in place of the shadow, which doesn't show on the dark theme. */
+.tool-category-settings__groups {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
+  border-radius: 8px;
+}
+
 .tool-category-settings__group {
   padding: 16px;
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
 }
 
 .tool-category-settings__group-title {
@@ -416,7 +416,7 @@ async function save() {
 
 .tool-category-settings__empty {
   padding: 20px 0 8px;
-  color: rgb(var(--v-theme-on-surface-variant));
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 
 @media (max-width: 960px) {

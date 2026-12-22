@@ -1,12 +1,9 @@
 <template>
-  <v-card class="label-layout-settings" rounded="lg">
+  <div class="label-layout-settings">
     <div class="label-layout-settings__hero">
-      <div>
-        <h3 class="label-layout-settings__title">Item Label Offset</h3>
-        <p class="label-layout-settings__copy">
-          Shift the rendered item label on the DYMO address label.
-        </p>
-      </div>
+      <p class="label-layout-settings__copy">
+        Shift the rendered item label on the DYMO address label.
+      </p>
 
       <div class="label-layout-settings__actions">
         <v-btn
@@ -133,7 +130,7 @@
         </div>
       </div>
     </div>
-  </v-card>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -223,10 +220,6 @@ async function save() {
 </script>
 
 <style scoped>
-.label-layout-settings {
-  padding: 20px;
-}
-
 .label-layout-settings__hero {
   display: flex;
   align-items: flex-start;
@@ -235,13 +228,8 @@ async function save() {
   margin-bottom: 20px;
 }
 
-.label-layout-settings__title {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
 .label-layout-settings__copy {
-  margin: 6px 0 0;
+  margin: 0;
   max-width: 52ch;
 }
 
@@ -288,6 +276,7 @@ async function save() {
 .label-layout-settings__preview-wrap {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 12px;
 }
 
@@ -586,7 +575,7 @@ async function save() {
   }
 
   .label-layout-settings__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
