@@ -7,23 +7,23 @@
       </div>
 
       <div class="report-settings__chips">
-        <v-chip prepend-icon="mdi-email-multiple-outline" variant="flat">
+        <v-chip prepend-icon="mdi-email-multiple-outline" variant="tonal">
           {{ recipientCount }}
           recipients
         </v-chip>
-        <v-chip color="primary" prepend-icon="mdi-send-outline" variant="tonal">
+        <v-chip prepend-icon="mdi-send-outline" variant="tonal">
           {{ toCount }}
           to
         </v-chip>
-        <v-chip color="secondary" prepend-icon="mdi-email-outline" variant="tonal">
+        <v-chip prepend-icon="mdi-email-outline" variant="tonal">
           {{ ccCount }}
           cc
         </v-chip>
-        <v-chip color="info" prepend-icon="mdi-briefcase-clock-outline" variant="tonal">
+        <v-chip prepend-icon="mdi-briefcase-clock-outline" variant="tonal">
           {{ jobDailyCount }}
           daily job
         </v-chip>
-        <v-chip color="warning" prepend-icon="mdi-calendar-week-outline" variant="tonal">
+        <v-chip prepend-icon="mdi-calendar-week-outline" variant="tonal">
           {{ jobWeeklyCount }}
           weekly job
         </v-chip>
@@ -64,7 +64,7 @@
       </v-card-text>
     </v-card>
 
-    <v-card class="mt-4" rounded="lg" variant="outlined">
+    <v-card class="report-settings__list mt-4" rounded="lg" variant="outlined">
       <v-progress-linear v-if="loading" color="primary" indeterminate />
 
       <template v-if="emails.length">
@@ -72,13 +72,18 @@
           <thead>
             <tr>
               <th class="report-settings__recipient-header" rowspan="2">Recipient</th>
-              <th class="report-settings__group-header text-center">Tooling Report</th>
-              <th class="report-settings__group-header text-center">Job Report</th>
+              <th class="report-settings__group-header text-center" colspan="2">Tooling Report</th>
+              <th class="report-settings__group-header text-center" colspan="2">Job Report</th>
               <th class="report-settings__actions-header text-right" rowspan="2">Actions</th>
             </tr>
             <tr>
-              <th class="report-settings__group-subheader text-center">To/Cc</th>
-              <th class="report-settings__group-subheader text-center">Daily/Weekly</th>
+              <th
+                v-for="toggle in TOGGLES"
+                :key="toggle.label"
+                class="report-settings__group-subheader text-center"
+              >
+                {{ toggle.label }}
+              </th>
             </tr>
           </thead>
 
@@ -97,58 +102,26 @@
                   @keydown.enter.prevent="saveEmail(email)"
                 />
               </td>
-              <td class="report-settings__report-cell text-center">
-                <div
-                  aria-label="Tooling report recipients"
-                  class="report-settings__report-toggle-group"
-                  role="group"
-                >
-                  <v-checkbox
-                    class="report-settings__checkbox"
-                    color="primary"
-                    density="compact"
-                    hide-details
-                    :model-value="email.tooling.to"
-                    @update:model-value="updateToolingTo(email, Boolean($event))"
-                  />
-
-                  <v-checkbox
-                    class="report-settings__checkbox"
-                    color="secondary"
-                    density="compact"
-                    hide-details
-                    :model-value="email.tooling.cc"
-                    @update:model-value="updateToolingCc(email, Boolean($event))"
-                  />
-                </div>
-              </td>
-              <td class="report-settings__report-cell text-center">
-                <div
-                  aria-label="Job report recipients"
-                  class="report-settings__report-toggle-group"
-                  role="group"
-                >
-                  <v-checkbox
-                    class="report-settings__checkbox"
-                    color="info"
-                    density="compact"
-                    hide-details
-                    :model-value="email.jobs.daily"
-                    @update:model-value="updateJobDaily(email, Boolean($event))"
-                  />
-
-                  <v-checkbox
-                    class="report-settings__checkbox"
-                    color="warning"
-                    density="compact"
-                    hide-details
-                    :model-value="email.jobs.weekly"
-                    @update:model-value="updateJobWeekly(email, Boolean($event))"
-                  />
-                </div>
+              <td
+                v-for="toggle in TOGGLES"
+                :key="toggle.label"
+                class="report-settings__report-cell"
+              >
+                <!-- Only on a narrow panel, where the table's header is hidden. -->
+                <span aria-hidden="true" class="report-settings__toggle-label">
+                  {{ toggle.report }}<b>{{ toggle.label }}</b>
+                </span>
+                <v-checkbox-btn
+                  :aria-label="`${toggle.report} report, ${toggle.label}: ${email.email}`"
+                  class="report-settings__checkbox"
+                  color="primary"
+                  :model-value="toggle.get(email)"
+                  @update:model-value="toggle.set(email, Boolean($event))"
+                />
               </td>
               <td class="report-settings__actions-cell text-right">
                 <v-btn
+                  :aria-label="`Delete ${email.email}`"
                   color="error"
                   icon="mdi-delete-outline"
                   variant="text"
@@ -188,6 +161,20 @@ import { computed, onMounted, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import api from '@/plugins/axios';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
+
+interface Toggle {
+  report: string;
+  label: string;
+  get: (email: EmailReport) => boolean;
+  set: (email: EmailReport, value: boolean) => Promise<void>;
+}
+
+const TOGGLES: Toggle[] = [
+  { report: 'Tooling', label: 'To', get: (email) => email.tooling.to, set: updateToolingTo },
+  { report: 'Tooling', label: 'Cc', get: (email) => email.tooling.cc, set: updateToolingCc },
+  { report: 'Job', label: 'Daily', get: (email) => email.jobs.daily, set: updateJobDaily },
+  { report: 'Job', label: 'Weekly', get: (email) => email.jobs.weekly, set: updateJobWeekly },
+];
 
 const emails = ref<EmailReport[]>([]);
 const draftEmail = ref('');
@@ -386,6 +373,7 @@ function isValidEmail(value: string) {
 <style scoped>
 .report-settings {
   padding: 20px;
+  container-type: inline-size;
 }
 
 .report-settings__hero {
@@ -423,8 +411,10 @@ function isValidEmail(value: string) {
   justify-content: flex-end;
 }
 
-.report-settings__composer {
-  border-style: solid;
+/* Vuetify draws an outlined card in the text colour, which is glaring white on the dark theme. */
+.report-settings__composer,
+.report-settings__list {
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
 }
 
 .report-settings__composer-header {
@@ -450,10 +440,6 @@ function isValidEmail(value: string) {
   text-transform: uppercase;
 }
 
-.report-settings__recipient-header {
-  width: 58%;
-}
-
 .report-settings__group-header {
   position: relative;
   padding-bottom: 8px;
@@ -465,8 +451,7 @@ function isValidEmail(value: string) {
   right: 12px;
   bottom: 0;
   left: 12px;
-  border-bottom: 1px solid rgb(var(--v-theme-outline-variant));
-  max-width: 180px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.16);
 }
 
 .report-settings__group-subheader {
@@ -492,25 +477,17 @@ function isValidEmail(value: string) {
 }
 
 .report-settings__report-cell {
-  width: 180px;
+  width: 90px;
   padding-right: 0;
   padding-left: 0;
 }
 
-.report-settings__report-toggle-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 8px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-  border-radius: 999px;
+.report-settings__toggle-label {
+  display: none;
 }
 
 .report-settings__checkbox {
-  display: inline-flex;
   justify-content: center;
-  min-width: 0;
-  margin: 0;
 }
 
 .report-settings__actions-cell {
@@ -536,11 +513,7 @@ function isValidEmail(value: string) {
   margin: 0;
 }
 
-@media (max-width: 760px) {
-  .report-settings {
-    padding: 14px;
-  }
-
+@container (max-width: 760px) {
   .report-settings__hero,
   .report-settings__composer-header {
     flex-direction: column;
@@ -549,20 +522,90 @@ function isValidEmail(value: string) {
   .report-settings__chips {
     justify-content: flex-start;
   }
+}
 
-  .report-settings__recipient-header {
-    width: auto;
+/* A phone: the address gets its own line, with the four boxes labelled under it. */
+@container (max-width: 640px) {
+  .report-settings__table thead {
+    display: none;
   }
 
-  .report-settings__report-cell,
-  .report-settings__actions-header,
+  .report-settings__table :deep(table),
+  .report-settings__table tbody {
+    display: block;
+  }
+
+  .report-settings__row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 10px 8px 6px;
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  }
+
+  .report-settings__row:last-child {
+    border-bottom: 0;
+  }
+
+  .report-settings__row td {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .report-settings__row .report-settings__recipient-cell {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    padding-right: 46px;
+  }
+
+  /* Room for a whole address: the Email label already says what the field is. */
+  .report-settings__email-input :deep(.v-field) {
+    padding-inline: 0;
+  }
+
+  .report-settings__email-input :deep(.v-field__prepend-inner) {
+    display: none;
+  }
+
+  .report-settings__email-input :deep(.v-field__input) {
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+
+  .report-settings__email-input :deep(.v-field-label) {
+    margin-inline: 10px;
+  }
+
   .report-settings__actions-cell {
-    width: auto;
+    grid-row: 1;
+    grid-column: 4;
+    justify-self: end;
   }
 
-  .report-settings__report-toggle-group {
-    gap: 8px;
-    padding: 4px 8px;
+  .report-settings__row .report-settings__report-cell {
+    grid-row: 2;
+    padding-top: 8px;
+    text-align: center;
+  }
+
+  .report-settings__toggle-label {
+    display: block;
+    color: rgba(var(--v-theme-on-surface), 0.7);
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
+  .report-settings__toggle-label b {
+    display: block;
+    color: rgb(var(--v-theme-on-surface));
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .report-settings {
+    padding: 12px;
   }
 }
 </style>
