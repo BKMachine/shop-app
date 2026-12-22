@@ -109,6 +109,7 @@
               hide-details
               inset
               :model-value="switchValue(device, column.key)"
+              size="small"
               @update:model-value="(value) => setFlag(device, column.key, Boolean(value))"
             />
           </td>
@@ -357,6 +358,12 @@ function seenTitle(device: Device) {
 .device-settings__switch {
   display: inline-flex;
   justify-content: center;
+  vertical-align: middle;
+}
+
+/* Vuetify keeps 40px for a switch of any size, which sets the row height. */
+.device-settings__switch :deep(.v-selection-control) {
+  min-height: 32px;
 }
 
 tr.blocked td:first-child {
