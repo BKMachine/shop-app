@@ -60,10 +60,13 @@
         :variant="kind === filter.value ? 'tonal' : 'outlined'"
         @click="kind = filter.value"
       >
-        <span
+        <v-icon
           v-if="filter.type"
-          class="activity__swatch"
-          :style="{ background: activityColor(filter.type, isDark) }"
+          class="activity__type"
+          :icon="entityIcon(filter.type)"
+          size="16"
+          start
+          :style="{ '--activity-color': activityColor(filter.type, isDark) }"
         />
         {{ filter.title }}
       </v-chip>
@@ -107,24 +110,20 @@
               <div :class="['activity-row__time', { 'activity-row__time--recent': isRecent(row) }]">
                 {{ formatTime(row.time) }}
               </div>
-              <div class="activity-row__dot" />
-              <div class="activity-row__thumb">
-                <div
-                  v-if="row.events.length > 1 && row.kind === 'edit'"
-                  class="activity-row__stack"
-                >
-                  <img
-                    v-for="event in row.events.filter((item) => item.image).slice(0, 3)"
-                    :key="event.id"
-                    alt=""
-                    :src="event.image"
-                  />
-                </div>
-                <img
-                  v-else-if="row.kind !== 'schedule' && row.events[0]?.image"
-                  alt=""
-                  :src="row.events[0]?.image"
+              <!-- Beside a photo only: with none, the tile itself is the type's icon. -->
+              <div class="activity-row__type">
+                <v-icon
+                  v-if="photos(row).length"
+                  class="activity__type"
+                  :icon="entityIcon(row.type)"
+                  size="18"
                 />
+              </div>
+              <div class="activity-row__thumb">
+                <div v-if="photos(row).length > 1" class="activity-row__stack">
+                  <img v-for="photo in photos(row)" :key="photo" alt="" :src="photo" />
+                </div>
+                <img v-else-if="photos(row).length" alt="" :src="photos(row)[0]" />
                 <div v-else class="activity-row__icon">
                   <v-icon :icon="entityIcon(row.type)" size="22" />
                 </div>
@@ -273,6 +272,12 @@ const EVERY_STORAGE_KEY = 'activity-every-change';
 const RECENT_MS = 60 * 60 * 1000;
 
 const images = useRecordImages();
+
+/** Up to three different photos of what a row changed; schedule rows show the parts moved. */
+function photos(row: ActivityRow): string[] {
+  return [...new Set(row.events.map((event) => event.image).filter(Boolean))].slice(0, 3);
+}
+
 const display = useDisplay();
 const theme = useTheme();
 const isDark = computed(() => theme.current.value.dark);
@@ -610,12 +615,10 @@ onBeforeUnmount(() => {
   margin: 16px 0 4px;
 }
 
-.activity__swatch {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
+/* Toward the text colour, so thin icon strokes read in both themes. */
+.activity__type,
+.activity-row__icon {
+  color: color-mix(in srgb, var(--activity-color) 70%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity__body {
@@ -669,7 +672,7 @@ onBeforeUnmount(() => {
 
 .activity-row {
   display: grid;
-  grid-template-columns: 64px 14px 44px minmax(0, 1fr) auto;
+  grid-template-columns: 64px 18px 44px minmax(0, 1fr) auto;
   column-gap: 12px;
   align-items: center;
   padding: 9px 16px 9px 8px;
@@ -719,17 +722,9 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-.activity-row__dot {
-  justify-self: center;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--activity-color);
-}
-
-.activity-row--edit .activity-row__dot {
-  border: 2px solid var(--activity-color);
-  background: transparent;
+.activity-row__type {
+  display: grid;
+  place-items: center;
 }
 
 .activity-row__thumb {
@@ -753,8 +748,6 @@ onBeforeUnmount(() => {
   height: 44px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--activity-color) 14%, transparent);
-  /* Toward the text colour, so thin icon strokes read on their own tint in both themes. */
-  color: color-mix(in srgb, var(--activity-color) 70%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity-row__stack {
@@ -767,9 +760,11 @@ onBeforeUnmount(() => {
   position: absolute;
   width: 32px;
   height: 32px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 6px;
   background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(var(--v-theme-on-surface), 0.12),
+    0 0 0 2px rgb(var(--v-theme-surface));
   object-fit: contain;
 }
 
@@ -946,7 +941,7 @@ onBeforeUnmount(() => {
   }
 
   .activity-row {
-    grid-template-columns: 10px 44px minmax(0, 1fr);
+    grid-template-columns: 18px 44px minmax(0, 1fr);
     column-gap: 10px;
     padding: 9px 12px;
   }
