@@ -386,9 +386,6 @@ function isValidEmail(value: string) {
 <style scoped>
 .report-settings {
   padding: 20px;
-  background:
-    radial-gradient(circle at top right, rgb(var(--v-theme-primary), 0.12), transparent 30%),
-    linear-gradient(180deg, rgb(var(--v-theme-surface)) 0%, rgb(var(--v-theme-surface-bright)) 100%);
 }
 
 .report-settings__hero {
@@ -505,9 +502,8 @@ function isValidEmail(value: string) {
   align-items: center;
   gap: 2px;
   padding: 4px 8px;
-  border: 1px solid rgb(var(--v-theme-outline-variant));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
   border-radius: 999px;
-  background: rgb(var(--v-theme-surface-bright));
 }
 
 .report-settings__checkbox {

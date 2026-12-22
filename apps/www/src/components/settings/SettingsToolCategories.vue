@@ -313,9 +313,6 @@ async function save() {
 <style scoped>
 .tool-category-settings {
   padding: 20px;
-  background:
-    radial-gradient(circle at top right, rgb(var(--v-theme-primary), 0.12), transparent 35%),
-    linear-gradient(180deg, rgb(var(--v-theme-surface)) 0%, rgb(var(--v-theme-surface-bright)) 100%);
 }
 
 .tool-category-settings__hero {

@@ -50,6 +50,8 @@ export default createVuetify({
         colors: {
           background: '#11161b',
           surface: '#1a232b',
+          // Switch thumbs. Vuetify's own dark value is a lavender (#ccbfd6).
+          'surface-bright': '#dfe5ea',
           primary: '#8ecae6',
           secondary: '#4f6d7a',
           accent: '#ce93d8',

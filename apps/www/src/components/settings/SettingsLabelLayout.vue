@@ -302,13 +302,7 @@ async function save() {
 .label-layout-settings__preview-stage {
   padding: 22px;
   border-radius: 20px;
-  background:
-    radial-gradient(circle at top left, rgba(52, 152, 219, 0.15), transparent 32%),
-    linear-gradient(
-      135deg,
-      rgba(var(--v-theme-on-surface), 0.02),
-      rgba(var(--v-theme-on-surface), 0.07)
-    );
+  background: rgba(var(--v-theme-on-surface), 0.05);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
   overflow-x: auto;
 }
