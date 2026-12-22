@@ -63,7 +63,7 @@
         <span
           v-if="filter.type"
           class="activity__swatch"
-          :style="{ background: activityColor(filter.type) }"
+          :style="{ background: activityColor(filter.type, isDark) }"
         />
         {{ filter.title }}
       </v-chip>
@@ -98,7 +98,7 @@
                 },
               ]"
               role="button"
-              :style="{ '--activity-color': activityColor(row.type) }"
+              :style="{ '--activity-color': activityColor(row.type, isDark) }"
               tabindex="0"
               @click="select(row)"
               @keydown.enter.prevent="select(row)"
@@ -242,7 +242,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useDisplay } from 'vuetify';
+import { useDisplay, useTheme } from 'vuetify';
 import ActivityDetail from '@/components/activity/ActivityDetail.vue';
 import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
 import {
@@ -274,6 +274,8 @@ const RECENT_MS = 60 * 60 * 1000;
 
 const images = useRecordImages();
 const display = useDisplay();
+const theme = useTheme();
+const isDark = computed(() => theme.current.value.dark);
 const wide = computed(() => display.width.value >= 1100);
 
 const audits = ref<Audit[]>([]);
@@ -750,8 +752,9 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--activity-color) 12%, transparent);
-  color: var(--activity-color);
+  background: color-mix(in srgb, var(--activity-color) 14%, transparent);
+  /* Toward the text colour, so thin icon strokes read on their own tint in both themes. */
+  color: color-mix(in srgb, var(--activity-color) 70%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity-row__stack {
@@ -842,19 +845,19 @@ onBeforeUnmount(() => {
 
 .activity-fact--down {
   background: rgba(var(--v-theme-error), 0.12);
-  color: rgb(var(--v-theme-error));
+  color: color-mix(in srgb, rgb(var(--v-theme-error)) 72%, rgb(var(--v-theme-on-surface)));
   font-weight: 600;
 }
 
 .activity-fact--up {
   background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
+  color: color-mix(in srgb, rgb(var(--v-theme-success)) 64%, rgb(var(--v-theme-on-surface)));
   font-weight: 600;
 }
 
 .activity-fact--cost {
   background: rgba(var(--v-theme-info), 0.12);
-  color: rgb(var(--v-theme-info));
+  color: color-mix(in srgb, rgb(var(--v-theme-info)) 72%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity-row__expand {

@@ -5,6 +5,7 @@ import {
   isRecalculatedAuditField,
   sameValue,
 } from '@/lib/audit_diff';
+import { themedColor } from '@/lib/colors';
 import { getDeviceName } from '@/lib/device';
 import type { useRecordImages } from '@/lib/recordImages';
 import { uiIcons } from '@/lib/uiIcons';
@@ -95,15 +96,19 @@ const ACTIVITY_COLORS: Partial<Record<Audit['type'], string>> = {
   schedule: '#3949ab',
   material: '#7e57c2',
   customer: '#fb8c00',
-  supplier: '#43a047',
+  supplier: '#8d6e63',
   shipment: '#2e7d32',
+  shipper: '#7cb342',
   vendor: '#8e24aa',
   report: '#546e7a',
-  part_note: '#ef6c00',
+  part_note: '#c0a000',
+  image: '#78909c',
+  document: '#78909c',
 };
 
-export function activityColor(type: Audit['type']): string {
-  return ACTIVITY_COLORS[type] ?? '#78909c';
+/** Lifted on the dark theme when it would be too dark to see, like the schedule's colours. */
+export function activityColor(type: Audit['type'], dark: boolean): string {
+  return themedColor(ACTIVITY_COLORS[type] ?? '#78909c', dark);
 }
 
 export function entityIcon(type: Audit['type']): string {

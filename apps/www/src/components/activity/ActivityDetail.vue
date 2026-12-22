@@ -1,8 +1,9 @@
 <template>
-  <div class="activity-detail" :style="{ '--activity-color': activityColor(row.type) }">
+  <div class="activity-detail" :style="{ '--activity-color': activityColor(row.type, isDark) }">
     <div class="activity-detail__top">
       <div class="activity-detail__thumb">
-        <img v-if="first.image" alt="" :src="first.image" />
+        <!-- A rolled-up row is many records, so no one photo stands for it. -->
+        <img v-if="first.image && row.events.length === 1" alt="" :src="first.image" />
         <v-icon v-else :icon="entityIcon(row.type)" size="24" />
       </div>
       <div class="activity-detail__heading">
@@ -120,6 +121,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useTheme } from 'vuetify';
 import {
   type ActivityEvent,
   type ActivityRow,
@@ -140,6 +142,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ close: []; pick: [event: ActivityEvent] }>();
+
+const theme = useTheme();
+const isDark = computed(() => theme.current.value.dark);
 
 const showRaw = ref(false);
 watch(
@@ -218,7 +223,12 @@ function formatWhen(date: Date): string {
   border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 8px;
   background: #fff;
-  color: var(--activity-color);
+}
+
+/* No photo: the same tinted icon tile as the feed. */
+.activity-detail__thumb:not(:has(img)) {
+  background: color-mix(in srgb, var(--activity-color) 14%, transparent);
+  color: color-mix(in srgb, var(--activity-color) 70%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity-detail__thumb img {
@@ -265,19 +275,19 @@ function formatWhen(date: Date): string {
 
 .activity-fact--down {
   background: rgba(var(--v-theme-error), 0.12);
-  color: rgb(var(--v-theme-error));
+  color: color-mix(in srgb, rgb(var(--v-theme-error)) 72%, rgb(var(--v-theme-on-surface)));
   font-weight: 600;
 }
 
 .activity-fact--up {
   background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
+  color: color-mix(in srgb, rgb(var(--v-theme-success)) 64%, rgb(var(--v-theme-on-surface)));
   font-weight: 600;
 }
 
 .activity-fact--cost {
   background: rgba(var(--v-theme-info), 0.12);
-  color: rgb(var(--v-theme-info));
+  color: color-mix(in srgb, rgb(var(--v-theme-info)) 72%, rgb(var(--v-theme-on-surface)));
 }
 
 .activity-detail__admin {
