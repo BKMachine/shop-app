@@ -17,18 +17,7 @@
         <v-btn prepend-icon="mdi-currency-usd" size="small" value="cost">Cost</v-btn>
         <v-btn prepend-icon="mdi-counter" size="small" value="units">Tools</v-btn>
       </v-btn-toggle>
-      <v-btn-toggle
-        v-model="preset"
-        color="primary"
-        density="compact"
-        mandatory
-        rounded="lg"
-        variant="outlined"
-      >
-        <v-btn v-for="option in PRESETS" :key="option.value" size="small" :value="option.value">
-          {{ option.title }}
-        </v-btn>
-      </v-btn-toggle>
+      <ReportRangePicker v-model="preset" :options="PRESETS" />
       <template v-if="preset === 'custom'">
         <v-text-field
           v-model="customFrom"
@@ -211,6 +200,7 @@ import { Bar } from 'vue-chartjs';
 import { useRouter } from 'vue-router';
 import { useTheme } from 'vuetify';
 import BkLogoSpinner from '@/components/BkLogoSpinner.vue';
+import ReportRangePicker from '@/components/reports/ReportRangePicker.vue';
 import { themedColor } from '@/lib/colors';
 import { useChartTheme } from '@/lib/useChartTheme';
 import api from '@/plugins/axios';
@@ -721,7 +711,15 @@ onBeforeUnmount(() => {
 }
 
 .tool-use__date {
+  flex: 1 1 130px;
   max-width: 170px;
+}
+
+/* On a phone the dates go under the range, so the reload button stays beside it. */
+@media (max-width: 599px) {
+  .tool-use__date {
+    order: 1;
+  }
 }
 
 .tool-use__tiles {
