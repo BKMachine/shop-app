@@ -20,15 +20,20 @@
           </template>
         </div>
       </div>
-      <v-btn
-        color="primary"
-        :disabled="!unOrderedCount"
-        prepend-icon="mdi-email-outline"
-        variant="flat"
-        @click="mailConfirmVisible = true"
-      >
-        Email reorder list
-      </v-btn>
+      <div class="tool-reorder__email">
+        <v-btn
+          color="primary"
+          :disabled="!unOrderedCount"
+          prepend-icon="mdi-email-outline"
+          variant="flat"
+          @click="mailConfirmVisible = true"
+        >
+          Email reorder list
+        </v-btn>
+        <div v-if="tools.length && !unOrderedCount" class="tool-reorder__email-note">
+          Nothing to send: all ordered
+        </div>
+      </div>
     </div>
 
     <p v-if="loaded && !tools.length" class="tool-reorder__empty">Nothing needs ordering.</p>
@@ -333,6 +338,19 @@ async function mail() {
   margin: 2px 0 12px;
   color: rgba(var(--v-theme-on-surface), 0.65);
   font-size: 0.875rem;
+}
+
+.tool-reorder__email {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tool-reorder__email-note {
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  font-size: 0.8125rem;
+  text-align: center;
 }
 
 .tool-reorder__totals {
