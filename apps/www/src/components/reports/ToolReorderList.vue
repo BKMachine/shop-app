@@ -274,7 +274,7 @@ function toggleOnOrder(tool: Tool) {
 }
 
 function open(tool: Tool) {
-  router.push({ name: 'viewTool', params: { id: tool._id } });
+  router.push({ name: 'viewTool', params: { id: tool._id }, query: { tab: 'stock' } });
 }
 
 function openOrder(tool: Tool) {
