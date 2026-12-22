@@ -68,7 +68,7 @@
             :key="tool._id"
             :class="{ 'tool-reorder__row--ordered': tool.onOrder }"
           >
-            <td class="center">
+            <td class="center tool-reorder__ordered">
               <v-checkbox-btn
                 :aria-label="`Ordered: ${tool.item}`"
                 class="tool-reorder__check"
@@ -80,7 +80,10 @@
             </td>
             <td class="tool-reorder__ordered-on">
               <template v-if="tool.onOrder && tool.orderedOn">
-                <span :title="orderedOnTitle(tool)">{{ formatOrderedOn(tool.orderedOn) }}</span>
+                <span :title="orderedOnTitle(tool)">
+                  <span class="tool-reorder__stacked">Ordered</span>
+                  {{ formatOrderedOn(tool.orderedOn) }}
+                </span>
                 <v-chip
                   v-if="isOverdue(tool)"
                   class="tool-reorder__overdue"
@@ -95,18 +98,32 @@
                 </v-chip>
               </template>
             </td>
-            <td>{{ tool.item }}</td>
+            <td class="tool-reorder__item">
+              {{ tool.item }}
+              <span v-if="supplierName(tool)" class="tool-reorder__stacked">
+                · {{ supplierName(tool) }}
+              </span>
+            </td>
             <td class="tool-reorder__description" :title="tool.description">
               {{ tool.description }}
             </td>
-            <td>{{ supplierName(tool) }}</td>
-            <td class="num">{{ tool.stock }} / {{ tool.reorderThreshold }}</td>
-            <td class="num">
+            <td class="tool-reorder__wide">{{ supplierName(tool) }}</td>
+            <td class="num tool-reorder__stock">
+              <span class="tool-reorder__stacked">Stock</span>
+              {{ tool.stock }} / {{ tool.reorderThreshold }}
+            </td>
+            <td class="num tool-reorder__wide">
               {{ getOrderQty(tool) }}
               <span v-if="isManualOrderQty(tool)" class="tool-reorder__manual">manual</span>
             </td>
-            <td class="num">{{ formatCost(tool.cost || 0) }}</td>
-            <td class="num">{{ getCost(tool) }}</td>
+            <td class="num tool-reorder__wide">{{ formatCost(tool.cost || 0) }}</td>
+            <td class="num tool-reorder__cost">
+              {{ getCost(tool) }}
+              <span class="tool-reorder__stacked">
+                {{ getOrderQty(tool) }} × {{ formatCost(tool.cost || 0) }}
+                <span v-if="isManualOrderQty(tool)" class="tool-reorder__manual">manual</span>
+              </span>
+            </td>
             <td class="center tool-reorder__links">
               <v-btn
                 aria-label="Open the tool"
@@ -300,6 +317,7 @@ async function mail() {
 <style scoped>
 .tool-reorder {
   padding: 16px;
+  container-type: inline-size;
 }
 
 .tool-reorder__top {
@@ -433,5 +451,149 @@ async function mail() {
 .tool-reorder__link-slot {
   display: inline-block;
   width: 28px;
+}
+
+/* Only in the stacked rows below, where the supplier, qty and each columns are folded in. */
+.tool-reorder__stacked {
+  display: none;
+}
+
+/* A small laptop: tighter columns, so the description keeps a readable width. */
+@container (max-width: 1080px) {
+  .col-ordered,
+  .col-qty,
+  .col-links {
+    width: 68px;
+  }
+
+  .col-item {
+    width: 96px;
+  }
+
+  .col-ordered-on {
+    width: 112px;
+  }
+
+  .col-supplier {
+    width: 96px;
+  }
+
+  .col-stock,
+  .col-each,
+  .col-cost {
+    width: 80px;
+  }
+}
+
+/* A phone or tablet: each tool is a stacked row, as ten columns don't fit. */
+@container (max-width: 900px) {
+  .tool-reorder__table,
+  .tool-reorder__table tbody {
+    display: block;
+  }
+
+  .tool-reorder__table thead,
+  .tool-reorder__wide {
+    display: none;
+  }
+
+  .tool-reorder__table tr {
+    display: grid;
+    grid-template-areas:
+      "check description description cost"
+      "check item item cost"
+      "check stock ordered links";
+    grid-template-columns: 40px auto 1fr auto;
+    column-gap: 8px;
+    align-items: center;
+    padding: 8px 0 4px;
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  }
+
+  .tool-reorder__table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .tool-reorder__ordered {
+    grid-area: check;
+    align-self: start;
+  }
+
+  .tool-reorder__check {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tool-reorder__description {
+    grid-area: description;
+    align-self: start;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .tool-reorder__item {
+    grid-area: item;
+  }
+
+  .tool-reorder__cost {
+    grid-area: cost;
+    align-self: start;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .tool-reorder__stacked {
+    display: inline;
+    color: rgba(var(--v-theme-on-surface), 0.65);
+  }
+
+  .tool-reorder__row--ordered .tool-reorder__stacked {
+    color: inherit;
+  }
+
+  .tool-reorder__cost .tool-reorder__stacked {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .tool-reorder__stock {
+    grid-area: stock;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  /* The date stays whole; an overdue chip may drop below it. */
+  .tool-reorder__ordered-on {
+    grid-area: ordered;
+    font-size: 0.8125rem;
+    white-space: normal;
+  }
+
+  .tool-reorder__ordered-on > span {
+    white-space: nowrap;
+  }
+
+  .tool-reorder__links {
+    grid-area: links;
+    justify-self: end;
+  }
+
+  /* Big enough for a thumb. */
+  .tool-reorder__links > .v-btn,
+  .tool-reorder__link-slot {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@container (max-width: 600px) {
+  .tool-reorder__top {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 </style>
