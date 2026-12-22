@@ -104,6 +104,7 @@ abstract class Machine<S extends MachineState> {
     }
     if (changes.online === false) this.partsSinceCycleUnsure = true;
     if (changes.lastCycle !== undefined) this.finishCycle(changes.lastCycle);
+    this.noteChanges(changes);
 
     const sent = this.apply(changes);
     // Going idle is a change of state, even when what caused it, such as an alarm clearing or a
@@ -134,7 +135,7 @@ abstract class Machine<S extends MachineState> {
   readPartCounter(counter: number): void {
     if (!Number.isInteger(counter) || counter < 0) return;
     const before = this.state.partsToday;
-    const after = countReading(before, counter, Date.now(), this.msPerPart);
+    const after = countReading(before, counter, Date.now(), this.partMs(this.msPerPart));
     this.partsSinceCycle += after.count - (before?.day === after.day ? before.count : 0);
     this.setPartsToday(after);
   }
@@ -150,7 +151,23 @@ abstract class Machine<S extends MachineState> {
     }
     this.partsSinceCycle = 0;
     this.partsSinceCycleUnsure = false;
+    this.cycleFinished();
   }
+
+  /**
+   * The machine time to give each part the counter goes up by now. `fromCycle` is worked out from
+   * the cycles; a source that times parts another way can give its own time, or none to leave the
+   * parts untimed.
+   */
+  protected partMs(fromCycle: number | undefined): number | undefined {
+    return fromCycle;
+  }
+
+  /** Lets a source see each change before it is applied, as the state it replaces is still there. */
+  protected noteChanges(_changes: StateChanges<S>): void {}
+
+  /** Called as the machine finishes a cycle, after its parts have been put with it. */
+  protected cycleFinished(): void {}
 
   /** Counts a part worked out from the machine's runs, which took `ms`. It may be setup. */
   addDerivedPart(production: boolean, ms?: number): void {

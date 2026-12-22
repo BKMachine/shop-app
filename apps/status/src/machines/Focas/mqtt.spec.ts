@@ -17,7 +17,7 @@ class FakeClient extends EventEmitter {
   end = jest.fn();
 }
 
-async function setup(seedState?: Partial<FocasState>) {
+async function setup(seedState?: Partial<FocasState>, name = 'RD5') {
   jest.resetModules();
   const mqtt = await import('mqtt');
   const { default: logger } = await import('../../logger.js');
@@ -28,7 +28,7 @@ async function setup(seedState?: Partial<FocasState>) {
   const client = new FakeClient();
   (mqtt.connect as unknown as jest.Mock).mockReturnValue(client);
 
-  const doc = { _id: 'id-1', location: 'rd5', brand: 'fanuc' } as unknown as MachineDoc;
+  const doc = { _id: 'id-1', name, location: 'rd5', brand: 'fanuc' } as unknown as MachineDoc;
   const machine = new FocasMachine(doc, seedState);
   focasMachines.set('rd5', machine);
 
@@ -53,7 +53,24 @@ async function setup(seedState?: Partial<FocasState>) {
   const connected = focas.connect() as unknown;
   const produced = (count: number, path = 1) =>
     send(`production/${path}`, { state: { data: { pieces: { produced: count } } } });
-  return { client, connected, focas, logger, machine, produced, runFor, state, sweep, execution };
+  const cycleTimer = (ms: number) =>
+    send('production/1', { state: { data: { timers: { cycle_time_ms: ms } } } });
+  const macro = (seconds: number) =>
+    send('macro/1', { state: { data: { macro_timer: { value: seconds } } } });
+  return {
+    client,
+    connected,
+    cycleTimer,
+    execution,
+    focas,
+    logger,
+    machine,
+    macro,
+    produced,
+    runFor,
+    state,
+    sweep,
+  };
 }
 
 describe('Focas MQTT', () => {
@@ -69,8 +86,8 @@ describe('Focas MQTT', () => {
     jest.useRealTimers();
   });
 
-  async function start(seedState?: Partial<FocasState>) {
-    const context = await setup(seedState);
+  async function start(seedState?: Partial<FocasState>, name?: string) {
+    const context = await setup(seedState, name);
     stop = context.focas.disconnect;
     return context;
   }
@@ -373,6 +390,80 @@ describe('Focas MQTT', () => {
       produced(0);
       produced(1);
       expect(state().partsToday?.count).toBe(3);
+    });
+  });
+
+  describe('part times on a robodrill run by its robot', () => {
+    const MIN = 60 * SECOND;
+
+    /** RD2, online, with the cycle timer started and the counter read once. */
+    async function startRobot(seedState?: Partial<FocasState>) {
+      const context = await start(seedState, 'RD2');
+      context.sweep(true);
+      context.cycleTimer(SECOND);
+      context.produced(100);
+      return context;
+    }
+
+    it('times each part by the macro, even when a steady run repeats it', async () => {
+      const { cycleTimer, macro, produced, state } = await startRobot();
+      cycleTimer(30 * MIN);
+      macro(860);
+      produced(101);
+      cycleTimer(45 * MIN);
+      macro(861);
+      produced(102);
+      cycleTimer(60 * MIN);
+      produced(103);
+
+      expect(state().partsToday).toMatchObject({ timed: 3, timedMs: (860 + 861 + 861) * SECOND });
+    });
+
+    it("doesn't share a robot run's cycle out over its parts", async () => {
+      const { cycleTimer, macro, produced, state } = await startRobot();
+      macro(860);
+      produced(101);
+      cycleTimer(158 * MIN);
+      cycleTimer(SECOND);
+
+      // A new run, before the program has written a part's time.
+      produced(102);
+      expect(state().partsToday).toMatchObject({ count: 2, timed: 1, timedMs: 860 * SECOND });
+
+      macro(870);
+      produced(103);
+      expect(state().partsToday).toMatchObject({ timed: 2, timedMs: (860 + 870) * SECOND });
+    });
+
+    it('times parts by the cycle when the program leaves the macro alone', async () => {
+      const { cycleTimer, produced, state } = await startRobot({ macro_timer: 965 });
+      cycleTimer(43 * MIN);
+      produced(101);
+      cycleTimer(SECOND);
+      cycleTimer(43 * MIN);
+      produced(102);
+      cycleTimer(SECOND);
+      cycleTimer(43 * MIN);
+      produced(103);
+
+      expect(state().partsToday).toMatchObject({ count: 3, timed: 1, timedMs: 43 * MIN });
+    });
+
+    it('keeps timing parts by the cycle on other machines', async () => {
+      const { cycleTimer, macro, produced, sweep, state } = await start();
+      sweep(true);
+      cycleTimer(SECOND);
+      produced(100);
+      macro(860);
+      cycleTimer(10 * MIN);
+      produced(101);
+      cycleTimer(SECOND);
+      cycleTimer(10 * MIN);
+      produced(102);
+      cycleTimer(SECOND);
+      produced(103);
+
+      expect(state().partsToday).toMatchObject({ timed: 1, timedMs: 10 * MIN });
     });
   });
 });
