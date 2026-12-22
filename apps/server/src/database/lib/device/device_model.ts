@@ -13,6 +13,8 @@ const deviceSchema = new Schema<DeviceFields>(
     canReview: { type: Boolean, default: false },
     /** New devices wait for an admin to approve them. */
     approved: { type: Boolean, default: false },
+    /** An admin set it to view only: it can read and print, but not save. */
+    readOnly: { type: Boolean, default: false },
     blocked: { type: Boolean, default: false },
 
     firstSeenAt: { type: Date, default: Date.now },

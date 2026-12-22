@@ -6,7 +6,7 @@ import {
 } from '@repo/utilities/schedule';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import api from '@/plugins/axios';
+import api, { isDeviceAccessHandled } from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError, toastSuccess } from '@/plugins/vue-toast-notification';
 
@@ -47,7 +47,8 @@ export const useScheduleStore = defineStore('schedule', () => {
       toastSuccess('Schedule settings saved');
       return data;
     } catch (error) {
-      toastError('Failed to save schedule settings');
+      // The device being refused has had its own toast.
+      if (!isDeviceAccessHandled(error)) toastError('Failed to save schedule settings');
       throw error;
     }
   }
@@ -97,7 +98,7 @@ export const useScheduleStore = defineStore('schedule', () => {
     try {
       await api.put('/schedule', { entries: changed.map(toPlacement) });
     } catch (error) {
-      toastError('Failed to update the schedule');
+      if (!isDeviceAccessHandled(error)) toastError('Failed to update the schedule');
       refresh();
       throw error;
     }
@@ -128,7 +129,7 @@ export const useScheduleStore = defineStore('schedule', () => {
       return data;
     } catch (error) {
       entries.value = entries.value.filter((entry) => entry._id !== draftId);
-      toastError('Failed to schedule the job');
+      if (!isDeviceAccessHandled(error)) toastError('Failed to schedule the job');
       refresh();
       throw error;
     }
@@ -141,7 +142,7 @@ export const useScheduleStore = defineStore('schedule', () => {
       await api.delete(`/schedule/${entryId}`);
     } catch (error) {
       entries.value = before;
-      toastError('Failed to remove the job from the schedule');
+      if (!isDeviceAccessHandled(error)) toastError('Failed to remove the job from the schedule');
       throw error;
     }
   }

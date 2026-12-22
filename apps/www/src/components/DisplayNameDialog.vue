@@ -3,7 +3,7 @@
     <v-card>
       <v-card-title class="d-flex align-center ga-2 py-4">
         <v-icon color="warning" icon="mdi-monitor-edit" />
-        Set Device Display Name
+        Register this device
       </v-card-title>
 
       <v-divider />

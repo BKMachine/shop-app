@@ -14,12 +14,30 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * `deviceId` and `deviceContext` on the context for the handlers after it. Routes that run it get
  * those typed as present.
  *
- * On failure it answers for missing, unknown, blocked, or unapproved devices itself.
+ * On failure it answers for missing, unknown, blocked, unapproved or view-only devices itself.
  */
-export const requireKnownDevice: MiddlewareHandler<{ Variables: KnownDeviceVariables }> = async (
-  c,
-  next,
-) => {
+export const requireKnownDevice = knownDeviceMiddleware({ allowReadOnly: false });
+
+/**
+ * `requireKnownDevice` for printing: a view-only device may print labels and travelers, since
+ * printing changes nothing. A device waiting for approval still may not.
+ */
+export const requireKnownDeviceToPrint = knownDeviceMiddleware({ allowReadOnly: true });
+
+function knownDeviceMiddleware(options: {
+  allowReadOnly: boolean;
+}): MiddlewareHandler<{ Variables: KnownDeviceVariables }> {
+  return async (c, next) => {
+    const refusal = await admitDevice(c, options);
+    if (refusal) return refusal;
+    await next();
+  };
+}
+
+async function admitDevice(
+  c: Context<{ Variables: KnownDeviceVariables }>,
+  options: { allowReadOnly: boolean },
+) {
   const rawDeviceId = c.req.header('x-device-id')?.trim();
 
   if (!rawDeviceId) {
@@ -47,6 +65,11 @@ export const requireKnownDevice: MiddlewareHandler<{ Variables: KnownDeviceVaria
     return c.json({ error: 'device_not_approved', message: 'This device is not approved.' }, 403);
   }
 
+  // An admin set it to view only.
+  if (device.readOnly && !options.allowReadOnly && !READ_METHODS.has(c.req.method)) {
+    return c.json({ error: 'device_read_only', message: 'This device is view only.' }, 403);
+  }
+
   c.set('device', device);
   c.set('deviceId', device._id.toString());
   c.set('deviceContext', { deviceId: rawDeviceId, clientIp, userAgent });
@@ -66,8 +89,8 @@ export const requireKnownDevice: MiddlewareHandler<{ Variables: KnownDeviceVaria
     DeviceService.updateDevice(device.deviceId, update);
   }
 
-  await next();
-};
+  return null;
+}
 
 /**
  * The known device of a request that went through `requireKnownDevice` by a path-wide `use()`,

@@ -481,7 +481,7 @@ import { uiIcons } from '@/lib/uiIcons';
 import api from '@/plugins/axios';
 import { hasLogoUrl } from '@/plugins/utils';
 import { toastError } from '@/plugins/vue-toast-notification';
-import { deviceState } from '@/state/device';
+import { isAdmin } from '@/state/device';
 import { useShipmentsStore } from '@/stores/shipments_store';
 import { useShipperStore } from '@/stores/shipper_store';
 
@@ -492,7 +492,7 @@ type ShipmentDraft = ReturnType<typeof createEmptyDraft>;
 const shipmentStore = useShipmentsStore();
 const shipperStore = useShipperStore();
 const todayFilterValue = new Date().toLocaleDateString('en-CA');
-const showDeleteShipmentControl = computed(() => Boolean(deviceState.current?.isAdmin));
+const showDeleteShipmentControl = computed(() => isAdmin.value);
 
 function createDefaultFilters() {
   return {

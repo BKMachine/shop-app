@@ -1,5 +1,15 @@
 <template>
   <v-app v-cloak>
+    <!-- An admin viewing the app as another device, in this tab: say so, with the way back. -->
+    <v-system-bar v-if="viewingAs" class="view-as-bar" color="info" height="28">
+      <v-icon icon="mdi-account-eye-outline" size="16" />
+      <span class="view-as-bar__text">
+        Viewing the app as <strong>{{ viewingAs.displayName }}</strong>
+      </span>
+      <button class="view-as-bar__return" type="button" @click="stopViewingAs">
+        Return to this device
+      </button>
+    </v-system-bar>
     <v-app-bar v-if="!isBare" class="elevation-2">
       <v-app-bar-nav-icon @click.stop="toggleDrawer" />
       <v-app-bar-title>
@@ -10,18 +20,7 @@
         BK Machine
       </v-app-bar-title>
       <div class="app-bar__actions">
-        <v-chip
-          v-if="awaitingApproval"
-          class="app-bar__approval"
-          color="warning"
-          label
-          prepend-icon="mdi-account-clock-outline"
-          size="small"
-          title="An admin approves new devices. Until then this one can look around but can't save anything. It changes by itself once approved."
-          variant="tonal"
-        >
-          <span class="app-bar__approval-text">Waiting for approval</span>
-        </v-chip>
+        <DeviceStandingChip />
         <DepartmentFilterMenu />
         <v-btn
           v-if="canReview"
@@ -164,6 +163,7 @@
 import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay, useTheme } from 'vuetify';
 import DepartmentFilterMenu from '@/components/DepartmentFilterMenu.vue';
+import DeviceStandingChip from '@/components/DeviceStandingChip.vue';
 import DisplayNameDialog from '@/components/DisplayNameDialog.vue';
 import ScanDialog404 from '@/components/scanning/ScanDialog404.vue';
 import ScanDialogTool from '@/components/scanning/ScanDialogTool.vue';
@@ -175,7 +175,15 @@ import {
   startAppFocusTracking,
   useIdleHomeRedirectEnabled,
 } from '@/state/app_focus';
-import { canReview, canViewReports, currentDeviceReady, deviceState } from '@/state/device';
+import {
+  canReview,
+  canViewReports,
+  currentDeviceReady,
+  isAdmin,
+  isLan,
+  stopViewingAs,
+  viewingAs,
+} from '@/state/device';
 import {
   followReviewCount,
   openReviewCount,
@@ -425,12 +433,6 @@ const showDev = computed<boolean>(() => {
   return location.host.includes('localhost') || location.host.includes('127.0.0.1');
 });
 
-const isLan = computed<boolean>(() => Boolean(deviceState.current?.isLan));
-
-const isAdmin = computed<boolean>(() => Boolean(deviceState.current?.isAdmin));
-/** Registered but not approved yet: it can read, not change anything. */
-const awaitingApproval = computed(() => deviceState.current?.approved === false);
-
 // Only admins and devices flagged to review can see or act on the review queue.
 watch(canReview, (reviewer) => reviewer && followReviewCount(), { immediate: true });
 
@@ -447,16 +449,28 @@ const isBare = computed<boolean>(() => Boolean(router.currentRoute.value.meta.ba
   gap: 4px;
 }
 
-/* On a phone the chip keeps only its clock icon; its title still says why. */
-@media (max-width: 599px) {
-  .app-bar__approval-text {
-    display: none;
-  }
-}
-
 .app-bar__scan-indicator {
   width: 36px;
   transition: color 120ms ease;
+}
+
+/* A thin bar above everything while an admin views the app as another device. */
+.view-as-bar {
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.view-as-bar__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-as-bar__return {
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
 }
 
 /* The round button would clip the badge that sits over its edge. */

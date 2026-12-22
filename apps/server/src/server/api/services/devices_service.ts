@@ -40,6 +40,7 @@ async function register(
     canReview: false,
     // It waits for an admin, who sees it in Review and in Settings, Devices.
     approved: false,
+    readOnly: false,
     blocked: false,
     firstSeenAt: new Date(),
     lastSeenAt: new Date(),
@@ -100,6 +101,11 @@ async function updateSettings(
     if (id === admin.deviceId) throw new HttpError(400, 'A device cannot block itself.');
     const target = await DeviceService.findDeviceByDbId(id);
     if (target?.isAdmin) throw new HttpError(400, 'An admin device cannot be blocked.');
+  }
+  if (change.readOnly) {
+    if (id === admin.deviceId) throw new HttpError(400, 'A device cannot make itself view only.');
+    const target = await DeviceService.findDeviceByDbId(id);
+    if (target?.isAdmin) throw new HttpError(400, 'An admin device cannot be view only.');
   }
 
   const device = await DeviceService.updateDeviceSettings(id, change);

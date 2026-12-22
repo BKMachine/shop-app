@@ -52,6 +52,15 @@
       </div>
 
       <v-card-text class="d-flex flex-column ga-4 pt-4">
+        <v-alert
+          v-if="readOnly"
+          density="compact"
+          icon="mdi-eye-outline"
+          type="info"
+          variant="tonal"
+        >
+          This device is view only, so the booking can't be changed here.
+        </v-alert>
         <v-select
           v-model="machineId"
           hide-details
@@ -59,6 +68,7 @@
           item-value="id"
           :items="machines"
           label="Machine"
+          :readonly="readOnly"
           variant="outlined"
         >
           <template #item="{ props: itemProps, item }">
@@ -71,12 +81,14 @@
             class="schedule-dialog__start"
             hide-details
             label="Start"
+            :readonly="readOnly"
             type="date"
             variant="outlined"
             @update:model-value="startEdited = true"
           />
           <div class="schedule-dialog__days">
             <v-btn
+              v-if="!readOnly"
               aria-label="One day shorter"
               :disabled="days !== null && days <= 1"
               icon="mdi-minus"
@@ -93,6 +105,7 @@
               label="Days"
               :max="MAX_SCHEDULE_DAYS"
               min="1"
+              :readonly="readOnly"
               step="1"
               type="number"
               variant="outlined"
@@ -101,6 +114,7 @@
               @update:model-value="daysEdited = true"
             />
             <v-btn
+              v-if="!readOnly"
               aria-label="One day longer"
               :disabled="days !== null && days >= MAX_SCHEDULE_DAYS"
               icon="mdi-plus"
@@ -110,7 +124,7 @@
             />
           </div>
         </div>
-        <template v-if="firstOpen">
+        <template v-if="firstOpen && !readOnly">
           <div v-if="start === firstOpen" class="schedule-dialog__start-hint">
             <v-icon icon="mdi-calendar-check-outline" size="16" />
             First available start on {{ machineName }}.
@@ -149,7 +163,7 @@
             </div>
           </div>
           <v-btn
-            v-if="estimate.days !== days"
+            v-if="estimate.days !== days && !readOnly"
             size="small"
             variant="tonal"
             @click="changeDays(estimate.days)"
@@ -173,14 +187,16 @@
         </div>
         <div v-else class="text-body-small text-medium-emphasis">
           Runs through
-          {{ formatDay(lastDay, { weekday: 'short', month: 'short', day: 'numeric' }) }}. Later jobs
-          on the machine move back if this overlaps them.
+          {{ formatDay(lastDay, { weekday: 'short', month: 'short', day: 'numeric' }) }}.
+          <template v-if="!readOnly">
+            Later jobs on the machine move back if this overlaps them.
+          </template>
         </div>
       </v-card-text>
 
       <v-card-actions>
         <v-btn
-          v-if="entry"
+          v-if="entry && !readOnly"
           color="error"
           prepend-icon="mdi-calendar-remove"
           variant="text"
@@ -189,8 +205,8 @@
           Remove
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="open = false">Cancel</v-btn>
-        <v-btn color="primary" :disabled="!canSave" variant="flat" @click="save">
+        <v-btn variant="text" @click="open = false">{{ readOnly ? 'Close' : 'Cancel' }}</v-btn>
+        <v-btn v-if="!readOnly" color="primary" :disabled="!canSave" variant="flat" @click="save">
           {{ entry ? 'Save' : 'Add to Schedule' }}
         </v-btn>
       </v-card-actions>
@@ -235,6 +251,8 @@ const props = defineProps<{
    * length to its estimate) until they are set by hand.
    */
   startFollowsMachine?: boolean;
+  /** The device may only look: show the booking, with nothing to change or save. */
+  readOnly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -348,7 +366,7 @@ const canSave = computed(
 );
 
 function save() {
-  if (!canSave.value || days.value === null) return;
+  if (props.readOnly || !canSave.value || days.value === null) return;
   emit('save', { machineId: machineId.value, start: start.value, days: days.value });
 }
 </script>

@@ -574,6 +574,8 @@ declare global {
     canReview?: boolean;
     /** New devices wait for an admin to approve them before they can use the app. */
     approved: boolean;
+    /** An admin set it to view only: it can read and print, but not save. */
+    readOnly?: boolean;
     blocked: boolean;
     firstSeenAt: Date;
     lastSeenAt: Date;
@@ -607,7 +609,7 @@ declare global {
   type DeviceSettingsUpdate = Partial<
     Pick<
       DeviceFields,
-      'displayName' | 'isLan' | 'canViewReports' | 'canReview' | 'approved' | 'blocked'
+      'displayName' | 'isLan' | 'canViewReports' | 'canReview' | 'approved' | 'readOnly' | 'blocked'
     >
   >;
 

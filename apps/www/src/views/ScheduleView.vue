@@ -253,7 +253,7 @@
               :details="!display && !isTouchDevice && !drag?.active"
               :entry="tileEntry(tile.entry)"
               :op-removed="entryOps.get(tile.entry._id)?.removed"
-              :resizable="!display"
+              :resizable="editable"
               :style="{
                 left: `${tile.left}px`,
                 top: `${tile.top}px`,
@@ -315,7 +315,12 @@
             </v-chip>
           </v-chip-group>
           <div class="text-body-small text-medium-emphasis">
-            Drag an op onto a machine{{ isTouchDevice ? ' (press and hold)' : '' }}, or tap it.
+            <template v-if="editable">
+              Drag an op onto a machine{{ isTouchDevice ? ' (press and hold)' : '' }}, or tap it.
+            </template>
+            <template v-else
+              >This device is view only, so nothing can be booked from here.</template
+            >
           </div>
         </div>
         <div class="schedule-backlog__list">
@@ -331,7 +336,7 @@
             ]"
             :style="{ '--customer-color': colorForCustomer(item.job.customerId) }"
             @contextmenu.prevent
-            @pointerdown="onBacklogPointerDown($event, item)"
+            @pointerdown="editable ? onBacklogPointerDown($event, item) : undefined"
           >
             <div class="schedule-backlog__row">
               <v-icon v-if="item.job.priority === 'rush'" color="error" icon="mdi-fire" size="16" />
@@ -432,6 +437,7 @@
       :op="dialogBookable?.op ?? null"
       :op-removed="dialogBookable?.removed"
       :operation="dialogBookable?.operation ?? null"
+      :read-only="!editable"
       :start-follows-machine="!dialogEntry"
       @remove="removeDialogEntry"
       @save="saveDialog"
@@ -486,6 +492,7 @@ import {
   hasDepartmentFilter as hasAppDepartmentFilter,
   isDepartmentShown,
 } from '@/state/departmentFilter';
+import { canEdit } from '@/state/device';
 import { useCustomerStore } from '@/stores/customer_store';
 import useNowStore from '@/stores/now';
 import { useScheduleStore } from '@/stores/schedule_store';
@@ -571,6 +578,12 @@ const customerStore = useCustomerStore();
 const nowStore = useNowStore();
 
 const today = computed(() => dayKeyOf(nowStore.now));
+/**
+ * Bookings can be dragged, resized and saved: not on the wall display, and not on a device that
+ * may not save (view only, waiting for approval, blocked or not registered), where a tap still
+ * opens a booking to look at.
+ */
+const editable = computed(() => !props.display && canEdit.value);
 const isTouchDevice =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
@@ -1436,8 +1449,9 @@ function onTilePointerDown(event: PointerEvent, entry: ScheduleEntry) {
     grabOffset: pointerDay - diffDays(rangeStart.value, entry.start),
   });
 
-  // The resize handle is a deliberate target, so it drags at once even under a finger.
-  if (resizing) {
+  // The resize handle is a deliberate target, so a mouse or pen drags it at once. A finger holds
+  // first like any other drag, so brushing the handle on a tablet can't change a booking's length.
+  if (resizing && event.pointerType !== 'touch') {
     event.preventDefault();
     activateDrag();
   }
@@ -1480,8 +1494,9 @@ function beginPointer(
   window.addEventListener('pointercancel', onPointerCancel);
   window.addEventListener('keydown', onKeyDown);
 
-  // A finger has to hold still before it drags, so a swipe over the board still scrolls it.
-  if (event.pointerType === 'touch') {
+  // A finger has to hold still before it drags, so a swipe over the board still scrolls it. On a
+  // view-only device a finger never drags, so a long press still opens the booking on release.
+  if (event.pointerType === 'touch' && editable.value) {
     holdTimer = setTimeout(() => {
       holdTimer = null;
       if (drag.value && !drag.value.active) activateDrag();
@@ -1492,6 +1507,11 @@ function beginPointer(
 function activateDrag() {
   const state = drag.value;
   if (!state) return;
+  // A device that may not edit can tap a booking open, but a press that moves isn't a tap.
+  if (!editable.value) {
+    endDrag();
+    return;
+  }
   state.active = true;
   if (state.pointerType === 'touch') navigator.vibrate?.(15);
   document.body.classList.add('schedule-dragging');

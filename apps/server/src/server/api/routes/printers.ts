@@ -7,7 +7,7 @@ import logger from '../../../logger.js';
 import { MAX_CAPTION_LENGTH, MAX_TIMESTAMP_LENGTH } from '../../../services/photo_print_service.js';
 import mongoObjectId from '../../../utilities/mongoObjectId.js';
 import { createRouter } from '../../context.js';
-import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { requireKnownDevice, requireKnownDeviceToPrint } from '../../middleware/knownDevices.js';
 import { MB, singleFile } from '../../middleware/upload.js';
 import { invalid } from '../../validation.js';
 import Print from '../services/print_service.js';
@@ -80,7 +80,7 @@ router.put(
 
 // Print a photo from the Android app: multipart with `image` (JPEG or PNG),
 // `timestamp` (the capture time in the device's local time) and optional `caption`.
-router.post('/printers/:id/print', requireKnownDevice, uploadPhoto, async (c) => {
+router.post('/printers/:id/print', requireKnownDeviceToPrint, uploadPhoto, async (c) => {
   const { id } = c.req.param();
   if (!isValidId(id)) throw new HttpError(400, 'Invalid printer id.');
   const { file, fields } = c.get('upload');

@@ -1,4 +1,4 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { waitForDeviceRegistration } from '@/state/displayNameDialog';
 import { toastError } from './vue-toast-notification';
 
@@ -12,6 +12,7 @@ const DEVICE_MESSAGES: Record<string, string> = {
   device_blocked: 'This device is blocked. Ask an admin to unblock it.',
   device_not_approved:
     "This device is waiting for an admin's approval. Until then it can look, but not save.",
+  device_read_only: 'This device is view only. Ask an admin if it should be able to save.',
 };
 
 const api = axios.create({
@@ -19,6 +20,39 @@ const api = axios.create({
 });
 
 api.defaults.headers.common['X-Device-ID'] = getOrCreateDeviceId();
+
+type ViewAsRefusal =
+  'device_blocked' | 'device_not_approved' | 'device_read_only' | 'device_not_registered';
+
+/** Set while an admin views the app as a device that may not save; see `state/device`. */
+let viewAsRefusal: ViewAsRefusal | null = null;
+
+export function setViewAsRefusal(refusal: ViewAsRefusal | null) {
+  viewAsRefusal = refusal;
+}
+
+/** Printing changes nothing, so a view-only device may print, as the server allows. */
+const PRINT_URL = /^\/?(print\/(location|item)|printers\/[^/]+\/print)$/;
+
+// Viewing as another device: refuse its saves here, the way the server would refuse that device.
+api.interceptors.request.use((config) => {
+  const method = (config.method ?? 'get').toLowerCase();
+  if (!viewAsRefusal || ['get', 'head', 'options'].includes(method)) return config;
+  if (viewAsRefusal === 'device_read_only' && PRINT_URL.test(config.url ?? '')) return config;
+
+  const message =
+    viewAsRefusal === 'device_not_registered'
+      ? "This device isn't registered, so it can't save."
+      : DEVICE_MESSAGES[viewAsRefusal];
+  toastError(`${message} (Viewing as another device.)`);
+  const error: DeviceAccessError = new AxiosError(
+    message,
+    'ERR_VIEW_AS',
+    config,
+  ) as DeviceAccessError;
+  error.deviceAccessHandled = true;
+  throw error;
+});
 
 // Requests made with responseType 'blob' (PDFs) get their JSON error body as a Blob.
 async function readErrorPayload(error: AxiosError): Promise<ApiErrorPayload | undefined> {

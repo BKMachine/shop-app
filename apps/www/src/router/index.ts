@@ -1,6 +1,6 @@
 import { watch } from 'vue';
 import { createRouter, createWebHistory, type RouteMeta } from 'vue-router';
-import { currentDeviceReady, deviceState } from '@/state/device';
+import { currentDeviceReady, deviceState, effectiveDevice } from '@/state/device';
 import ActivityView from '@/views/ActivityView.vue';
 import HomeView from '@/views/HomeView.vue';
 import JobsView from '@/views/JobsView.vue';
@@ -205,12 +205,12 @@ router.beforeEach(async (to) => {
     return true;
   }
   await currentDeviceReady();
-  return deviceMayOpen(to.meta, deviceState.current) || { name: 'home' };
+  return deviceMayOpen(to.meta, effectiveDevice.value) || { name: 'home' };
 });
 
 // An admin can take a permission away while its page is open; leave the page when that happens.
 watch(
-  () => deviceState.current,
+  () => effectiveDevice.value,
   (device) => {
     const route = router.currentRoute.value;
     if (deviceState.loaded && !deviceMayOpen(route.meta, device)) {

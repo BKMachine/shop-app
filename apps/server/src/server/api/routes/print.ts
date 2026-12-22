@@ -3,7 +3,7 @@ import { HttpError } from '@repo/utilities/errors';
 import * as z from 'zod';
 import { isValidId } from '../../../database/index.js';
 import { createRouter, getRequestOrigin } from '../../context.js';
-import { requireKnownDevice } from '../../middleware/knownDevices.js';
+import { requireKnownDevice, requireKnownDeviceToPrint } from '../../middleware/knownDevices.js';
 import { invalid } from '../../validation.js';
 import Print from '../services/print_service.js';
 
@@ -36,7 +36,7 @@ const PrintItemRequest = z.object({
 
 router.post(
   '/print/location',
-  requireKnownDevice,
+  requireKnownDeviceToPrint,
   zValidator('json', PrintLocationRequest, invalid('loc and pos are required.')),
   async (c) => {
     const { loc, pos } = c.req.valid('json');
@@ -47,7 +47,7 @@ router.post(
 
 router.post(
   '/print/item',
-  requireKnownDevice,
+  requireKnownDeviceToPrint,
   zValidator(
     'json',
     PrintItemRequest,

@@ -5,6 +5,7 @@ describe('DeviceSettingsRequest', () => {
     expect(DeviceSettingsRequest.safeParse({ canViewReports: true }).success).toBe(true);
     expect(DeviceSettingsRequest.safeParse({ canReview: false, isLan: true }).success).toBe(true);
     expect(DeviceSettingsRequest.safeParse({ blocked: true }).success).toBe(true);
+    expect(DeviceSettingsRequest.safeParse({ readOnly: true }).success).toBe(true);
     expect(DeviceSettingsRequest.safeParse({ displayName: ' Dave-Home ' }).data).toEqual({
       displayName: 'Dave-Home',
     });

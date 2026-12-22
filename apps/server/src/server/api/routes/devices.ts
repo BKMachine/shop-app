@@ -53,6 +53,8 @@ export const DeviceSettingsRequest = z
     canViewReports: z.boolean(),
     canReview: z.boolean(),
     approved: z.boolean(),
+    /** Can read and print, but not save. */
+    readOnly: z.boolean(),
     blocked: z.boolean(),
   })
   .partial()

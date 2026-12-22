@@ -59,6 +59,9 @@
               <v-chip v-if="!device.approved" color="warning" label size="x-small">
                 Waiting for approval
               </v-chip>
+              <v-chip v-else-if="device.readOnly" color="info" label size="x-small">
+                View only
+              </v-chip>
               <v-chip v-if="device._id === currentId" label size="x-small" variant="outlined">
                 This device
               </v-chip>
@@ -69,6 +72,16 @@
                 size="x-small"
                 variant="text"
                 @click="openRename(device)"
+              />
+              <v-btn
+                v-if="device._id !== currentId"
+                aria-label="View as"
+                density="comfortable"
+                icon="mdi-account-eye-outline"
+                size="x-small"
+                title="View the app as this device, with its permissions, in this tab"
+                variant="text"
+                @click="startViewingAs(device)"
               />
             </div>
           </td>
@@ -88,7 +101,9 @@
           <td v-for="column in FLAG_COLUMNS" :key="column.key" class="text-center">
             <v-switch
               class="device-settings__switch"
-              :color="column.key === 'blocked' ? 'error' : 'success'"
+              :color="
+                column.key === 'blocked' ? 'error' : column.key === 'readOnly' ? 'info' : 'success'
+              "
               density="compact"
               :disabled="isLocked(device, column.key) || saving.has(device._id)"
               hide-details
@@ -130,15 +145,22 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import api from '@/plugins/axios';
 import { socket } from '@/plugins/socket';
 import { toastError } from '@/plugins/vue-toast-notification';
-import { deviceState } from '@/state/device';
+import { deviceState, startViewingAs } from '@/state/device';
 
-type FlagKey = 'approved' | 'canViewReports' | 'canReview' | 'isLan' | 'blocked';
+type FlagKey = 'approved' | 'readOnly' | 'canViewReports' | 'canReview' | 'isLan' | 'blocked';
 
 const FLAG_COLUMNS: { key: FlagKey; label: string; help: string }[] = [
   {
     key: 'approved',
     label: 'Approved',
     help: 'New devices can only look until approved: they cannot save anything.',
+  },
+  {
+    key: 'readOnly',
+    label: 'View only',
+    help:
+      'Can look and print labels, but not save, so a viewer can’t change anything by accident ' +
+      '(such as dragging a booking on the schedule).',
   },
   {
     key: 'canViewReports',
@@ -222,11 +244,11 @@ async function fetchDevices() {
 }
 
 /**
- * Admins can open reports and reviews anyway, and can't be blocked or unapproved; nor can this
- * device, which would lock itself out.
+ * Admins can open reports and reviews anyway, and can't be blocked, unapproved or view only; nor
+ * can this device, which would lock itself out.
  */
 function isLocked(device: Device, key: FlagKey) {
-  if (key === 'blocked' || key === 'approved') {
+  if (key === 'blocked' || key === 'approved' || key === 'readOnly') {
     return device.isAdmin || device._id === currentId.value;
   }
   if (key === 'canViewReports' || key === 'canReview') return device.isAdmin;

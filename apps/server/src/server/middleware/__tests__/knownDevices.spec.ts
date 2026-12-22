@@ -31,7 +31,9 @@ jestWithEsmMocks.unstable_mockModule('../../../logger.js', () => ({
 }));
 
 const { Hono } = await import('hono');
-const { requireAdmin, requireKnownDevice } = await import('../knownDevices.js');
+const { requireAdmin, requireKnownDevice, requireKnownDeviceToPrint } = await import(
+  '../knownDevices.js'
+);
 const { default: errorHandler } = await import('../errorHandler.js');
 
 function storedDevice() {
@@ -54,6 +56,7 @@ function app() {
   routes.all('/thing', requireKnownDevice, (c) =>
     c.json({ deviceId: c.get('deviceId'), context: c.get('deviceContext') }),
   );
+  routes.all('/print', requireKnownDeviceToPrint, (c) => c.json({ ok: true }));
   routes.get('/admin', requireKnownDevice, requireAdmin, (c) => c.json({ ok: true }));
   routes.onError(errorHandler);
   return routes;
@@ -152,6 +155,26 @@ describe('requireKnownDevice', () => {
         expect.objectContaining({ error: 'device_not_approved' }),
       );
     }
+    // Printing isn't open to it either.
+    expect((await send('/print', 'POST')).status).toBe(403);
+  });
+
+  it('lets a view-only device read and print, but not change anything', async () => {
+    findOne.mockReturnValue({ exec: async () => ({ ...storedDevice(), readOnly: true }) });
+
+    expect((await send('/thing', 'GET')).status).toBe(200);
+    expect((await send('/print', 'POST')).status).toBe(200);
+
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const response = await send('/thing', method);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual(expect.objectContaining({ error: 'device_read_only' }));
+    }
+  });
+
+  it('turns a blocked device away from printing too', async () => {
+    findOne.mockReturnValue({ exec: async () => ({ ...storedDevice(), blocked: true }) });
+    expect((await send('/print', 'POST')).status).toBe(403);
   });
 });
 
